@@ -38,8 +38,17 @@ Three cooperative engines share the cartridge's 21.47 MHz SuperFX (GSU-2) RISC c
 | `X` | Cycle Solid vs. Wireframe and full vs. compact bytecode HUD |
 | `START` | Toggle automatic 3D turntable spin |
 
+## Interactive Browser Demo
+
+Open [`index.html`](index.html) over any local HTTP server (for example `uv run python -m http.server` from the repo root, then visit `/snes-ai-3d/`) to run the pure-integer JavaScript port (`web/mesh3d_engine.js`) directly against `ml/out/mesh3d_llm.bin`:
+
+- **Live 3D Orbit & SuperFX HUD**: Pick any of the 6 subjects (`STARFIGHTER`, `MECH`, `TOWER`, `SATELLITE`, `CRYSTAL`, `ROCKET`), drag right on the `256×224` SNES Mode 3 screen to orbit in real time, toggle Flat Shaded vs. Wireframe (`X`), and switch seeds (`A`).
+- **3D CSG Bytecode Step Scrubber**: Step through the generated 52-opcode program instruction-by-instruction and watch each primitive, mirror pass, and radial orbit loop assemble the mesh in Cart SRAM.
+- **Visual Pipeline & Assembly Walkthrough**: Explore the 4-stage pipeline, test the interactive 3D CSG Primitive Builder, and step through verbatim SuperFX GSU-2 routines from `rom/src/gsu_mesh3d.asm`.
+
 ## Repository Layout
 
+- [`index.html`](index.html) & [`web/`](web/) — Standalone interactive browser demo, pure-integer JS 3D engine (`mesh3d_engine.js`), visual explainer (`explainer.js`), and assembly walkthrough (`code_tour.js`).
 - [`ml/`](ml/) — Procedural 3D model corpus generator, 1.58-bit QAT MinGRU trainer, pure-integer reference (`ref_mesh3d.py`), binary specification (`SPEC.md`), and exported weights (`out/mesh3d_llm.bin`).
 - [`rom/`](rom/) — 65C816 PPU shell (`src/main.asm`), SuperFX GSU-2 3-engine assembly (`src/gsu_mesh3d.asm`), HUD tile generator (`tools/gen_assets.py`), ROM builder (`build.py`), emulator verification suite (`verify_rom.py`), showcase capture script (`capture_media.py`), and the bootable cartridge (`out/snes_ai_3d.sfc`).
 

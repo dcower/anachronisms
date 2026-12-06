@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Star-Fox 3D Mesh Coder on a 1993 SNES</title>
+  <meta name="description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that writes 52-opcode 3D CSG bytecode, compiles flat-shaded meshes into Cart SRAM, and renders them live at 15–20 FPS." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Cpolygon points='16,6 27,23 16,19 5,23' fill='%2320e8f8'/%3E%3Cpolygon points='16,6 27,23 16,19' fill='%23f2c14e' opacity='0.85'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">FX</span>
+        <span>SNES AI 3D</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#viewport">Live Demo</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#cartridge">Real Hardware</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link" href="../snes-ai-turtle/">
+          <span>AI Turtle</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link" href="../hub/">
+          <span>All Demos</span>
+        </a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l1.41-1.41M19.07 4.93l1.41-1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Handheld SuperFX 3D Deck + Live 3D CSG Bytecode Step Scrubber -->
+    <section class="hero" id="viewport">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">SuperFX GSU-2 · 1993 · 47.5 KB Single-Bank Model</div>
+            <h1>An AI 3D Mesh Coder on a 1993 SNES</h1>
+            <p class="hero-sub">
+              Inside a 128&nbsp;KB SuperFX cartridge sits a 3-layer 1.58-bit MinGRU language model that writes
+              <strong>16–48&nbsp;bytes of 52-opcode 3D CSG bytecode</strong> from scratch—never storing pre-built
+              models. An on-chip compiler turns those opcodes into flat-shaded vertices and outward-facing triangles in
+              Cart SRAM, then spins them live in a Star-Fox-style polygon rasterizer straight from
+              <code>mesh3d_llm.bin</code>.
+            </p>
+          </div>
+
+          <!-- Cohesive Handheld SNES Deck -->
+          <div class="handheld">
+            <div class="prompt-bar" id="prompt-bar" role="group" aria-label="Select 3D subject"></div>
+
+            <div class="deck-toolbar">
+              <div class="seed-group" role="group" aria-label="Seed controls">
+                <span class="seed-lbl">SEED</span>
+                <button type="button" class="mini-btn" id="btn-seed-prev" aria-label="Previous seed" title="Seed -1">−</button>
+                <span class="seed-val" id="seed-display">#001</span>
+                <button type="button" class="mini-btn" id="btn-seed-next" aria-label="Next seed" title="Seed +1">+</button>
+                <button type="button" class="mini-btn mini-btn-accent" id="btn-seed-new" title="Generate new 3D mesh (A)">New</button>
+              </div>
+
+              <div class="deck-toggles">
+                <button type="button" class="mode-chip" id="btn-wire-toggle" aria-pressed="false" title="Toggle Flat Shaded / Wireframe (X)">
+                  <span class="mode-dot"></span>
+                  <span id="wire-chip-label">Flat Shaded</span>
+                </button>
+                <button type="button" class="mode-chip active" id="btn-orbit-toggle" aria-pressed="true" title="Toggle Auto Orbit (START)">
+                  <span class="mode-dot"></span>
+                  <span>Auto Orbit</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="viewport-frame" id="viewport-frame">
+                  <canvas id="mesh3d-canvas" width="256" height="224" aria-label="Live SNES SuperFX AI 3D Mode 3 viewport — drag to orbit"></canvas>
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="drag-hint" id="drag-hint" aria-hidden="true">Drag to orbit · Scroll to zoom</div>
+                  <div class="loading-overlay" id="loading-overlay">Loading mesh3d_llm.bin…</div>
+                </div>
+              </div>
+
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Previous 3D Subject (L)">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl">Prev Obj</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Next 3D Subject (R)">
+                    <span class="bumper-lbl">Next Obj</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad 3D camera orbit">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" aria-label="Orbit pitch up" title="Pitch Up (Up)">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" aria-label="Orbit yaw left" title="Yaw Left (Left)">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" aria-label="Orbit yaw right" title="Yaw Right (Right)">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" aria-label="Orbit pitch down" title="Pitch Down (Down)">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Next 3D Subject (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl active" id="pad-start" title="Toggle Auto Orbit (START)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="SNES face buttons">
+                    <button type="button" class="face-btn face-x" id="pad-x" title="Toggle Flat Shaded / Wireframe (X)">X</button>
+                    <button type="button" class="face-btn face-y" id="pad-y" title="Replay 3D CSG Build (Y)">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Generate New 3D Mesh (A)">A</button>
+                    <button type="button" class="face-btn face-b" id="pad-b" title="Reset Camera Angle (B)">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend">
+                  <span><strong>D-Pad</strong> Orbit</span>
+                  <span><strong>A</strong> New Mesh</span>
+                  <span><strong>Y</strong> Replay CSG</span>
+                  <span><strong>X</strong> Wire</span>
+                  <span><strong>B</strong> Reset Cam</span>
+                  <span><strong>L/R</strong> Subject</span>
+                  <span><strong>ST</strong> Spin</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <div class="segmented" role="group" aria-label="Generation speed">
+                <button type="button" class="seg-btn active" id="btn-pace-real">Real 21 MHz Pace</button>
+                <button type="button" class="seg-btn" id="btn-pace-instant">Instant</button>
+              </div>
+
+              <div class="segmented" role="group" aria-label="Display framing">
+                <button type="button" class="seg-btn active" id="btn-view-hud">SNES HUD</button>
+                <button type="button" class="seg-btn" id="btn-view-raw">160×128</button>
+              </div>
+
+              <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                <span class="toggle-dot"></span>
+                <span>Scanlines</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Left Column: Live 3D CSG Bytecode Step Scrubber + Compiler Registers + 6x16 Material Palette -->
+          <div class="hero-meta">
+            <div class="panel scrubber-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">3D CSG Bytecode Step Scrubber</h2>
+                <span class="panel-note" id="scrub-step-badge">Step 0 / 0</span>
+              </div>
+
+              <div class="scrubber-bar">
+                <button type="button" class="play-btn" id="btn-scrub-play" aria-pressed="false">
+                  <span aria-hidden="true">▶</span>
+                  <span>Build</span>
+                </button>
+                <input
+                  type="range"
+                  class="studio-range"
+                  id="vm-scrubber"
+                  min="0"
+                  max="48"
+                  step="1"
+                  value="0"
+                  aria-label="Scrub 3D CSG assembly step by step"
+                />
+              </div>
+
+              <div class="bytecode-chips" id="bytecode-chips" aria-label="AI-generated 52-opcode 3D CSG bytecode"></div>
+
+              <div class="vm-state-grid vm-state-grid-4" aria-label="Live 3D CSG compiler state">
+                <div class="vm-cell">
+                  <div class="vm-cell-lbl">Cursor (X, Y, Z)</div>
+                  <div class="vm-cell-val cyan" id="vm-pos">(0, 0, 0)</div>
+                </div>
+                <div class="vm-cell">
+                  <div class="vm-cell-lbl">Scale (SX, SY, SZ)</div>
+                  <div class="vm-cell-val" id="vm-scale">12 · 12 · 12</div>
+                </div>
+                <div class="vm-cell">
+                  <div class="vm-cell-lbl">Yaw / Mirror</div>
+                  <div class="vm-cell-val" id="vm-orient">
+                    <span id="vm-yaw">0°</span>
+                    <span class="mirror-pill" id="vm-mirror-pill">MIR−</span>
+                  </div>
+                </div>
+                <div class="vm-cell">
+                  <div class="vm-cell-lbl">SRAM Mesh</div>
+                  <div class="vm-cell-val gold" id="vm-mesh-counts">0 V · 0 T</div>
+                </div>
+              </div>
+
+              <div class="stack-loop-row">
+                <div class="stack-box">
+                  <div class="vm-cell-lbl">4-Deep Transform Stack (PUSH / POP)</div>
+                  <div class="stack-slots" id="vm-stack-slots"></div>
+                </div>
+                <div class="loop-box">
+                  <div class="vm-cell-lbl">REP Loop</div>
+                  <div class="loop-pill" id="vm-loop-pill">Idle</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel palette-panel">
+              <div class="panel-head">
+                <h2 class="panel-title" id="palette-title">6 × 16-Shade Lambertian Palette</h2>
+                <span class="panel-note" id="palette-subtitle">CGRAM 32..127</span>
+              </div>
+              <div class="mat-ramps" id="mat-ramps" aria-label="Active subject 6 by 16 material shade ramps"></div>
+              <div class="palette-readout" id="palette-readout">
+                Hover or tap any shade ramp to inspect its 15-bit SNES color
+              </div>
+            </div>
+
+            <p class="key-hints">
+              Drag canvas to orbit · Click any opcode to jump · <kbd>A</kbd> New Mesh · <kbd>Y</kbd> Replay CSG ·
+              <kbd>X</kbd> Wireframe · <kbd>B</kbd> Reset Cam · <kbd>←→↑↓</kbd> Orbit · <kbd>Space</kbd> Auto Orbit
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Under the Hood: [ Visual Pipeline | Inside the Assembly ] -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Under the Hood</div>
+          <h2>How a 1993 Cartridge Writes &amp; Renders 3D</h2>
+          <p class="section-desc">
+            Storing raw 3D vertex buffers inside a neural network wastes memory and invites tangled geometry. Instead,
+            this 1.58-bit MinGRU emits compact 52-opcode CSG programs—like a miniature OpenSCAD for the SNES. One
+            47.5&nbsp;KB ROM bank holds the model, lookup tables, and seven solid primitives, while the 21.47&nbsp;MHz
+            SuperFX compiles meshes into SRAM and flat-shades them at 15–20&nbsp;FPS.
+          </p>
+        </div>
+
+        <div class="arch-tabs-bar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+            <button type="button" class="arch-tab active" id="tab-arch-visual" data-arch-tab="visual" role="tab" aria-selected="true" aria-controls="arch-panel-visual">
+              Visual Pipeline
+            </button>
+            <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
+              Inside the Assembly
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Visual Pipeline -->
+        <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+          <div class="sfx-vs-grid" aria-label="Stock SNES CPU versus SuperFX GSU-2 cartridge chip">
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag">Stock 1990 SNES</span>
+                <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
+              </div>
+              <p>
+                An 8/16-bit CPU with no hardware signed fractional multiply and a planar 8bpp Mode&nbsp;3 tile layout.
+                Running a 3-layer language model, projecting 3D vertices, and filling flat-shaded polygons on the main
+                CPU would crawl at fractions of a frame per second.
+              </p>
+            </div>
+            <div class="sfx-vs-card sfx-vs-highlight">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag gold">1993 SuperFX Cartridge Chip</span>
+                <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
+              </div>
+              <p>
+                <strong>6&times; the clock</strong> plus dedicated 3D graphics silicon: single-cycle
+                <code>FMULT</code> for fixed-point neural scaling and camera matrices, 32-bit <code>LMULT</code> for
+                backface culling, hardware <code>PLOT</code> that packs pixels into 8bpp Mode&nbsp;3 bitplanes
+                automatically, and 15 routines sized to fit inside its <strong>512-byte instruction cache</strong>.
+              </p>
+            </div>
+          </div>
+
+          <!-- 4-Stage Visual Pipeline -->
+          <div class="panel pipeline-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Live 4-Stage 3D Generation Pipeline</h3>
+                <p class="pipeline-sub">Follow one prompt from a single start token through 3D CSG compilation to a flat-shaded Star-Fox frame.</p>
+              </div>
+              <div class="segmented" id="pipe-prompt-pills" role="group" aria-label="Select pipeline subject"></div>
+            </div>
+
+            <div class="pipeline-grid">
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">01</span>
+                  <span class="stage-meta" id="pipe-meta-0">288 B state</span>
+                </div>
+                <h4 class="stage-title">1.58-Bit MinGRU State</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-0" width="160" height="128" aria-label="Stage 1: 3-layer MinGRU recurrent hidden state heatmap"></canvas>
+                </div>
+                <p>
+                  One prompt token activates a 3&times;96 signed recurrent state in SRAM. Ternary weights pack 4 trits
+                  per byte in Bank&nbsp;<code>$41</code>, skipping memory loads on zeros.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">02</span>
+                  <span class="stage-meta" id="pipe-meta-1">16–48 bytes</span>
+                </div>
+                <h4 class="stage-title">Compact 3D CSG Program</h4>
+                <div class="stage-code-box" id="pipe-stage-1" aria-label="Stage 2: Compact 52-opcode 3D CSG program"></div>
+                <p>
+                  Instead of emitting thousands of noisy coordinates, the model writes 16–48 bytes of primitives,
+                  symmetry toggles, radial loops, and material switches.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">03</span>
+                  <span class="stage-meta" id="pipe-meta-2">Cart SRAM</span>
+                </div>
+                <h4 class="stage-title">Compiled Verts &amp; Tris</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-2" width="160" height="128" aria-label="Stage 3: Projected wireframe mesh compiled in Cart SRAM"></canvas>
+                </div>
+                <p>
+                  Engine&nbsp;B instantiates table-driven primitives into Q2.14 vertices and indexed faces with rotated
+                  outward normals—capped at 160 verts and 160 tris.
+                </p>
+              </article>
+
+              <article class="stage-card stage-final">
+                <div class="stage-top">
+                  <span class="stage-num">04</span>
+                  <span class="stage-meta" id="pipe-meta-3">15–20 FPS</span>
+                </div>
+                <h4 class="stage-title">Star-Fox Flat Shading</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-3" width="160" height="128" aria-label="Stage 4: Flat-shaded Lambertian 160 by 128 Mode 3 frame"></canvas>
+                </div>
+                <p>
+                  Engine&nbsp;C back-face culls with 32-bit signed area, shades faces into 6&times;16 Lambertian ramps,
+                  depth-sorts across 256 buckets, and fills spans via hardware <code>PLOT</code>.
+                </p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Interactive 3D CSG Primitive Builder -->
+          <div class="panel builder-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Interactive 3D CSG Primitive Builder</h3>
+                <p class="pipeline-sub">
+                  Combine the 7 hardware primitives, axis scaling, <code>MIRROR_ON</code> symmetry, and radial
+                  <code>REP</code> orbits to see how a handful of opcodes expand into Cart SRAM geometry.
+                </p>
+              </div>
+              <div class="segmented" id="builder-presets" role="group" aria-label="CSG builder presets">
+                <button type="button" class="seg-btn active" data-bpreset="wing">Mirrored Wings</button>
+                <button type="button" class="seg-btn" data-bpreset="ring">Radial Fins (REP_4)</button>
+                <button type="button" class="seg-btn" data-bpreset="crystal">Hex Crystal (REP_6)</button>
+                <button type="button" class="seg-btn" data-bpreset="nose">Fighter Nose</button>
+              </div>
+            </div>
+
+            <div class="builder-grid">
+              <div class="builder-controls">
+                <div class="builder-row">
+                  <span class="builder-lbl">Primitive (0..6)</span>
+                  <div class="prim-pills" id="builder-prim-pills" role="group" aria-label="Select 3D primitive"></div>
+                </div>
+
+                <div class="builder-sliders">
+                  <label class="builder-slider-field">
+                    <span class="builder-slider-head"><span>Width (SX)</span><strong id="bld-sx-val">20</strong></span>
+                    <input type="range" class="studio-range" id="bld-sx" min="4" max="44" step="4" value="20" />
+                  </label>
+                  <label class="builder-slider-field">
+                    <span class="builder-slider-head"><span>Height (SY)</span><strong id="bld-sy-val">12</strong></span>
+                    <input type="range" class="studio-range" id="bld-sy" min="4" max="44" step="4" value="12" />
+                  </label>
+                  <label class="builder-slider-field">
+                    <span class="builder-slider-head"><span>Depth (SZ)</span><strong id="bld-sz-val">20</strong></span>
+                    <input type="range" class="studio-range" id="bld-sz" min="4" max="44" step="4" value="20" />
+                  </label>
+                  <label class="builder-slider-field">
+                    <span class="builder-slider-head"><span>Offset X (PX)</span><strong id="bld-px-val">+24</strong></span>
+                    <input type="range" class="studio-range" id="bld-px" min="0" max="48" step="12" value="24" />
+                  </label>
+                </div>
+
+                <div class="builder-toggles">
+                  <button type="button" class="mode-chip active" id="bld-mirror-btn" aria-pressed="true">
+                    <span class="mode-dot"></span>
+                    <span>MIRROR_ON</span>
+                  </button>
+                  <div class="segmented" id="bld-rep-group" role="group" aria-label="Radial repeat">
+                    <button type="button" class="seg-btn active" data-rep="1">1&times;</button>
+                    <button type="button" class="seg-btn" data-rep="4">REP_4 (90°)</button>
+                    <button type="button" class="seg-btn" data-rep="6">REP_6 (60°)</button>
+                  </div>
+                  <div class="bld-mat-pills" id="bld-mat-pills" role="group" aria-label="Material ramp"></div>
+                </div>
+
+                <div class="builder-code-wrap">
+                  <div class="builder-code-head">
+                    <span>Emitted 3D CSG Bytecode</span>
+                    <span id="bld-code-bytes" class="gold">0 bytes</span>
+                  </div>
+                  <div class="builder-code-tokens" id="bld-code-tokens"></div>
+                </div>
+              </div>
+
+              <div class="builder-preview">
+                <div class="exp-canvas-frame">
+                  <canvas id="builder-canvas" width="160" height="128" aria-label="Live 3D CSG primitive builder preview"></canvas>
+                </div>
+                <div class="builder-stats-grid">
+                  <div class="vm-cell">
+                    <div class="vm-cell-lbl">Compiled Verts</div>
+                    <div class="vm-cell-val cyan" id="bld-verts">0 / 160</div>
+                  </div>
+                  <div class="vm-cell">
+                    <div class="vm-cell-lbl">Compiled Tris</div>
+                    <div class="vm-cell-val gold" id="bld-tris">0 / 160</div>
+                  </div>
+                  <div class="vm-cell">
+                    <div class="vm-cell-lbl">Visible / Culled</div>
+                    <div class="vm-cell-val emerald" id="bld-vis">0 / 0</div>
+                  </div>
+                  <div class="vm-cell">
+                    <div class="vm-cell-lbl">Cart SRAM Cost</div>
+                    <div class="vm-cell-val" id="bld-sram">0 B</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hardware Architecture Diagram -->
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 -4 980 288" role="img" aria-label="SNES 65C816, 128 KB LoROM, SuperFX GSU-2, 64 KB SRAM, and PPU Mode 3 3D pipeline">
+              <defs>
+                <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--gold)" />
+                </marker>
+                <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--emerald)" />
+                </marker>
+                <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--cyan)" />
+                </marker>
+              </defs>
+
+              <rect x="275" y="18" width="435" height="256" rx="12" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke-soft)" stroke-dasharray="5 5" />
+              <text x="292" y="36" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (128 KB LoROM + 64 KB SRAM)</text>
+
+              <!-- 65C816 -->
+              <rect x="14" y="48" width="212" height="202" rx="10" fill="var(--svg-panel)" stroke="var(--svg-indigo-stroke)" stroke-width="1.3" />
+              <text x="30" y="74" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">RICOH 5A22 (65C816)</text>
+              <text x="30" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">3.58 MHz · Console CPU</text>
+              <line x1="30" y1="103" x2="210" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="30" y="124" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• 60 Hz Orbit &amp; Seed UI</text>
+              <text x="30" y="144" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• Syntax-Colored BG2 HUD</text>
+              <text x="30" y="164" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• Live FPS &amp; Tri Metering</text>
+              <text x="30" y="184" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• Scanline-212 V-IRQ DMA</text>
+              <text x="30" y="204" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• 6×16 Material Palettes</text>
+              <text x="30" y="230" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="9.4">Streams tokens &amp; orbits 3D</text>
+
+              <!-- LoROM -->
+              <rect x="292" y="48" width="186" height="96" rx="8" fill="var(--svg-panel)" stroke="var(--svg-border)" />
+              <text x="306" y="70" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">128 KB LoROM</text>
+              <text x="306" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">$00: 65C816 + HUD Chrome</text>
+              <text x="306" y="103" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.6">$01: 15 GSU I-Cache Blocks</text>
+              <text x="306" y="118" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.6">$41: Model + Prims (47.5 KB)</text>
+              <text x="306" y="134" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.3">Single bank · Zero crossings</text>
+
+              <!-- GSU-2 -->
+              <rect x="292" y="158" width="186" height="100" rx="8" fill="var(--svg-card)" stroke="var(--svg-gold-stroke-strong)" stroke-width="1.4" />
+              <text x="306" y="180" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SUPERFX GSU-2</text>
+              <text x="306" y="196" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">21.47 MHz · 16-bit RISC</text>
+              <text x="306" y="213" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.5">• Eng A: 1.58b MinGRU LLM</text>
+              <text x="306" y="228" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.5">• Eng B: 52-Op CSG Compiler</text>
+              <text x="306" y="244" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.5">• Eng C: 3D Scanline PLOT</text>
+
+              <!-- Cart SRAM -->
+              <rect x="506" y="48" width="188" height="210" rx="8" fill="var(--svg-panel)" stroke="var(--svg-emerald-stroke)" stroke-width="1.3" />
+              <text x="520" y="72" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">64 KB CART SRAM</text>
+              <text x="520" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">Bank $70:0000..$70:FFFF</text>
+              <line x1="520" y1="99" x2="680" y2="99" stroke="var(--svg-border-soft)" />
+              <rect x="520" y="108" width="160" height="23" rx="4" fill="var(--svg-bg)" stroke="var(--svg-cyan-stroke-soft)" />
+              <text x="528" y="123" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.2">$0100 CSG Code (48 B)</text>
+              <rect x="520" y="136" width="160" height="23" rx="4" fill="var(--svg-bg)" stroke="var(--svg-indigo-stroke-soft)" />
+              <text x="528" y="151" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="9.2">$5800 Mesh (2.2 KB V+T)</text>
+              <rect x="520" y="164" width="160" height="24" rx="4" fill="var(--svg-bg)" stroke="var(--svg-emerald-stroke-soft)" />
+              <text x="528" y="180" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.2">$5400 MinGRU State (288 B)</text>
+              <rect x="520" y="194" width="160" height="50" rx="4" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke)" />
+              <text x="528" y="211" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.3">$0400 160×128 8bpp FB</text>
+              <text x="528" y="226" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.7">20,480 B · 256 Z-Buckets</text>
+              <text x="528" y="238" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="8.3">Total SRAM used &lt; 27 KB</text>
+
+              <!-- SNES PPU -->
+              <rect x="752" y="48" width="214" height="202" rx="10" fill="var(--svg-panel)" stroke="var(--svg-border)" stroke-width="1.2" />
+              <text x="768" y="74" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SNES PPU (MODE 3)</text>
+              <text x="768" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">256×224 · 60 Hz NTSC</text>
+              <line x1="768" y1="103" x2="950" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="768" y="124" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2">BG1 · 8bpp 3D Canvas</text>
+              <text x="768" y="140" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  Double-buffered VRAM</text>
+              <text x="768" y="156" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  CGRAM 32..127 ramps</text>
+              <text x="768" y="182" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="10.2">BG2 · SuperFX HUD</text>
+              <text x="768" y="198" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  VERT / TRI / VIS rails</text>
+              <text x="768" y="214" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="10.2">FPS Gauge &amp; Listing</text>
+              <text x="768" y="232" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  15–20 FPS live orbit</text>
+
+              <!-- Connectors -->
+              <path d="M226 196 L288 196" stroke="var(--cyan)" stroke-width="1.8" marker-end="url(#arr-cyan)" />
+              <text x="256" y="189" text-anchor="middle" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="8.8">CMD</text>
+              <path d="M385 144 L385 154" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" />
+              <path d="M478 206 L502 206" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+              <path d="M694 176 L748 176" stroke="var(--emerald)" stroke-width="1.8" marker-end="url(#arr-em)" />
+              <text x="721" y="168" text-anchor="middle" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="8.8">DMA</text>
+              <text x="721" y="190" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.2">20 KB</text>
+              <path d="M226 108 L254 108 L254 11 L600 11 L600 45" fill="none" stroke="var(--cyan)" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arr-cyan)" />
+              <text x="425" y="9" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.6">prompt / seed / yaw / pitch / zoom → $70:0000</text>
+            </svg>
+          </div>
+
+          <!-- Two Technical Summary Cards -->
+          <div class="tricks-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Engines A &amp; B · 1.58-Bit Coder &amp; CSG Compiler</h3>
+                <span class="panel-note">52 opcodes · 47.5 KB</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>1. Ternary MinGRU writes programs, not meshes</span>
+                    <span>Zero-skip dot</span>
+                  </div>
+                  <code>w ∈ {-1, 0, +1} · h_t = (1 − z_t)·h_{t−1} + z_t·h̃_t</code>
+                  <p>Four trits pack into one ROM byte. Zero weights skip SRAM reads altogether, letting a 288-byte recurrent state stream 16–48 bytes of valid 3D code in 4–7 seconds on hardware.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>2. Table-driven primitives, X-mirror &amp; orbit loops</span>
+                    <span>Up to 160 V / 160 T</span>
+                  </div>
+                  <code>MIRROR_ON: wx = −wx, swap(v1, v2) · REP_4 / REP_6</code>
+                  <p>Enabling <code>MIRROR_ON</code> reflects vertices across X and swaps triangle winding automatically so wings, limbs, and fins stay outward-facing in a single byte.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Engine C · Star-Fox Polygon Rasterizer</h3>
+                <span class="panel-note">15–20 FPS · 512 B cache</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>3. Object-space Lambertian flat shading</span>
+                    <span>6 × 16 CGRAM ramps</span>
+                  </div>
+                  <code>L_model = Rᵀ · L_cam · col = 32 + (mat &lt;&lt; 4) + shade</code>
+                  <p>Rotating the directional key light into object space once per frame reduces per-triangle lighting to three integer multiplies against pre-baked face normals.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>4. 256-bucket sort &amp; division-free scanlines</span>
+                    <span>Hardware PLOT</span>
+                  </div>
+                  <code>da_q6 = FMULT_ROL((x2 − x0) &lt;&lt; 7, INV_DY_LUT[dy])</code>
+                  <p>Visible front faces push onto a 256-bucket LIFO list in O(N) time and rasterize back-to-front with a single reciprocal-height multiply and auto-incrementing <code>PLOT</code>.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Inside the Assembly -->
+        <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+          <div id="code-tour-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Hardware Captures & Bootable Cartridge -->
+    <section class="section" id="cartridge">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Cartridge</div>
+          <h2>Running on <code>bsnes</code></h2>
+          <p class="section-desc">
+            Captured straight from unmodified <code>snes_ai_3d.sfc</code> running on cycle-accurate
+            <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX speed—zero pre-built meshes, zero host-side inference.
+          </p>
+        </div>
+
+        <div class="hardware-grid">
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img src="./rom/out/mesh3d_showcase_bsnes.gif" alt="Live bsnes capture of SNES SuperFX AI 3D Coder writing 3D bytecode, compiling meshes, and spinning them in real-time 3D" loading="lazy" />
+            </div>
+            <figcaption class="capture-cap">
+              Live hardware capture: the SuperFX streams syntax-highlighted 3D modeling bytecode onto the HUD, compiles the mesh in SRAM, and orbits solid &amp; wireframe models at 15–20&nbsp;FPS.
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img src="./rom/out/mesh3d_grid_bsnes.png" alt="All six AI-coded 3D subjects rendered on bsnes: Starfighter, Mech, Tower, Satellite, Crystal, and Rocket" loading="lazy" />
+            </div>
+            <figcaption class="capture-cap">
+              All six subjects—Starfighter, Mech, Tower, Satellite, Crystal, and Rocket—coded, compiled, and Lambert-shaded natively on <code>bsnes</code>.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_ai_3d.sfc</code> — Bootable 128&nbsp;KB SuperFX Cartridge</h3>
+            <p>
+              Runs in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, or on original
+              SNES hardware via FXPAK Pro. Pick any of the 6 subjects with <code>L</code>/<code>R</code>, press
+              <code>A</code> to code a fresh 3D mesh, orbit with the D-Pad, and tap <code>X</code> for wireframe.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_ai_3d.sfc" download="snes_ai_3d.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (128 KB)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SUPER FX2 // AI 3D CODER</div>
+        <div class="footer-links">
+          <a href="./README.md">README</a>
+          <a href="./rom/src/gsu_mesh3d.asm">GSU-2 Assembly</a>
+          <a href="../snes-ai-turtle/">AI Turtle →</a>
+          <a href="../snes-superfx-3dgs/">SNES 3DGS →</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent, non-commercial hobbyist research project. Not affiliated with, endorsed by, or sponsored by
+        Nintendo Co., Ltd. Super Nintendo Entertainment System, SNES, SuperFX, and Star Fox are trademarks or registered
+        trademarks of Nintendo Co., Ltd.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function syncLabel(theme) {
+        if (!btn) return;
+        btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      }
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try { localStorage.setItem('anach-theme', theme); } catch (e) {}
+        }
+        syncLabel(theme);
+        window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme: theme } }));
+      }
+      syncLabel(document.documentElement.dataset.theme || 'dark');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+          applyTheme(current === 'dark' ? 'light' : 'dark', true);
+        });
+      }
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          var stored = null;
+          try { stored = localStorage.getItem('anach-theme'); } catch (err) {}
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'dark' : 'light', false);
+          }
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
