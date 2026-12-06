@@ -10,6 +10,14 @@ Press **X** at any time mid-game to pause and inspect the AI-written ruleset—e
 
 ![Live on-cartridge game-code generation, 60 FPS gameplay across all six genres, and the X-pause AI code inspector in bsnes](rom/out/arcade_showcase_bsnes.gif)
 
+## Interactive Browser Demo
+
+Open [`index.html`](index.html) over any local static server (for example `python3 -m http.server` from the repo root, then visit `/snes-ai-arcade/`) to run the pure-integer JavaScript port of both engines directly from [`ml/out/arcade_llm.bin`](ml/out/arcade_llm.bin):
+
+- **Playable 60 FPS Handheld Deck**: Switch across all six arcade genres (`SHMUP`, `DODGER`, `CATCHER`, `ARENA`, `BREAKER`, `RUNNER`), step seeds or invent new games (`A`), play with keyboard (`Arrows`/`WASD`, `Space`/`Z`, `X`, `Enter`/`R`) or the clickable/touch SNES gamepad, or toggle **Auto-Bot** and **Scanlines**.
+- **Live RPG Rules Inspector**: Displays the AI-written bytecode syntax-colored into readable rules (`MOVE`, `SPEED`, `HAZARD`, `GOAL`, `PALETTE`, `SCORING`) with live emerald `▶` highlights as rules trigger, plus an `X`-pause overlay inside the viewport.
+- **Visual Pipeline & Assembly Walkthrough**: Explore the 4-stage synthesis-to-gameplay pipeline, scrub the Top-8 `EXP_LUT` token sampler, and step through verbatim excerpts from `rom/src/gsu_arcade.asm` and `rom/src/game_engine.asm`.
+
 ## Controls
 
 | Button | Action |
