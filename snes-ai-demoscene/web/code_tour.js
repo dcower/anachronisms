@@ -328,8 +328,8 @@ export function createDemosceneCodeTour(container) {
           <svg class="ct-bridge-svg" id="dsfx-ct-bridge-svg" preserveAspectRatio="none">
             <defs>
               <linearGradient id="dsfx-brace-grad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#f2c14e" stop-opacity="0.95" />
-                <stop offset="100%" stop-color="#34d399" stop-opacity="0.95" />
+                <stop offset="0%" stop-color="var(--gold)" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="var(--emerald)" stop-opacity="0.95" />
               </linearGradient>
               <filter id="dsfx-brace-glow" x="-30%" y="-10%" width="160%" height="120%">
                 <feGaussianBlur stdDeviation="2.5" result="blur" />
