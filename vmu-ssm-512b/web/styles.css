@@ -1179,6 +1179,70 @@ a:hover {
   color: var(--accent);
 }
 
+/* Plain-English Explainer Cards */
+.explainer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.explainer-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.explainer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.explainer-num {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-top: 1px;
+}
+
+.explainer-card h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.32;
+  color: var(--ink);
+}
+
+.explainer-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.58;
+  color: var(--ink-2);
+}
+
+.explainer-card p strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
 /* Architecture Diagram Card */
 .card-panel {
   background: var(--surface);
@@ -1486,6 +1550,15 @@ a:hover {
   gap: 18px;
 }
 
+.footer-disclaimer {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
 /* ── Responsive Breakpoints ─────────────────────────────────────────────── */
 
 @media (max-width: 1020px) {
@@ -1587,8 +1660,12 @@ a:hover {
   .wram-banks,
   .topk-grid,
   .captures-grid,
-  .seeds-grid {
+  .seeds-grid,
+  .explainer-grid {
     grid-template-columns: 1fr;
+  }
+  .explainer-card {
+    padding: 14px 15px;
   }
   .telemetry-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

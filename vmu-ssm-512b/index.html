@@ -243,15 +243,63 @@
     <section class="wrap content-section" id="architecture">
       <div class="section-head">
         <div>
-          <h2>How It Fits in 512 Bytes</h2>
+          <h2>How does an LLM fit in 512 bytes of RAM?</h2>
           <p class="section-sub">
-            A Transformer's KV cache would blow past 512 bytes after a few words. Instead, a 3-layer
-            MinGRU keeps a fixed 192-byte recurrent state, streams quantized weights directly from
-            Flash ROM on the fly, and reuses a single 48-byte scratch buffer across two FFN passes
-            per layer.
+            A 1998 Dreamcast memory card gives you an 8-bit CPU, 512 bytes of working RAM, and 64 KB
+            of Flash. Making a language model run natively on it comes down to four design choices.
           </p>
         </div>
       </div>
+
+      <div class="explainer-grid">
+        <article class="explainer-card">
+          <div class="explainer-head">
+            <span class="explainer-num">01</span>
+            <h3>Why not a Transformer? (2024 State-Space Model)</h3>
+          </div>
+          <p>
+            A Transformer's KV cache grows on every token and overflows 512 bytes in ~4 words.
+            A 3-layer <strong>MinGRU</strong> compresses the entire context into a fixed
+            <strong>192-byte hidden state</strong> forever.
+          </p>
+        </article>
+
+        <article class="explainer-card">
+          <div class="explainer-head">
+            <span class="explainer-num">02</span>
+            <h3>1.58-bit ternary weights (almost no multiplies)</h3>
+          </div>
+          <p>
+            Core weights are <code>{-1, 0, +1}</code>, packed 4 per byte and streamed straight from
+            Flash ROM—turning matrix math into integer add/subtract while skipping zeros.
+          </p>
+        </article>
+
+        <article class="explainer-card">
+          <div class="explainer-head">
+            <span class="explainer-num">03</span>
+            <h3>Zero-extra-RAM tiled FFNs + 4-bit output head</h3>
+          </div>
+          <p>
+            Two 48-neuron FFN blocks run back-to-back through the <em>same</em> 48-byte scratchpad
+            (2&times; capacity for 0 B extra RAM), while embeddings and the final word predictor stay
+            at 4-bit INT4 via the Potato CPU's hardware 8&times;8 <code>MUL</code>.
+          </p>
+        </article>
+
+        <article class="explainer-card">
+          <div class="explainer-head">
+            <span class="explainer-num">04</span>
+            <h3>Whole-word tokens + teacher distillation</h3>
+          </div>
+          <p>
+            A 448-token Reddit vocabulary lets the model emit common words in one step instead of
+            spelling letter-by-letter, and warm-starting from a 3.3M teacher model pushed fluency to
+            ~95% real words.
+          </p>
+        </article>
+      </div>
+
       <div class="card-panel" id="arch-diagram-wrap"></div>
     </section>
 
@@ -299,12 +347,18 @@
   </main>
 
   <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <div>r/VMU — Sanyo LC8670 assembly &amp; MinGRU in 512 B of RAM.</div>
-      <div class="footer-links">
-        <a href="https://github.com/dcower/vmu-smol-language-model" target="_blank" rel="noopener">GitHub Repo</a>
-        <a href="../snes-gaussian-splatting/">Also: SNES Gaussian Splatting &rarr;</a>
+    <div class="wrap">
+      <div class="footer-inner">
+        <div>r/VMU — Sanyo LC8670 assembly &amp; MinGRU in 512 B of RAM.</div>
+        <div class="footer-links">
+          <a href="https://github.com/dcower/vmu-smol-language-model" target="_blank" rel="noopener">GitHub Repo</a>
+          <a href="../snes-gaussian-splatting/">Also: SNES Gaussian Splatting &rarr;</a>
+        </div>
       </div>
+      <p class="footer-disclaimer">
+        Independent research &amp; hobby project. Not affiliated with or endorsed by Sega or Reddit.
+        Dreamcast and Visual Memory Unit (VMU) are trademarks of Sega Corporation; Reddit is a trademark of Reddit, Inc.
+      </p>
     </div>
   </footer>
 
