@@ -3,18 +3,19 @@
 ; ============================================================================
 ; Implements snes-persian-gen/ml/SPEC.md (PCFX v1) bit-for-bit on genuine
 ; 1993 SuperFX GSU-2 hardware in 64 KB single-bank SRAM (RAMBR = $00):
-;   - V_CMD = 0: PRNG -> Mapping MLP -> Truncation -> Fused Style Precompute
+;   - V_CMD = 0: Clear 16KB FB + PRNG -> Mapping MLP -> Truncation -> Fused Style
 ;                -> Stages 0 (4x4), 1 (8x8), 2 (16x16) -> up_proj[3] (8KB res16)
-;   - V_CMD = 1: Overlap Strip V_STRIP (0..7): Stage 3 (32x32) -> Stage 4 (64x64)
+;   - V_CMD = 1: 32-Slice Sliding-Window Strip V_STRIP (0..31, 2 rows/slice,
+;                ZERO halo recomputation!): Stage 3 (32x32) -> Stage 4 (64x64)
 ;                -> out_norm -> SiLU -> to_rgb -> 4x4 Bayer -> 32KB RGB555 LUT
 ;                -> 2x2 Hardware PLOT into 128x128 Mode 3 FB ($70:0400..$43FF)
 ; ============================================================================
 
 ; ---- Cart SRAM Direct Variables ($70:0000..$70:01FE, even, RAMBR=$00) ----
-!V_CMD        = $0000    ; 0 = global stages 0..2, 1 = strip V_STRIP
+!V_CMD        = $0000    ; 0 = global stages 0..2, 1 = 2-row slice V_STRIP
 !V_SEED       = $0002    ; uint16 seed (0..65535)
 !V_COAT       = $0004    ; uint16 coat_id (0..5)
-!V_STRIP      = $0006    ; uint16 strip index (0..7)
+!V_STRIP      = $0006    ; uint16 slice index (0..31)
 !V_RET        = $0008    ; return PC (level 1)
 !V_RET2       = $000A    ; return PC (level 2)
 !V_REC_ID     = $000C    ; record index 0..51 in Bank $41:$8940 table
@@ -117,14 +118,16 @@
 !BUF_B        = $A000    ; 12 KB ($A000..$CFFF)
 !BUF_C        = $D000    ; 12 KB ($D000..$FFFF)
 
-; Strip Phase Arena ($7000..$FFFF = 36 KB)
-!S32_IN       = $7000    ; 8 KB (<=8 x 32 x 32)
-!S32_PROJ     = $7000    ; 3 KB (<=6 x 32 x 16, reuses S32_IN after stage 3)
-!S32_OUT      = $9000    ; 6 KB (<=6 x 32 x 32)
-!S32_MID      = $A800    ; 6 KB (<=6 x 32 x 32, pw1 scratch during stage 3)
-!S64_IN       = $A800    ; 10 KB (<=10 x 64 x 16)
-!S64_OUT      = $D000    ; 8 KB (8 x 64 x 16)
-!S64_MID      = $7000    ; 8 KB (8 x 64 x 16, pw1 scratch & to_rgb output)
+; Strip Phase Arena ($7000..$AFFF = 16 KB used of 36 KB, ZERO overlap!)
+; Rolling persistent windows across slices k = 0..31 (ZERO halo recomputation!):
+!S32_IN       = $7000    ; 3 KB ($7000..$7BFF): 3 rows x 32 x 32 (persistent)
+!S32_PROJ     = $7C00    ; 1 KB ($7C00..$7FFF): 2 rows x 32 x 16 (persistent)
+!S64_IN       = $8000    ; 4 KB ($8000..$8FFF): 4 rows x 64 x 16 (persistent)
+; Per-slice scratch buffers:
+!S32_OUT      = $9000    ; 2 KB ($9000..$97FF): <=2 rows x 32 x 32 (Stage 3 out)
+!S32_MID      = $9800    ; 2 KB ($9800..$9FFF): <=2 rows x 32 x 32 (Stage 3 pw1)
+!S64_OUT      = $A000    ; 2 KB ($A000..$A7FF): 2 rows x 64 x 16 (Stage 4 out)
+!S64_MID      = $A800    ; 2 KB ($A800..$AFFF): 2 rows x 64 x 16 (Stage 4 pw1 & to_rgb)
 
 ; ---- Bank $41 ROM Table Offsets ----
 !LUT_BANK     = $41
@@ -159,12 +162,21 @@ GsuEntry:
     cmode                    ; POR = $01 (plot color 0 normally)
     lms r0, (!V_CMD)
     moves r0, r0
-    bne .go_strip
+    beq .go_g0 : nop
+    ibt r1, #1 : cmp r1
+    beq .go_strip : nop
+    ibt r1, #2 : cmp r1
+    beq .go_g2 : nop
+    iwt r15, #GsuGlobalOrch3
     nop
+.go_g0:
     iwt r15, #GsuGlobalOrch
     nop
 .go_strip:
     iwt r15, #GsuStripOrch
+    nop
+.go_g2:
+    iwt r15, #GsuGlobalOrch2
     nop
 
 ; LoadRecPtr: reads (!V_REC_ID) from $41:$8940 -> !V_WBANK, !V_WADDR, sets ROMBR
@@ -901,6 +913,35 @@ GsuCopyRom:
     lms r15, (!V_RET)
     nop
 
+; Zero V_NBYTES (even) starting at V_OUTPTR (16-bit word stores)
+GsuZeroMem:
+    cache
+    lms r1, (!V_OUTPTR)
+    lms r0, (!V_NBYTES) : lsr : move r12, r0
+    ibt r0, #0
+    move r13, r15
+.zm_lp:
+    stw (r1) : inc r1
+    loop
+    inc r1
+    jmp r11
+    nop
+
+; Copy V_NBYTES (even) from V_INPTR -> V_OUTPTR (forward 16-bit word copy)
+GsuCopyMem:
+    cache
+    lms r1, (!V_INPTR)
+    lms r2, (!V_OUTPTR)
+    lms r0, (!V_NBYTES) : lsr : move r12, r0
+    move r13, r15
+.cm_lp:
+    ldw (r1) : inc r1 : inc r1
+    stw (r2) : inc r2
+    loop
+    inc r2
+    jmp r11
+    nop
+
 GsuBlock7End:
 assert pc() <= $019000, "GsuBlock7 (Misc) exceeded 512 bytes!"
 
@@ -1304,7 +1345,7 @@ GsuPlotStrip:
 
 .pl_row_next:
     lms r0, (!V_PLOT_ROW) : inc r0 : sms (!V_PLOT_ROW), r0
-    ibt r1, #8 : cmp r1
+    ibt r1, #2 : cmp r1
     beq .pl_done : nop
     iwt r15, #.pl_row_lp
     nop
@@ -1318,12 +1359,17 @@ GsuBlock11End:
 assert pc() <= $019800, "GsuBlock11 (GsuPlotStrip) exceeded 512 bytes!"
 
 ; ============================================================================
-; BLOCK 12 ($01:9800): GsuGlobalOrch — Mapping + Stages 0, 1, 2 + up_proj[3]
+; BLOCK 12 ($01:9800): GsuGlobalOrch — Clear FB + Mapping + Stages 0, 1, 2
 ; ============================================================================
 org $019800
 
 GsuBlock12Start:
 GsuGlobalOrch:
+    ; 0. Clear 16 KB Mode 3 PLOT FB ($0400..$43FF) so half-tile DMAs stay spotless!
+    iwt r0, #!FB_BASE : sms (!V_OUTPTR), r0
+    iwt r0, #16384    : sms (!V_NBYTES), r0
+    %gsu_call(GsuZeroMem)
+
     ; 1. PRNG + Mapping MLP + Truncation + Precompute all 8 block styles
     %gsu_call(GsuMapAndStyle)
 
@@ -1390,14 +1436,14 @@ GsuGlobalOrch:
     iwt r0, #!STYLE_B3 : sms (!V_STYLE_PTR), r0
     %gsu_call(GsuRunBlock)
 
-    iwt r15, #GsuGlobalOrch2
+    stop
     nop
 
 GsuBlock12End:
 assert pc() <= $019A00, "GsuBlock12 (GsuGlobalOrch) exceeded 512 bytes!"
 
 ; ============================================================================
-; BLOCK 13 ($01:9A00): GsuGlobalOrch2 (Stage 2 + up_proj[3]) + GsuStripOrch!
+; BLOCK 13 ($01:9A00): GsuGlobalOrch2 (8->16 + s2b0) & GsuGlobalOrch3 (s2b1 + up3)
 ; ============================================================================
 org $019A00
 
@@ -1432,7 +1478,11 @@ GsuGlobalOrch2:
     iwt r0, #!STYLE_B4 : sms (!V_STYLE_PTR), r0
     %gsu_call(GsuRunBlock)
 
-    ; s2b1: BUF_B -> BUF_A
+    stop
+    nop
+
+GsuGlobalOrch3:
+    ; s2b1: BUF_B -> BUF_A (Stage 2 V_W_FULL..V_MID_BUF persist in SRAM!)
     ibt r0, #5 : sms (!V_BLK_ID), r0
     iwt r0, #!BUF_B    : sms (!V_INPTR), r0 : sms (!V_RES_PTR), r0
     iwt r0, #!BUF_A    : sms (!V_OUTPTR), r0
@@ -1453,85 +1503,89 @@ GsuBlock13End:
 assert pc() <= $019C00, "GsuBlock13 (GsuGlobalOrch2) exceeded 512 bytes!"
 
 ; ============================================================================
-; BLOCK 14 ($01:9C00): GsuStripOrch — Overlap Strip V_STRIP (0..7)
+; BLOCK 14 ($01:9C00): GsuStripOrch — 32-Slice Sliding-Window Stage 3!
+; V_STRIP = k (0..31), output rows y64 = 2k, 2k+1 (ZERO halo recomputation!)
 ; ============================================================================
 org $019C00
 
 GsuBlock14Start:
 GsuStripOrch:
-    ; Compute exact overlap windows matching SPEC.md §3!
+    cache
     lms r0, (!V_STRIP)
-    add r0 : add r0 : add r0 ; y64_lo = strip * 8
+    add r0                   ; y64_lo = k * 2
     sms (!V_Y64_LO), r0
-    move r1, r0
-    add #7 : sms (!V_Y64_HI), r0
-    move r2, r0
+    inc r0                   ; y64_hi = k * 2 + 1
+    sms (!V_Y64_HI), r0
 
-    ; y64_in_lo = max(0, y64_lo - 1)
-    from r1 : sub #1 : bpl .g64l : nop : ibt r0, #0
-.g64l:
-    sms (!V_Y64_IN_LO), r0
-    move r3, r0
-    ; y64_in_hi = min(63, y64_hi + 1)
-    from r2 : add #1 : ibt r4, #63 : cmp r4 : blt .g64h : nop : move r0, r4
-.g64h:
-    sms (!V_Y64_IN_HI), r0
-    move r5, r0
+    lms r0, (!V_STRIP)
+    moves r0, r0
+    beq .k_zero : nop
+    ibt r1, #31 : cmp r1
+    beq .go_o2 : nop
+    iwt r15, #.k_mid
+    nop
+.go_o2:
+    iwt r15, #GsuStripOrch2  ; k == 31: Stage 3 already complete!
+    nop
 
-    ; y32_out_lo = max(0, (y64_in_lo - 1) >> 1)
-    from r3 : sub #1 : asr : bpl .g32ol : nop : ibt r0, #0
-.g32ol:
-    sms (!V_Y32_OUT_LO), r0
-    move r1, r0
-    ; y32_out_hi = min(31, (y64_in_hi + 1) >> 1)
-    from r5 : add #1 : asr : ibt r4, #31 : cmp r4 : blt .g32oh : nop : move r0, r4
-.g32oh:
-    sms (!V_Y32_OUT_HI), r0
-    move r2, r0
-
-    ; y32_in_lo = max(0, y32_out_lo - 1)
-    from r1 : sub #1 : bpl .g32il : nop : ibt r0, #0
-.g32il:
-    sms (!V_Y32_IN_LO), r0
-    ; y32_in_hi = min(31, y32_out_hi + 1)
-    from r2 : add #1 : ibt r4, #31 : cmp r4 : blt .g32ih : nop : move r0, r4
-.g32ih:
-    sms (!V_Y32_IN_HI), r0
-
-    ; 1. Bilinear 16x16 -> 32x32 (C=32): RES16_BUF -> S32_IN [y32_in_lo..y32_in_hi]
+; ---- k == 0: S32_IN[0..2] -> Stage 3[0..1] -> up_proj4[0..1] ----
+.k_zero:
     ibt r0, #32 : sms (!V_C), r0
     ibt r0, #16 : sms (!V_SRC_W), r0 : sms (!V_SRC_H), r0
-    ibt r0, #0  : sms (!V_SRC_Y0), r0
-    lms r0, (!V_Y32_IN_LO) : sms (!V_Y_OUT_LO), r0
-    lms r0, (!V_Y32_IN_HI) : sms (!V_Y_OUT_HI), r0
+    ibt r0, #0  : sms (!V_SRC_Y0), r0 : sms (!V_Y_OUT_LO), r0
+    ibt r0, #2  : sms (!V_Y_OUT_HI), r0
     iwt r0, #!RES16_BUF : sms (!V_INPTR), r0
     iwt r0, #!S32_IN    : sms (!V_OUTPTR), r0
     %gsu_call(GsuBilinear2x)
 
-    ; 2. Stage 3 Block (bi=6, 32x32, C=32): S32_IN -> S32_OUT [y32_out_lo..y32_out_hi]
-    ;    x_crop = S32_IN + (y32_out_lo - y32_in_lo) * 1024!
-    lms r0, (!V_Y32_OUT_LO) : lms r1, (!V_Y32_IN_LO) : sub r1
-    iwt r6, #1024 : lmult
-    iwt r0, #!S32_IN : add r4 : sms (!V_RES_PTR), r0
-
     ibt r0, #6  : sms (!V_BLK_ID), r0
     ibt r0, #32 : sms (!V_C), r0 : sms (!V_W_FULL), r0 : sms (!V_H_FULL), r0
-    lms r0, (!V_Y32_IN_LO)  : sms (!V_Y_IN_LO), r0
-    lms r0, (!V_Y32_OUT_LO) : sms (!V_Y_OUT_LO), r0
-    lms r0, (!V_Y32_OUT_HI) : sms (!V_Y_OUT_HI), r0
-    iwt r0, #!S32_IN   : sms (!V_INPTR), r0
+    ibt r0, #0  : sms (!V_Y_IN_LO), r0 : sms (!V_Y_OUT_LO), r0
+    ibt r0, #1  : sms (!V_Y_OUT_HI), r0
+    iwt r0, #!S32_IN   : sms (!V_INPTR), r0 : sms (!V_RES_PTR), r0
     iwt r0, #!S32_OUT  : sms (!V_OUTPTR), r0
     iwt r0, #!S32_MID  : sms (!V_MID_BUF), r0
     iwt r0, #!STYLE_B6 : sms (!V_STYLE_PTR), r0
     %gsu_call(GsuRunBlock)
 
-    ; 3. up_proj[4] (rec 9, 32->16): S32_OUT -> S32_PROJ ($7000)
-    ;    NPIX = (y32_out_hi - y32_out_lo + 1) * 32
-    lms r0, (!V_Y32_OUT_HI) : lms r1, (!V_Y32_OUT_LO) : sub r1 : inc r0
-    ibt r6, #32 : lmult : sms (!V_NPIX), r4
-    ibt r0, #9 : sms (!V_REC_ID), r0
+    ibt r0, #64 : sms (!V_NPIX), r0
+    ibt r0, #9  : sms (!V_REC_ID), r0
     iwt r0, #!S32_OUT  : sms (!V_INPTR), r0
     iwt r0, #!S32_PROJ : sms (!V_OUTPTR), r0
+    %gsu_call(GsuRunPW)
+
+    iwt r15, #GsuStripOrch2
+    nop
+
+; ---- 1 <= k <= 30: <=1 new S32_IN row, 1 Stage 3 row, 1 up_proj4 row ----
+.k_mid:
+    lms r0, (!V_STRIP)
+    ibt r1, #30 : cmp r1
+    bge .skip_b32 : nop
+    add #2 : sms (!V_Y_OUT_LO), r0 : sms (!V_Y_OUT_HI), r0
+    ibt r0, #32 : sms (!V_C), r0
+    ibt r0, #16 : sms (!V_SRC_W), r0 : sms (!V_SRC_H), r0
+    ibt r0, #0  : sms (!V_SRC_Y0), r0
+    iwt r0, #!RES16_BUF     : sms (!V_INPTR), r0
+    iwt r0, #(!S32_IN+2048) : sms (!V_OUTPTR), r0
+    %gsu_call(GsuBilinear2x)
+
+.skip_b32:
+    ibt r0, #6  : sms (!V_BLK_ID), r0
+    ibt r0, #32 : sms (!V_C), r0 : sms (!V_W_FULL), r0 : sms (!V_H_FULL), r0
+    lms r0, (!V_STRIP) : sms (!V_Y_IN_LO), r0
+    inc r0 : sms (!V_Y_OUT_LO), r0 : sms (!V_Y_OUT_HI), r0
+    iwt r0, #!S32_IN        : sms (!V_INPTR), r0
+    iwt r0, #(!S32_IN+1024) : sms (!V_RES_PTR), r0
+    iwt r0, #!S32_OUT       : sms (!V_OUTPTR), r0
+    iwt r0, #!S32_MID       : sms (!V_MID_BUF), r0
+    iwt r0, #!STYLE_B6      : sms (!V_STYLE_PTR), r0
+    %gsu_call(GsuRunBlock)
+
+    ibt r0, #32 : sms (!V_NPIX), r0
+    ibt r0, #9  : sms (!V_REC_ID), r0
+    iwt r0, #!S32_OUT        : sms (!V_INPTR), r0
+    iwt r0, #(!S32_PROJ+512) : sms (!V_OUTPTR), r0
     %gsu_call(GsuRunPW)
 
     iwt r15, #GsuStripOrch2
@@ -1541,58 +1595,106 @@ GsuBlock14End:
 assert pc() <= $019E00, "GsuBlock14 (GsuStripOrch) exceeded 512 bytes!"
 
 ; ============================================================================
-; BLOCK 15 ($01:9E00): GsuStripOrch2 — Stage 4 (64x64) + Output Head -> PLOT!
+; BLOCK 15 ($01:9E00): GsuStripOrch2 — Bilinear 32->64 + Stage 4 + Head + Shift!
 ; ============================================================================
 org $019E00
 
 GsuBlock15Start:
 GsuStripOrch2:
-    ; 4. Bilinear 32x32 -> 64x64 (C=16): S32_PROJ -> S64_IN [y64_in_lo..y64_in_hi]
+    cache
+    ; 4. Bilinear 32->64 (C=16): S32_PROJ -> S64_IN
     ibt r0, #16 : sms (!V_C), r0
     ibt r0, #32 : sms (!V_SRC_W), r0 : sms (!V_SRC_H), r0
-    lms r0, (!V_Y32_OUT_LO) : sms (!V_SRC_Y0), r0
-    lms r0, (!V_Y64_IN_LO)  : sms (!V_Y_OUT_LO), r0
-    lms r0, (!V_Y64_IN_HI)  : sms (!V_Y_OUT_HI), r0
     iwt r0, #!S32_PROJ : sms (!V_INPTR), r0
-    iwt r0, #!S64_IN   : sms (!V_OUTPTR), r0
+    lms r0, (!V_STRIP)
+    sms (!V_SRC_Y0), r0
+    moves r0, r0
+    beq .b64_k0 : nop
+    ibt r1, #31 : cmp r1
+    beq .b64_k31 : nop
+
+    ; 1 <= k <= 30: rows [2k+1 .. 2k+2] -> S64_IN + 2048
+    lms r0, (!V_Y64_LO) : inc r0 : sms (!V_Y_OUT_LO), r0
+    inc r0 : sms (!V_Y_OUT_HI), r0
+    iwt r0, #(!S64_IN+2048) : sms (!V_OUTPTR), r0
+    bra .do_b64 : nop
+
+.b64_k0:
+    ; k == 0: rows [0..2] -> S64_IN + 1024 (places [1,2] at +2048,+3072!)
+    ibt r0, #0 : sms (!V_Y_OUT_LO), r0
+    ibt r0, #2 : sms (!V_Y_OUT_HI), r0
+    iwt r0, #(!S64_IN+1024) : sms (!V_OUTPTR), r0
+    bra .do_b64 : nop
+
+.b64_k31:
+    ; k == 31: row [63..63] -> S64_IN + 2048
+    ibt r0, #63 : sms (!V_Y_OUT_LO), r0 : sms (!V_Y_OUT_HI), r0
+    iwt r0, #(!S64_IN+2048) : sms (!V_OUTPTR), r0
+
+.do_b64:
     %gsu_call(GsuBilinear2x)
 
-    ; 5. Stage 4 Block (bi=7, 64x64, C=16): S64_IN -> S64_OUT [y64_lo..y64_hi]
-    ;    x_crop = S64_IN + (y64_lo - y64_in_lo) * 1024!
-    lms r0, (!V_Y64_LO) : lms r1, (!V_Y64_IN_LO) : sub r1
-    iwt r6, #1024 : lmult
-    iwt r0, #!S64_IN : add r4 : sms (!V_RES_PTR), r0
-
+    ; 5. Stage 4 Block (bi=7, 64x64, C=16): 2 rows [y64_lo..y64_hi] -> S64_OUT
     ibt r0, #7  : sms (!V_BLK_ID), r0
     ibt r0, #16 : sms (!V_C), r0
     ibt r0, #64 : sms (!V_W_FULL), r0 : sms (!V_H_FULL), r0
-    lms r0, (!V_Y64_IN_LO) : sms (!V_Y_IN_LO), r0
-    lms r0, (!V_Y64_LO)    : sms (!V_Y_OUT_LO), r0
-    lms r0, (!V_Y64_HI)    : sms (!V_Y_OUT_HI), r0
-    iwt r0, #!S64_IN   : sms (!V_INPTR), r0
+    lms r0, (!V_Y64_LO) : sms (!V_Y_OUT_LO), r0
+    lms r0, (!V_Y64_HI) : sms (!V_Y_OUT_HI), r0
+    lms r0, (!V_STRIP)
+    moves r0, r0
+    beq .s4_k0 : nop
+    lms r0, (!V_Y64_LO) : dec r0 : sms (!V_Y_IN_LO), r0
+    iwt r0, #!S64_IN : sms (!V_INPTR), r0
+    bra .do_s4 : nop
+.s4_k0:
+    ibt r0, #0 : sms (!V_Y_IN_LO), r0
+    iwt r0, #(!S64_IN+1024) : sms (!V_INPTR), r0
+.do_s4:
+    iwt r0, #(!S64_IN+1024) : sms (!V_RES_PTR), r0
     iwt r0, #!S64_OUT  : sms (!V_OUTPTR), r0
     iwt r0, #!S64_MID  : sms (!V_MID_BUF), r0
     iwt r0, #!STYLE_B7 : sms (!V_STYLE_PTR), r0
     %gsu_call(GsuRunBlock)
 
-    ; 6. Output Head: out_norm -> SiLU -> to_rgb (rec 51: 16->4, out_mode=1)
-    ibt r0, #16 : sms (!V_C), r0
-    iwt r0, #512 : sms (!V_NPIX), r0
+    ; 6. Output Head: out_norm -> SiLU -> to_rgb (128 pixels = 2 rows!)
+    ibt r0, #16  : sms (!V_C), r0
+    iwt r0, #128 : sms (!V_NPIX), r0
     iwt r0, #!S64_OUT   : sms (!V_INPTR), r0
     iwt r0, #!OUT_STYLE : sms (!V_STYLE_PTR), r0
     %gsu_call(GsuRmsNormAda)
 
-    iwt r0, #8192 : sms (!V_NBYTES), r0
+    iwt r0, #2048 : sms (!V_NBYTES), r0
     iwt r0, #!S64_OUT : sms (!V_INPTR), r0
     %gsu_call(GsuSiluInPlace)
 
-    ibt r0, #51 : sms (!V_REC_ID), r0
+    ibt r0, #51  : sms (!V_REC_ID), r0
     iwt r0, #!S64_OUT : sms (!V_INPTR), r0
     iwt r0, #!S64_MID : sms (!V_OUTPTR), r0
-    iwt r0, #512      : sms (!V_NPIX), r0
+    iwt r0, #128      : sms (!V_NPIX), r0
     %gsu_call(GsuRunPW)
 
-    ; 7. Bayer4 -> RGB555 LUT -> STRIP_IDX + 2x2 Hardware PLOT -> RPIX -> STOP!
+    ; 7. Shift rolling windows for slice k+1 (if k < 31)!
+    lms r0, (!V_STRIP)
+    ibt r1, #31 : cmp r1
+    beq .skip_shift : nop
+    ibt r1, #30 : cmp r1
+    beq .sh_no32 : nop
+    iwt r0, #(!S32_IN+1024) : sms (!V_INPTR), r0
+    iwt r0, #!S32_IN        : sms (!V_OUTPTR), r0
+    iwt r0, #2048           : sms (!V_NBYTES), r0
+    %gsu_call(GsuCopyMem)
+.sh_no32:
+    iwt r0, #(!S32_PROJ+512) : sms (!V_INPTR), r0
+    iwt r0, #!S32_PROJ       : sms (!V_OUTPTR), r0
+    iwt r0, #512             : sms (!V_NBYTES), r0
+    %gsu_call(GsuCopyMem)
+    iwt r0, #(!S64_IN+2048) : sms (!V_INPTR), r0
+    iwt r0, #!S64_IN        : sms (!V_OUTPTR), r0
+    iwt r0, #2048           : sms (!V_NBYTES), r0
+    %gsu_call(GsuCopyMem)
+.skip_shift:
+
+    ; 8. Bayer4 -> RGB555 LUT -> STRIP_IDX + 2x2 Hardware PLOT (2 rows) -> RPIX -> STOP!
     iwt r15, #GsuPlotStrip
     nop
 

@@ -260,8 +260,9 @@ def main() -> None:
     gif_frames_info = []
     dumps_boot: list[tuple[int, Path]] = []
     if args.gif_out:
-        # Capture 24 frames across the live stream + hold frames at the end!
-        for fr in list(range(20, 1080, 44)) + [1090, 1120, 1160, 1200]:
+        # Capture smooth 32-slice live reveal: global stage ticks + every 2-row slice + crisp READY hold!
+        gif_frames = [20, 120, 260, 392] + list(range(410, 995, 19)) + [1005, 1030]
+        for fr in gif_frames:
             p = shot_dir / f"_gif_{fr:04d}.ppm"
             dumps_boot.append((fr, p))
             gif_frames_info.append((fr, p))
@@ -291,7 +292,7 @@ def main() -> None:
             im = Image.open(p).convert("RGB").resize((512, 448), Image.NEAREST)
             frames_pil.append(im)
             p.unlink(missing_ok=True)
-        durations = [160] * (len(frames_pil) - 4) + [450, 450, 450, 1400]
+        durations = [220, 220, 220, 200] + [110] * (len(frames_pil) - 6) + [450, 1800]
         Path(args.gif_out).parent.mkdir(parents=True, exist_ok=True)
         frames_pil[0].save(
             args.gif_out,

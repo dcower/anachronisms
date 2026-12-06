@@ -757,6 +757,95 @@ def generate_hud_font(out_path: Path) -> None:
     for t in make_pill_4tiles("HOLD", fill="5", hi="7", lo="6", fg="F", shadow="5"):
         out.extend(t)
 
+    # ---- Tiles 248..250 ($F8..$FA): 32-Tick Smooth Sub-Tile Progress Bar Slots ----
+    sub_bar_tiles = [
+        # 248 ($F8): Progress Bar 1/4 Filled (Gold + Sky-Blue Active Head)
+        [
+            "77777777",
+            "51A66665",
+            "52A55565",
+            "52A55565",
+            "52B55565",
+            "5EB66665",
+            "66666666",
+            "55555555",
+        ],
+        # 249 ($F9): Progress Bar 2/4 Filled (Gold + Sky-Blue Active Head)
+        [
+            "77777777",
+            "5121A665",
+            "522AA565",
+            "522AA565",
+            "522AB565",
+            "5EEBB665",
+            "66666666",
+            "55555555",
+        ],
+        # 250 ($FA): Progress Bar 3/4 Filled (Gold + Sky-Blue Active Head)
+        [
+            "77777777",
+            "51222165",
+            "52222A65",
+            "52222A65",
+            "5222EB65",
+            "5EEEEB65",
+            "66666666",
+            "55555555",
+        ],
+    ]
+    for tile in sub_bar_tiles:
+        out.extend(encode_4bpp_tile(tile))
+
+    # ---- Tiles 251..254 ($FB..$FE): CRT Bezel 4px Scanline Cursor (SAFE COLORS 0..3 ONLY!) ----
+    scanline_bezel_tiles = [
+        # 251 ($FB): CRT Left Bevel Rail — Top 4px Active Scanline Marker
+        [
+            ".2122212",
+            "21121112",
+            "21121112",
+            ".2122212",
+            "..1333.3",
+            "..133..3",
+            "..1333.3",
+            "..133..3",
+        ],
+        # 252 ($FC): CRT Left Bevel Rail — Bottom 4px Active Scanline Marker
+        [
+            "..1333.3",
+            "..133..3",
+            "..1333.3",
+            "..133..3",
+            ".2122212",
+            "21121112",
+            "21121112",
+            ".2122212",
+        ],
+        # 253 ($FD): CRT Right Bevel Rail — Top 4px Active Scanline Marker
+        [
+            "2122212.",
+            "21112112",
+            "21112112",
+            "2122212.",
+            "1.3333..",
+            "1..333..",
+            "1.3333..",
+            "1..333..",
+        ],
+        # 254 ($FE): CRT Right Bevel Rail — Bottom 4px Active Scanline Marker
+        [
+            "1.3333..",
+            "1..333..",
+            "1.3333..",
+            "1..333..",
+            "2122212.",
+            "21112112",
+            "21112112",
+            "2122212.",
+        ],
+    ]
+    for tile in scanline_bezel_tiles:
+        out.extend(encode_4bpp_tile(tile))
+
     while len(out) < 256 * 32:
         out.extend(bytes(32))
 

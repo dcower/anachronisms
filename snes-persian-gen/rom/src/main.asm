@@ -31,15 +31,15 @@ lorom
 !TEL_LASTVBL = $14      ; exact VBlanks taken by last full cat!
 !TEL_SEED    = $16      ; active uint16 seed (starts at 0!)
 !TEL_COAT    = $18      ; active coat class (0..5: ANY,WHITE,GINGER,SILVER,BLACK,CALICO)
-!TEL_STRIP   = $1A      ; current strip completed (0..8)
-!TEL_STATE   = $1C      ; 0 = global, 1 = streaming strips, 2 = ready/idle
+!TEL_STRIP   = $1A      ; current 2-row slice completed (0..32)
+!TEL_STATE   = $1C      ; 0 = global, 1 = streaming 32 slices, 2 = ready/idle
 !TEL_SEC10   = $1E      ; last generation time in tenths of a second (e.g. 64 = 6.4s)
 
 !START_VBL   = $20      ; VBlank count at start of current cat
 !AUTO_MODE   = $22      ; 0 = manual hold, 1 = auto-gallery
 !AUTO_WAIT   = $24      ; VBlank countdown before next auto cat
 !RESTART_REQ = $26      ; 1 = user changed seed/coat, restart immediately!
-!CUR_STRIP   = $28      ; strip loop index 0..7
+!CUR_STRIP   = $28      ; 2-row slice loop index 0..31
 !DMA_COL     = $2A      ; column loop index 0..15 for strip DMA
 !DMA_SRC     = $2C      ; SRAM source offset for strip DMA
 !DMA_DST     = $2E      ; VRAM word dest for strip DMA
@@ -47,6 +47,7 @@ lorom
 !PEND_SEED   = $32      ; 60Hz NMI-accumulated target seed (zero lost taps!)
 !PEND_COAT   = $34      ; 60Hz NMI-accumulated target coat (0..5)
 !AUTO_DIRTY  = $36      ; 1 = START toggled AUTO_MODE, redraw status row
+!GLOBAL_STEP = $38      ; 0 = MAP, 1 = 8X8, 2 = 16X16 (live global progress!)
 !HUD_ROW_BUF = $0380    ; 64-byte (32-tile) staging buffer in WRAM for BG2 HUD DMA
 !CAT_PAL12   = $03C0    ; 24-byte copy of Cat CGRAM 4..15 for HDMA viewport restore
 !HDMA_CH1    = $0400    ; 64B WRAM HDMA table for CGRAM 4..6 (Channel 1)
@@ -315,6 +316,8 @@ StartNewCat:
     cli
     stz !TEL_STRIP
     stz !TEL_STATE           ; state 0 = global stage 0..2
+    stz !GLOBAL_STEP
+    stz !TEL_SEC10
     lda !TEL_VBLANKS
     sta !START_VBL
 
@@ -329,7 +332,7 @@ StartNewCat:
     jsr BuildStatusRow
     jsr DmaStatusRow
 
-    ; ---- PHASE 0: GSU-2 Global Stages (PRNG + Mapping + 4x4 -> 8x8 -> 16x16) ----
+    ; ---- PHASE 0A: GSU-2 Clear FB + Mapping + Stages 0 (4x4) & 1 (8x8) ----
     rep #$20
     lda #$0000
     sta $700000              ; V_CMD = 0
@@ -339,26 +342,71 @@ StartNewCat:
     sta $700004              ; V_COAT
     jsr RunGsuAndWait
 
+    jsr PollJoypad
+    rep #$20
+    lda !RESTART_REQ
+    beq .g0_done
+    jmp StartNewCat
+.g0_done:
+    lda #$0001
+    sta !GLOBAL_STEP         ; "8X8  " live HUD update (~1.5s in!)
+    jsr ComputeElapsedSec10
+    jsr BuildStatusRow
+    jsr WaitVBlank
+    jsr DmaStatusRow
+
+    ; ---- PHASE 0B: GSU-2 up_proj[2] + 8->16 + Stage 2 Block 0 ----
+    rep #$20
+    lda #$0002
+    sta $700000              ; V_CMD = 2
+    jsr RunGsuAndWait
+
+    jsr PollJoypad
+    rep #$20
+    lda !RESTART_REQ
+    beq .g2_done
+    jmp StartNewCat
+.g2_done:
+    lda #$0002
+    sta !GLOBAL_STEP         ; "16X16" live HUD update (~3.9s in!)
+    jsr ComputeElapsedSec10
+    jsr BuildStatusRow
+    jsr WaitVBlank
+    jsr DmaStatusRow
+
+    ; ---- PHASE 0C: GSU-2 Stage 2 Block 1 + up_proj[3] (16x16 Resident!) ----
+    rep #$20
+    lda #$0003
+    sta $700000              ; V_CMD = 3
+    jsr RunGsuAndWait
+
     ; Check if user pressed a button during global phase!
     jsr PollJoypad
     rep #$20
     lda !RESTART_REQ
-    bne StartNewCat
+    beq .start_slices
+    jmp StartNewCat
+.start_slices:
 
-    ; ---- PHASE 1: Stream 8 Horizontal Strips (strip = 0..7) ----
+    ; ---- PHASE 1: 16x16 Latent Ready Pulse + 32 Silky-Smooth 2-Row Slices! ----
     lda #$0001
-    sta !TEL_STATE           ; state 1 = streaming strips
+    sta !TEL_STATE           ; state 1 = streaming 32 slices (strip=0 -> "16X16"!)
     stz !CUR_STRIP
+    stz !TEL_STRIP
+    jsr ComputeElapsedSec10
+    jsr BuildStatusRow
+    jsr WaitVBlank
+    jsr DmaStatusRow
 
 .strip_loop:
     rep #$20
     lda #$0001
     sta $700000              ; V_CMD = 1
     lda !CUR_STRIP
-    sta $700006              ; V_STRIP (0..7)
+    sta $700006              ; V_STRIP (0..31)
     jsr RunGsuAndWait
 
-    ; Advance strip count & compute live elapsed tenths-of-second
+    ; Advance slice count (1..32) & compute live elapsed tenths-of-second
     rep #$20
     lda !CUR_STRIP
     inc a
@@ -366,13 +414,13 @@ StartNewCat:
     jsr ComputeElapsedSec10
     jsr BuildStatusRow
 
-    ; Wait for VBlank, then DMA ONLY this strip's 16 cols x 128B = 2,048 B + Status HUD!
-    ; Zero forced blank, zero flicker — cat materializes smoothly scanline-by-scanline!
+    ; Wait for VBlank, then DMA ONLY this slice's 16 cols x 64B = 1,024 B + Status HUD!
+    ; Zero forced blank, zero flicker — cat paints smoothly 2 rows every ~0.4 seconds!
     jsr WaitVBlank
     jsr DmaCurrentStrip
     jsr DmaStatusRow
 
-    ; Poll joypad between strips so coat/seed switches feel instant!
+    ; Poll joypad between every 2-row slice (~0.4s) for snappy instant coat/seed switches!
     jsr PollJoypad
     rep #$20
     lda !RESTART_REQ
@@ -382,7 +430,7 @@ StartNewCat:
     lda !CUR_STRIP
     inc a
     sta !CUR_STRIP
-    cmp #$0008
+    cmp #$0020               ; 32 slices x 2 cat rows = 64 rows!
     bcc .strip_loop
 
     ; ---- COMPLETE! Record exact VBlanks & increment cat counter ----
@@ -478,11 +526,12 @@ ClearCatViewportVram:
     rts
 
 ; ============================================================================
-; DmaCurrentStrip: DMA 16 columns x 128 B = 2,048 B for strip !CUR_STRIP
-; Column c (0..15) of strip s (0..7) is at:
-;   SRAM: $70:0400 + c*1024 + s*128
-;   VRAM word: c*512 + s*64
-; Total time: ~13 scanlines (fits cleanly in ONE 38-scanline VBlank!)
+; DmaCurrentStrip: DMA 16 columns x 64 B = 1,024 B for 2-row slice !CUR_STRIP (0..31)
+; Tile row ty = !CUR_STRIP >> 1 (0..15):
+;   Column c (0..15) is at:
+;     SRAM: $70:0400 + c*1024 + ty*64
+;     VRAM word: c*512 + ty*32
+; Total time: ~6.5 scanlines (fits trivially inside ONE 38-scanline VBlank!)
 ; ============================================================================
 DmaCurrentStrip:
     sep #$20
@@ -490,9 +539,10 @@ DmaCurrentStrip:
     sta $2115
     rep #$20
     lda !CUR_STRIP
-    asl : asl : asl : asl : asl : asl ; s * 64 (VRAM word offset)
+    lsr                               ; ty = slice >> 1 (0..15)
+    asl : asl : asl : asl : asl       ; ty * 32 (VRAM word offset)
     sta !DMA_DST
-    asl                               ; s * 128 (SRAM byte offset)
+    asl                               ; ty * 64 (SRAM byte offset)
     clc : adc #$0400
     sta !DMA_SRC
 
@@ -509,7 +559,7 @@ DmaCurrentStrip:
     sta $2116
     lda !DMA_SRC
     sta $4302
-    lda #$0080               ; 128 bytes (2 tiles vertically = 16px tall!)
+    lda #$0040               ; 64 bytes (1 tile = 8 screen rows; half-tile zeroed until odd slice!)
     sta $4305
     sep #$20
     lda #$01
@@ -920,14 +970,26 @@ BuildStatusRow:
 .led_st:
     sta !HUD_ROW_BUF+2       ; col 1
 
-    ; State tag at cols 2..6: "MAP  " (0), "GEN  " (1), "READY" (2) in warm gold ($2040)
+    ; State tag at cols 2..6: "MAP  "/"8X8  "/"16X16" (0), "16X16"/"GEN  " (1), "READY" (2)
     lda !TEL_STATE
+    beq .st_map_chk
+    cmp #$0001
+    beq .st_gen_chk
+    ldx #HudStReady : bra .st_cp
+.st_map_chk:
+    lda !GLOBAL_STEP
     beq .st_map
     cmp #$0001
-    beq .st_gen
-    ldx #HudStReady : bra .st_cp
+    beq .st_8x8
+    ldx #HudStLat16 : bra .st_cp
+.st_8x8:
+    ldx #HudSt8x8   : bra .st_cp
 .st_map:
     ldx #HudStMap   : bra .st_cp
+.st_gen_chk:
+    lda !TEL_STRIP
+    bne .st_gen
+    ldx #HudStLat16 : bra .st_cp
 .st_gen:
     ldx #HudStGen
 .st_cp:
@@ -938,30 +1000,35 @@ BuildStatusRow:
     sta !HUD_ROW_BUF,y : inx : iny : iny : bra .st_lp
 
 .prog_bar:
-    ; Graphical 8-segment beveled progress bar with chrome endcaps at cols 7..16!
+    ; Graphical 32-tick (8 tiles x 4 sub-steps) beveled progress bar at cols 7..16!
     rep #$20
     lda #$20EA : sta !HUD_ROW_BUF+14 ; col 7: left chrome endcap
     lda #$20EB : sta !HUD_ROW_BUF+32 ; col 16: right chrome endcap
-    ldx #$0000               ; i = 0..7
+    ldx #$0000               ; i = 0..7 (each cell = 4 slices)
     ldy.w #16                ; col 8..15
 .pb_lp:
-    txa
-    cmp !TEL_STRIP
-    bcc .pb_full
-    beq .pb_chk_act
-.pb_empty:
-    lda #$20EC               ; Tile 236: recessed empty slot
-    bra .pb_st
-.pb_chk_act:
-    lda !TEL_STATE
-    cmp #$0002
-    beq .pb_empty
-    lda #$20EE               ; Tile 238: sky-blue active pulse slot!
-    bra .pb_st
-.pb_full:
     lda !TEL_STATE
     cmp #$0002
     beq .pb_done_grn
+    txa : asl : asl          ; base = i * 4
+    sta !TMP0
+    lda !TEL_STRIP
+    cmp !TMP0
+    bcc .pb_empty            ; TEL_STRIP < base -> empty slot
+    sec : sbc !TMP0          ; rem = TEL_STRIP - base (>= 0)
+    cmp #$0004
+    bcs .pb_full             ; rem >= 4 -> full beveled gold slot
+    cmp #$0000
+    beq .pb_pulse            ; rem == 0 -> sky-blue active pulse slot
+    clc : adc #$20F7         ; rem=1..3 -> $20F8 (1/4), $20F9 (2/4), $20FA (3/4)!
+    bra .pb_st
+.pb_empty:
+    lda #$20EC               ; Tile 236: recessed empty slot
+    bra .pb_st
+.pb_pulse:
+    lda #$20EE               ; Tile 238: sky-blue active pulse slot!
+    bra .pb_st
+.pb_full:
     lda #$20ED               ; Tile 237: warm gold beveled streaming slot
     bra .pb_st
 .pb_done_grn:
@@ -1004,8 +1071,11 @@ DmaStatusRow:
     rep #$20 : lda #$7700 : sta $2116 ; Row 24 ($7400 + 24*32)
     jsr DmaHudBufCommon
 
-    ; Update live 8-strip vertical streaming LED meter on right rail (col 28, rows 10..17)!
+    ; 1. Update live 8-LED vertical streaming meter on right rail (col 28, rows 10..17)!
     rep #$20
+    lda !TEL_STRIP
+    lsr : lsr                ; 0..32 -> 0..8 segments!
+    sta !TMP1
     ldx #$0000
     lda #$755C               ; row 10, col 28 ($7400 + 10*32 + 28)
     sta !TMP0
@@ -1013,7 +1083,7 @@ DmaStatusRow:
     lda !TMP0
     sta $2116
     txa
-    cmp !TEL_STRIP
+    cmp !TMP1
     bcc .vs_gold
     beq .vs_chk
 .vs_dim:
@@ -1035,6 +1105,45 @@ DmaStatusRow:
     inx
     cpx #$0008
     bne .vs_lp
+
+    ; 2. Update animated 32-step 4px scanline cursor on CRT left/right bezel rails (rows 6..21)!
+    rep #$20
+    lda #$FFFF
+    sta !TMP2                ; default: no active scanline marker
+    lda !TEL_STATE
+    cmp #$0001
+    bne .sc_draw
+    lda !TEL_STRIP
+    cmp #$0020
+    bcs .sc_draw
+    lsr                      ; active tile row ty = TEL_STRIP >> 1 (0..15)
+    sta !TMP2
+    lda !TEL_STRIP
+    and #$0001               ; half = TEL_STRIP & 1 (0=top 4px, 1=bottom 4px)
+    sta !TMP3
+.sc_draw:
+    ldx #$0000               ; ty = 0..15
+    lda #$74C0               ; BG2 row 6 base ($7400 + 6*32)
+    sta !TMP0
+.sc_lp:
+    txa
+    cmp !TMP2
+    beq .sc_act
+    lda !TMP0 : clc : adc #$0007 : sta $2116
+    lda #$20C2 : sta $2118   ; clean left CRT rail
+    lda !TMP0 : clc : adc #$0018 : sta $2116
+    lda #$20C3 : sta $2118   ; clean right CRT rail
+    bra .sc_next
+.sc_act:
+    lda !TMP0 : clc : adc #$0007 : sta $2116
+    lda #$20FB : clc : adc !TMP3 : sta $2118 ; $20FB (top) or $20FC (bottom) left cursor!
+    lda !TMP0 : clc : adc #$0018 : sta $2116
+    lda #$20FD : clc : adc !TMP3 : sta $2118 ; $20FD (top) or $20FE (bottom) right cursor!
+.sc_next:
+    lda !TMP0 : clc : adc #$0020 : sta !TMP0
+    inx
+    cpx #$0010
+    bne .sc_lp
     rts
 
 DmaHudBufCommon:
@@ -1094,6 +1203,8 @@ CoatNameTbl:
     db "BLACK/SMOKE " ; 4
     db "CALICO/TABBY" ; 5
 HudStMap:    db "MAP  ", 0
+HudSt8x8:    db "8X8  ", 0
+HudStLat16:  db "16X16", 0
 HudStGen:    db "GEN  ", 0
 HudStReady:  db "READY", 0
 HudCtrlNew:  db "NEW CAT ", 0
