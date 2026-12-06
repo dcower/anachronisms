@@ -1,0 +1,79 @@
+{
+  "spec": "ARCD v1",
+  "total_bytes": 48080,
+  "crc16_hex": "0x27DB",
+  "n_params": 155712,
+  "fp32_val_loss": 0.5796,
+  "qat_best_val_loss": 0.576,
+  "qat_best_ppl": 1.779,
+  "selected_temp": 0.65,
+  "train_seconds": 143.2,
+  "golden_seeds": {
+    "SHMUP": 0,
+    "DODGER": 0,
+    "CATCHER": 8,
+    "ARENA": 49,
+    "BREAKER": 49,
+    "RUNNER": 16
+  },
+  "eval_120": {
+    "n_samples": 120,
+    "valid_pct": 100.0,
+    "playable_pct": 99.17,
+    "novel_pct": 100.0,
+    "unique_prog_pct": 100.0,
+    "avg_len": 26.54,
+    "per_genre": {
+      "SHMUP": {
+        "valid_pct": 100.0,
+        "playable_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 26.9,
+        "fail_reasons": {}
+      },
+      "DODGER": {
+        "valid_pct": 100.0,
+        "playable_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 26.4,
+        "fail_reasons": {}
+      },
+      "CATCHER": {
+        "valid_pct": 100.0,
+        "playable_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 26.6,
+        "fail_reasons": {}
+      },
+      "ARENA": {
+        "valid_pct": 100.0,
+        "playable_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 26.6,
+        "fail_reasons": {}
+      },
+      "BREAKER": {
+        "valid_pct": 100.0,
+        "playable_pct": 95.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 26.2,
+        "fail_reasons": {
+          "bot_low_score": 1
+        }
+      },
+      "RUNNER": {
+        "valid_pct": 100.0,
+        "playable_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 26.4,
+        "fail_reasons": {}
+      }
+    }
+  }
+}
