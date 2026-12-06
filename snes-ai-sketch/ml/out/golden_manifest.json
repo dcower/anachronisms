@@ -1,0 +1,2712 @@
+{
+  "format": "SKTC_v1",
+  "bin_file": "sketch_llm.bin",
+  "total_bytes": 62896,
+  "crc16": "0x8b1a",
+  "sha256": "bf47d082d4aeef950d8dc4b6e1d5352c85ba2c52908067c9ce0c8cb13d127bc1",
+  "rasterizer_unit_vectors": [
+    {
+      "name": "rect_add_clip",
+      "prog": [
+        [
+          0,
+          12,
+          11,
+          121
+        ]
+      ],
+      "canvas_bitmap_hex": "0000000000000000000000000000000000000000000000f000f000f000f000f0",
+      "canvas_sha256": "e6c77d6a218ae5d212dd29faba6b660f8dda94e9f8078a23f1c5e3edbdd94641",
+      "pixel_count": 20
+    },
+    {
+      "name": "rect_add_sub",
+      "prog": [
+        [
+          0,
+          2,
+          2,
+          187
+        ],
+        [
+          1,
+          5,
+          5,
+          85
+        ]
+      ],
+      "canvas_bitmap_hex": "00000000fc3ffc3ffc3f1c381c381c381c381c381c38fc3ffc3ffc3f00000000",
+      "canvas_sha256": "932d0c238f89f078cec7f6553be5deb0e932d992013451b997ff32209ec1b385",
+      "pixel_count": 108
+    },
+    {
+      "name": "circ_add_sub_ring",
+      "prog": [
+        [
+          2,
+          8,
+          8,
+          192
+        ],
+        [
+          3,
+          8,
+          8,
+          96
+        ]
+      ],
+      "canvas_bitmap_hex": "000000000000e00ff01f783c38381830183018303838783cf01fe00f00000000",
+      "canvas_sha256": "5a15035944af486fdf378820cb265fc734c9cb76b9f6cb6b430bed5ebf8a6b87",
+      "pixel_count": 72
+    },
+    {
+      "name": "hline_vline",
+      "prog": [
+        [
+          4,
+          1,
+          3,
+          209
+        ],
+        [
+          5,
+          7,
+          1,
+          224
+        ]
+      ],
+      "canvas_bitmap_hex": "000080008000fe7ffe7f80008000800080008000800080008000800080008000",
+      "canvas_sha256": "13630db15e2272c7334a2f2fb9f32a6449fc8a1927362dff8c3d8d32ab0f9882",
+      "pixel_count": 41
+    },
+    {
+      "name": "diag_r_l_thick",
+      "prog": [
+        [
+          6,
+          1,
+          1,
+          210
+        ],
+        [
+          7,
+          14,
+          1,
+          209
+        ]
+      ],
+      "canvas_bitmap_hex": "00000e601c303818700ce006c0038003c007600e301c18380c7006e003c00000",
+      "canvas_sha256": "a4ca98b4e0a2ae4c600aa1d86fcd47c54594d052618a46223c79c3a04f2d1735",
+      "pixel_count": 66
+    },
+    {
+      "name": "tri_up_down",
+      "prog": [
+        [
+          8,
+          7,
+          1,
+          96
+        ],
+        [
+          8,
+          8,
+          14,
+          81
+        ]
+      ],
+      "canvas_bitmap_hex": "00008000c001e003f007f80ffc1ffe3f0000f83ff01fe00fc007800300010000",
+      "canvas_sha256": "21b7857e84032cf00738bdf6e89dbe5dfaf880bf5a0e1759b17a46f6abd7b029",
+      "pixel_count": 85
+    },
+    {
+      "name": "halt_early",
+      "prog": [
+        [
+          0,
+          3,
+          3,
+          68
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ],
+      "canvas_bitmap_hex": "000000000000f800f800f800f800f80000000000000000000000000000000000",
+      "canvas_sha256": "fd55bdb9987fe129550f08c212dd84ed6668305dbfcc0655ad774e6002dc6969",
+      "pixel_count": 25
+    }
+  ],
+  "presets": [
+    {
+      "preset_id": 0,
+      "name": "HEART",
+      "target_bitmap_hex": "000000003c3c7e7efe7ffe7ffe7ffc3ff81ff00fe007c0038001000000000000",
+      "target_sha256": "2b133deff215220959803fd5794d19014acab4f9a2e2e0b73f53a1d3326429a1",
+      "prog": [
+        [
+          8,
+          7,
+          13,
+          177
+        ],
+        [
+          1,
+          6,
+          0,
+          51
+        ],
+        [
+          1,
+          0,
+          0,
+          9
+        ],
+        [
+          1,
+          15,
+          0,
+          11
+        ],
+        [
+          6,
+          5,
+          2,
+          80
+        ],
+        [
+          1,
+          0,
+          11,
+          80
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "TRI+  7,D H12D",
+        "RECT- 6,0 4x4",
+        "RECT- 0,0 1x10",
+        "RECT- F,0 1x12",
+        "DGR+  5,2 L6t1",
+        "RECT- 0,B 6x1",
+        "HALT"
+      ],
+      "inter": 103,
+      "union": 112,
+      "iou_pct": 91,
+      "rendered_bitmap_hex": "000000003e7c7e7cfe7ffe7ffe7ffe3ffc1ff80ff007c003c001800000000000",
+      "rendered_sha256": "3efdf0bd0fc19f64bf04a3e5225d8544330960c1789875175c8fb7133225ec7a",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            8,
+            7,
+            13,
+            177
+          ],
+          "asm": "TRI+  7,D H12D",
+          "improved": true,
+          "inter": 104,
+          "union": 128,
+          "iou_pct": 81,
+          "n_cands": 14,
+          "rendered_sha256": "7657e9b574983ecaef502345a21241526a2aff23daa043030cfbc77c039fc785",
+          "h_sha256": "70e6863de3f0e927a02e09f1b331ea661c199bd85994253d70c2ba9a6b767b1d",
+          "logits_op": [
+            111,
+            -35,
+            76,
+            -68,
+            -45,
+            -39,
+            4,
+            -23,
+            74,
+            8
+          ]
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            6,
+            0,
+            51
+          ],
+          "asm": "RECT- 6,0 4x4",
+          "improved": true,
+          "inter": 102,
+          "union": 122,
+          "iou_pct": 83,
+          "n_cands": 14,
+          "rendered_sha256": "8a5a3ce2d6327891089440808325182d3b1df9bdb0a005e6b438c558e4d87ebb",
+          "h_sha256": "c08b89efbc3c86a343aa2e8e23becb76b352822c450aebec5331cc6daee151c3",
+          "logits_op": [
+            -21,
+            49,
+            -17,
+            49,
+            -38,
+            -20,
+            -11,
+            -22,
+            -47,
+            -7
+          ]
+        },
+        {
+          "step": 2,
+          "cmd": [
+            1,
+            0,
+            0,
+            9
+          ],
+          "asm": "RECT- 0,0 1x10",
+          "improved": true,
+          "inter": 102,
+          "union": 117,
+          "iou_pct": 87,
+          "n_cands": 11,
+          "rendered_sha256": "c60f6945ed5eadd9c55918b8e1838bb58ffeee9ee86c9455c944e1e56f3b8442",
+          "h_sha256": "84c07ebf2a0ee112c69225462ec3e3f595af3076f7f97f84b302b3c7a9e95931",
+          "logits_op": [
+            -9,
+            23,
+            -6,
+            24,
+            -29,
+            -5,
+            8,
+            -9,
+            -35,
+            -6
+          ]
+        },
+        {
+          "step": 3,
+          "cmd": [
+            1,
+            15,
+            0,
+            11
+          ],
+          "asm": "RECT- F,0 1x12",
+          "improved": true,
+          "inter": 102,
+          "union": 113,
+          "iou_pct": 90,
+          "n_cands": 11,
+          "rendered_sha256": "5f6792edfce0831c8abb60f68cadc7a0592d220c0e38641dd9a56cc0f56ee811",
+          "h_sha256": "1f064c943bc5bdd9c0d01de86c61c9d8cbfe39c8ece0df629cb603cfe722ae7e",
+          "logits_op": [
+            -17,
+            29,
+            -14,
+            36,
+            -33,
+            -14,
+            8,
+            -7,
+            -45,
+            -1
+          ]
+        },
+        {
+          "step": 4,
+          "cmd": [
+            6,
+            5,
+            2,
+            80
+          ],
+          "asm": "DGR+  5,2 L6t1",
+          "improved": true,
+          "inter": 103,
+          "union": 113,
+          "iou_pct": 91,
+          "n_cands": 15,
+          "rendered_sha256": "59494850f243c43852fc08c05dfcf5339d4099b570e49f94cca9910d71358bb1",
+          "h_sha256": "415e3de83f721963f9a13753e09d656abe62905a485c4f30a0b976db1100e08f",
+          "logits_op": [
+            -3,
+            20,
+            -16,
+            9,
+            -12,
+            -7,
+            10,
+            -11,
+            -37,
+            3
+          ]
+        },
+        {
+          "step": 5,
+          "cmd": [
+            1,
+            0,
+            11,
+            80
+          ],
+          "asm": "RECT- 0,B 6x1",
+          "improved": true,
+          "inter": 103,
+          "union": 112,
+          "iou_pct": 91,
+          "n_cands": 14,
+          "rendered_sha256": "3efdf0bd0fc19f64bf04a3e5225d8544330960c1789875175c8fb7133225ec7a",
+          "h_sha256": "c65036b58c86f962986a8de2e91adabeb615af4682036fae6db7de9567d9416a",
+          "logits_op": [
+            -3,
+            22,
+            -15,
+            12,
+            -17,
+            -10,
+            10,
+            -10,
+            -37,
+            3
+          ]
+        },
+        {
+          "step": 6,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 103,
+          "union": 112,
+          "iou_pct": 91,
+          "n_cands": 15,
+          "rendered_sha256": "3efdf0bd0fc19f64bf04a3e5225d8544330960c1789875175c8fb7133225ec7a",
+          "h_sha256": "fe1f21b8bf31cb87921eeca52cb5af7520fa01e306d38aa6b3ec7b10e71e45eb",
+          "logits_op": [
+            0,
+            22,
+            -16,
+            8,
+            -14,
+            -5,
+            9,
+            -12,
+            -39,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "preset_id": 1,
+      "name": "SMILEY",
+      "target_bitmap_hex": "0000e007f81ffc3ffc3fce73ce73fe7ffe7ffe7fee77cc331c38f81fe0070000",
+      "target_sha256": "a72fad00d00b9cba24757c9ce35523a0ea62516dd5cfa1197c87f7cddd973548",
+      "prog": [
+        [
+          2,
+          7,
+          8,
+          224
+        ],
+        [
+          0,
+          3,
+          1,
+          147
+        ],
+        [
+          5,
+          13,
+          3,
+          145
+        ],
+        [
+          1,
+          4,
+          12,
+          112
+        ],
+        [
+          1,
+          4,
+          5,
+          17
+        ],
+        [
+          1,
+          10,
+          4,
+          18
+        ],
+        [
+          1,
+          4,
+          11,
+          16
+        ],
+        [
+          1,
+          0,
+          0,
+          65
+        ]
+      ],
+      "asm": [
+        "CIRC+ 7,8 r14",
+        "RECT+ 3,1 10x4",
+        "VLIN+ D,3 L10t2",
+        "RECT- 4,C 8x1",
+        "RECT- 4,5 2x2",
+        "RECT- A,4 2x3",
+        "RECT- 4,B 2x1",
+        "RECT- 0,0 5x2"
+      ],
+      "inter": 138,
+      "union": 158,
+      "iou_pct": 87,
+      "rendered_bitmap_hex": "0000e01ff81ff87ffc73ce73ce73fe7fff7ffe7ffe7fce7f0c70f80ff0078000",
+      "rendered_sha256": "b09919e1482eb7b9fbc63c71ea0cb6a8fdc03150a15454c9301a0d60f0e3af4d",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            2,
+            7,
+            8,
+            224
+          ],
+          "asm": "CIRC+ 7,8 r14",
+          "improved": true,
+          "inter": 125,
+          "union": 168,
+          "iou_pct": 74,
+          "n_cands": 14,
+          "rendered_sha256": "81a68fb4653d059aaab3d7f9cf457d4ee6a9f65b6cb3144d0c1cabf76c22f61e",
+          "h_sha256": "ad2923da602e4eb43eabcf7c34f34300bf79c2f3f441a3fe2dbbfd88a70b7e47",
+          "logits_op": [
+            127,
+            -33,
+            83,
+            -90,
+            -59,
+            13,
+            -13,
+            -55,
+            36,
+            2
+          ]
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            3,
+            1,
+            147
+          ],
+          "asm": "RECT+ 3,1 10x4",
+          "improved": true,
+          "inter": 134,
+          "union": 172,
+          "iou_pct": 77,
+          "n_cands": 16,
+          "rendered_sha256": "15317f88cda99c1e06b4023a5c141972ab1091c3c7dce6fd2b7f3675b9b8169d",
+          "h_sha256": "85a82e6f748e499069c103b0e173c99d95b8ac808a83f14e0f6245ced35aaa91",
+          "logits_op": [
+            24,
+            7,
+            -6,
+            -28,
+            15,
+            -4,
+            -1,
+            -25,
+            -8,
+            6
+          ]
+        },
+        {
+          "step": 2,
+          "cmd": [
+            5,
+            13,
+            3,
+            145
+          ],
+          "asm": "VLIN+ D,3 L10t2",
+          "improved": true,
+          "inter": 142,
+          "union": 176,
+          "iou_pct": 80,
+          "n_cands": 16,
+          "rendered_sha256": "daf424ce9ca80c4532e5ce65e3aa67e34e121388fc8a7bf3080f1a367cd0e2ab",
+          "h_sha256": "38a1bf61c70a0b0b778ec7a9d31f588f33eb97d165d8161fb3e6c6f6fcc0ace6",
+          "logits_op": [
+            20,
+            23,
+            -11,
+            -9,
+            -29,
+            9,
+            -1,
+            -24,
+            -26,
+            1
+          ]
+        },
+        {
+          "step": 3,
+          "cmd": [
+            1,
+            4,
+            12,
+            112
+          ],
+          "asm": "RECT- 4,C 8x1",
+          "improved": true,
+          "inter": 140,
+          "union": 170,
+          "iou_pct": 82,
+          "n_cands": 14,
+          "rendered_sha256": "3492aa1e6e24b5ffe66baa813d86a24c30fe09b215052ab126a6e4cccf4210b6",
+          "h_sha256": "ad9dd25e5e8d081e108c433978b0fbdc4a6369972c659f69bf7a3245591409da",
+          "logits_op": [
+            -14,
+            66,
+            -46,
+            42,
+            -26,
+            -27,
+            -21,
+            -22,
+            -57,
+            4
+          ]
+        },
+        {
+          "step": 4,
+          "cmd": [
+            1,
+            4,
+            5,
+            17
+          ],
+          "asm": "RECT- 4,5 2x2",
+          "improved": true,
+          "inter": 140,
+          "union": 166,
+          "iou_pct": 84,
+          "n_cands": 14,
+          "rendered_sha256": "875f3fbb551593e334013018747e9090ba24863923428c9d515eae702a02df12",
+          "h_sha256": "76ac7d0c870f8fc5db4469c36ac350647e53a50904e9f66f6d95ef4a994ee1e2",
+          "logits_op": [
+            -5,
+            58,
+            -42,
+            31,
+            -16,
+            -14,
+            -22,
+            -20,
+            -54,
+            0
+          ]
+        },
+        {
+          "step": 5,
+          "cmd": [
+            1,
+            10,
+            4,
+            18
+          ],
+          "asm": "RECT- A,4 2x3",
+          "improved": true,
+          "inter": 138,
+          "union": 162,
+          "iou_pct": 85,
+          "n_cands": 14,
+          "rendered_sha256": "a8f22435a990d2558a53ad62a6043d46ccdcc22c8fc5a0861271aee1da8f8f33",
+          "h_sha256": "6fd26a7a2061a429b60cf8d0e13f63e7e11a3da2dbc521eca2ea892225961827",
+          "logits_op": [
+            -9,
+            57,
+            -35,
+            39,
+            -21,
+            -18,
+            -12,
+            -12,
+            -52,
+            0
+          ]
+        },
+        {
+          "step": 6,
+          "cmd": [
+            1,
+            4,
+            11,
+            16
+          ],
+          "asm": "RECT- 4,B 2x1",
+          "improved": true,
+          "inter": 138,
+          "union": 160,
+          "iou_pct": 86,
+          "n_cands": 14,
+          "rendered_sha256": "7436240f9a11cfa248309ef8013fb7cb0322e7b6851c1af4bbadd5efef666ee2",
+          "h_sha256": "01d0ac7bf97455ee227f168716084dda489b6bb326aae646bb5884b38fb8d716",
+          "logits_op": [
+            -4,
+            45,
+            -31,
+            27,
+            -12,
+            -13,
+            -13,
+            -14,
+            -51,
+            2
+          ]
+        },
+        {
+          "step": 7,
+          "cmd": [
+            1,
+            0,
+            0,
+            65
+          ],
+          "asm": "RECT- 0,0 5x2",
+          "improved": true,
+          "inter": 138,
+          "union": 158,
+          "iou_pct": 87,
+          "n_cands": 14,
+          "rendered_sha256": "b09919e1482eb7b9fbc63c71ea0cb6a8fdc03150a15454c9301a0d60f0e3af4d",
+          "h_sha256": "69764423284922e18f2aaaf93cd7fb587a2dea3fa5d1670d8f97e539f91544cf",
+          "logits_op": [
+            0,
+            47,
+            -33,
+            23,
+            -8,
+            -8,
+            -14,
+            -14,
+            -53,
+            -1
+          ]
+        }
+      ]
+    },
+    {
+      "preset_id": 2,
+      "name": "HOUSE",
+      "target_bitmap_hex": "8001c003e007f00ff81ffc3ffe7ffc3fcc33cc33fc3f7c3e7c3e7c3e7c3e0000",
+      "target_sha256": "397736776e5a4bb9322de41f041d2b5f2145048f88d6d35b9e8c19a032d1a030",
+      "prog": [
+        [
+          0,
+          2,
+          3,
+          187
+        ],
+        [
+          8,
+          7,
+          0,
+          96
+        ],
+        [
+          4,
+          5,
+          1,
+          81
+        ],
+        [
+          1,
+          7,
+          12,
+          18
+        ],
+        [
+          1,
+          4,
+          8,
+          17
+        ],
+        [
+          1,
+          10,
+          8,
+          33
+        ],
+        [
+          3,
+          1,
+          2,
+          48
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,3 12x12",
+        "TRI+  7,0 H7U",
+        "HLIN+ 5,1 L6t2",
+        "RECT- 7,C 2x3",
+        "RECT- 4,8 2x2",
+        "RECT- A,8 3x2",
+        "CIRC- 1,2 r3",
+        "HALT"
+      ],
+      "inter": 132,
+      "union": 145,
+      "iou_pct": 91,
+      "rendered_bitmap_hex": "8000e007e007f83ffc3ffc3ffe3ffc3fcc23cc23fc3ffc3f7c3e7c3e7c3e0000",
+      "rendered_sha256": "73acd6a770a6f81eba3428846db73382aade0f59798ddfe613502fa9b146d208",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            3,
+            187
+          ],
+          "asm": "RECT+ 2,3 12x12",
+          "improved": true,
+          "inter": 122,
+          "union": 158,
+          "iou_pct": 77,
+          "n_cands": 14,
+          "rendered_sha256": "d26c131283cc1e98e5287c405e365d29840b85097b93198620caf03bff027fa2",
+          "h_sha256": "573900babd2ee4ab66c24dcbaadd49bf475287b541f14b2dc8e0d9539fe61a67",
+          "logits_op": [
+            122,
+            -40,
+            74,
+            -88,
+            -38,
+            28,
+            -13,
+            -29,
+            31,
+            8
+          ]
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            7,
+            0,
+            96
+          ],
+          "asm": "TRI+  7,0 H7U",
+          "improved": true,
+          "inter": 132,
+          "union": 158,
+          "iou_pct": 83,
+          "n_cands": 16,
+          "rendered_sha256": "19a11c7a8e2a935610f433d88a1593ef1ef15e39d6e5da721b3141ba0612e4cf",
+          "h_sha256": "4a6e49f535f5f7c6604cd735020eed3f5e87f3eca864aba9bce65875b431fb92",
+          "logits_op": [
+            19,
+            -14,
+            -5,
+            -21,
+            15,
+            -33,
+            1,
+            0,
+            6,
+            2
+          ]
+        },
+        {
+          "step": 2,
+          "cmd": [
+            4,
+            5,
+            1,
+            81
+          ],
+          "asm": "HLIN+ 5,1 L6t2",
+          "improved": true,
+          "inter": 134,
+          "union": 160,
+          "iou_pct": 83,
+          "n_cands": 14,
+          "rendered_sha256": "4a03240f5fba47d257b2ca0ed0505cb984610559e567ae3c67a18171ffe5e8d4",
+          "h_sha256": "60a68ca8e346d420a3978924598c789c2b9d9625d10487f990a11899a9601496",
+          "logits_op": [
+            -5,
+            27,
+            -33,
+            12,
+            0,
+            -43,
+            -6,
+            -13,
+            -27,
+            4
+          ]
+        },
+        {
+          "step": 3,
+          "cmd": [
+            1,
+            7,
+            12,
+            18
+          ],
+          "asm": "RECT- 7,C 2x3",
+          "improved": true,
+          "inter": 134,
+          "union": 154,
+          "iou_pct": 87,
+          "n_cands": 14,
+          "rendered_sha256": "effc9f884adf241894fca659a7b17d5ffb67ab6d834ae692b074950946f66cbf",
+          "h_sha256": "89cd149b5427d72f834b946b108db1ecaa605fd15e7945adcd21604f325abd00",
+          "logits_op": [
+            -10,
+            40,
+            -39,
+            26,
+            -14,
+            -43,
+            -8,
+            -16,
+            -36,
+            5
+          ]
+        },
+        {
+          "step": 4,
+          "cmd": [
+            1,
+            4,
+            8,
+            17
+          ],
+          "asm": "RECT- 4,8 2x2",
+          "improved": true,
+          "inter": 134,
+          "union": 150,
+          "iou_pct": 89,
+          "n_cands": 14,
+          "rendered_sha256": "8c22153136229339aa3f70ebf6e3a692cd0a2a802e471a8fb909c5f3b2eac8b4",
+          "h_sha256": "872d60b685020de20b29512192c6bb0ed7348941aba3da2dd3dd44a33deef84b",
+          "logits_op": [
+            -3,
+            27,
+            -32,
+            21,
+            -16,
+            -33,
+            -5,
+            -14,
+            -32,
+            1
+          ]
+        },
+        {
+          "step": 5,
+          "cmd": [
+            1,
+            10,
+            8,
+            33
+          ],
+          "asm": "RECT- A,8 3x2",
+          "improved": true,
+          "inter": 132,
+          "union": 146,
+          "iou_pct": 90,
+          "n_cands": 14,
+          "rendered_sha256": "6e6b5e62a698d507b94827d3d728b0f5db8aa5533a5ae06df341d5615fc0e752",
+          "h_sha256": "d61cf94891633bf734f324c2128a68384d8ca370dba8fe652669e8cc3dd4b9a2",
+          "logits_op": [
+            -7,
+            25,
+            -28,
+            19,
+            -15,
+            -31,
+            -4,
+            -11,
+            -31,
+            1
+          ]
+        },
+        {
+          "step": 6,
+          "cmd": [
+            3,
+            1,
+            2,
+            48
+          ],
+          "asm": "CIRC- 1,2 r3",
+          "improved": true,
+          "inter": 132,
+          "union": 145,
+          "iou_pct": 91,
+          "n_cands": 14,
+          "rendered_sha256": "73acd6a770a6f81eba3428846db73382aade0f59798ddfe613502fa9b146d208",
+          "h_sha256": "c59a67c44c8b252629c037dc80df777e1405fa4951c2f5d0816d02582652db79",
+          "logits_op": [
+            -6,
+            25,
+            -28,
+            17,
+            -12,
+            -23,
+            -1,
+            -15,
+            -36,
+            -3
+          ]
+        },
+        {
+          "step": 7,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 132,
+          "union": 145,
+          "iou_pct": 91,
+          "n_cands": 14,
+          "rendered_sha256": "73acd6a770a6f81eba3428846db73382aade0f59798ddfe613502fa9b146d208",
+          "h_sha256": "47fbfed7eeeb8804cba04a6065e275779266945d9512a5432359a049023633bf",
+          "logits_op": [
+            -4,
+            23,
+            -29,
+            13,
+            -8,
+            -22,
+            1,
+            -13,
+            -34,
+            -4
+          ]
+        }
+      ]
+    },
+    {
+      "preset_id": 3,
+      "name": "SWORD",
+      "target_bitmap_hex": "00e000700038001c000e00078003c001ec00780030007800cc00060003000000",
+      "target_sha256": "27117332ef0c80404c5f59c913f823145f0dc1f8a07a164bdf0bc91dc7d02075",
+      "prog": [
+        [
+          7,
+          15,
+          0,
+          210
+        ],
+        [
+          6,
+          2,
+          8,
+          65
+        ],
+        [
+          1,
+          0,
+          11,
+          32
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "DGL+  F,0 L14t3",
+        "DGR+  2,8 L5t2",
+        "RECT- 0,B 3x1",
+        "HALT"
+      ],
+      "inter": 45,
+      "union": 50,
+      "iou_pct": 90,
+      "rendered_bitmap_hex": "00e000700038001c000e00078003c001ec00780038007800ce00070000000000",
+      "rendered_sha256": "72039d72e34d6a7ef66d613cd7724748488c7e3c8a79d916972fba723d8800d9",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            7,
+            15,
+            0,
+            210
+          ],
+          "asm": "DGL+  F,0 L14t3",
+          "improved": true,
+          "inter": 38,
+          "union": 51,
+          "iou_pct": 74,
+          "n_cands": 16,
+          "rendered_sha256": "5136cb1e1445ddc813c70a40d7af3d155693fcfc38bfbbd626eb19cd5e4bb67b"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            6,
+            2,
+            8,
+            65
+          ],
+          "asm": "DGR+  2,8 L5t2",
+          "improved": true,
+          "inter": 45,
+          "union": 51,
+          "iou_pct": 88,
+          "n_cands": 16,
+          "rendered_sha256": "51bb4c98c5053b4c3f93c9935ba793bee60b408b04b12b1f348f639825ff0f0c"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            1,
+            0,
+            11,
+            32
+          ],
+          "asm": "RECT- 0,B 3x1",
+          "improved": true,
+          "inter": 45,
+          "union": 50,
+          "iou_pct": 90,
+          "n_cands": 16,
+          "rendered_sha256": "72039d72e34d6a7ef66d613cd7724748488c7e3c8a79d916972fba723d8800d9"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 45,
+          "union": 50,
+          "iou_pct": 90,
+          "n_cands": 16,
+          "rendered_sha256": "72039d72e34d6a7ef66d613cd7724748488c7e3c8a79d916972fba723d8800d9"
+        }
+      ]
+    },
+    {
+      "preset_id": 4,
+      "name": "STAR",
+      "target_bitmap_hex": "80018001c003c003fe7ffc3ff81ff00ff00ff81f781e3c3c0c30000000000000",
+      "target_sha256": "1c3540cbd9292e3f97aba86ce16c0c9c1a2482a5388e64777486a43cea55a9da",
+      "prog": [
+        [
+          0,
+          3,
+          4,
+          151
+        ],
+        [
+          0,
+          6,
+          0,
+          51
+        ],
+        [
+          4,
+          1,
+          4,
+          209
+        ],
+        [
+          1,
+          6,
+          11,
+          48
+        ],
+        [
+          7,
+          4,
+          10,
+          33
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 3,4 10x8",
+        "RECT+ 6,0 4x4",
+        "HLIN+ 1,4 L14t2",
+        "RECT- 6,B 4x1",
+        "DGL+  4,A L3t2",
+        "HALT"
+      ],
+      "inter": 90,
+      "union": 107,
+      "iou_pct": 84,
+      "rendered_bitmap_hex": "c003c003c003c003fe7ffe7ff81ff81ff81ff81ff81f3c1c0600000000000000",
+      "rendered_sha256": "29c3a56ffed7d892266b2e7ce2c47610c8a247e7a469cd3df7e622a95344868c",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            3,
+            4,
+            151
+          ],
+          "asm": "RECT+ 3,4 10x8",
+          "improved": true,
+          "inter": 70,
+          "union": 104,
+          "iou_pct": 67,
+          "n_cands": 14,
+          "rendered_sha256": "665e49519504a4891156809fe40a5fce3cda236e81ddafdf87e3354e33aa2ea8"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            6,
+            0,
+            51
+          ],
+          "asm": "RECT+ 6,0 4x4",
+          "improved": true,
+          "inter": 82,
+          "union": 108,
+          "iou_pct": 75,
+          "n_cands": 16,
+          "rendered_sha256": "5ce26e2431c055a91d6627930814e23d0fb8a109940d67ce38c94d0a7f61ad04"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            4,
+            1,
+            4,
+            209
+          ],
+          "asm": "HLIN+ 1,4 L14t2",
+          "improved": true,
+          "inter": 88,
+          "union": 110,
+          "iou_pct": 80,
+          "n_cands": 16,
+          "rendered_sha256": "fd28c277a2802a8961d7ac5cb473f21fc95fad7b691ce53099629b068882b75b"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            1,
+            6,
+            11,
+            48
+          ],
+          "asm": "RECT- 6,B 4x1",
+          "improved": true,
+          "inter": 88,
+          "union": 106,
+          "iou_pct": 83,
+          "n_cands": 14,
+          "rendered_sha256": "41d4e9f19e47df09102dfef0b1c06c9f2a7d5c512defddcbd07c21967df1cf37"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            7,
+            4,
+            10,
+            33
+          ],
+          "asm": "DGL+  4,A L3t2",
+          "improved": true,
+          "inter": 90,
+          "union": 107,
+          "iou_pct": 84,
+          "n_cands": 16,
+          "rendered_sha256": "29c3a56ffed7d892266b2e7ce2c47610c8a247e7a469cd3df7e622a95344868c"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 90,
+          "union": 107,
+          "iou_pct": 84,
+          "n_cands": 14,
+          "rendered_sha256": "29c3a56ffed7d892266b2e7ce2c47610c8a247e7a469cd3df7e622a95344868c"
+        }
+      ]
+    },
+    {
+      "preset_id": 5,
+      "name": "CROWN",
+      "target_bitmap_hex": "0000000000008661ce73fe7ffe7ffe7ffe7ffe7ffe7ffc3ffc3f000000000000",
+      "target_sha256": "1630a5c331ae234cdd7d95a8422cc55f3965aacadc20d55fc965b015dae2ea3f",
+      "prog": [
+        [
+          0,
+          1,
+          4,
+          216
+        ],
+        [
+          0,
+          7,
+          2,
+          17
+        ],
+        [
+          1,
+          4,
+          0,
+          20
+        ],
+        [
+          0,
+          13,
+          2,
+          2
+        ],
+        [
+          1,
+          6,
+          0,
+          50
+        ],
+        [
+          1,
+          0,
+          12,
+          16
+        ],
+        [
+          3,
+          15,
+          2,
+          48
+        ],
+        [
+          0,
+          1,
+          2,
+          2
+        ]
+      ],
+      "asm": [
+        "RECT+ 1,4 14x9",
+        "RECT+ 7,2 2x2",
+        "RECT- 4,0 2x5",
+        "RECT+ D,2 1x3",
+        "RECT- 6,0 4x3",
+        "RECT- 0,C 2x1",
+        "CIRC- F,2 r3",
+        "RECT+ 1,2 1x3"
+      ],
+      "inter": 122,
+      "union": 130,
+      "iou_pct": 93,
+      "rendered_bitmap_hex": "0000000002008221ce7ffe7ffe7ffe7ffe7ffe7ffe7ffe7ffc7f000000000000",
+      "rendered_sha256": "0256a5f339856b2b40d6373c16ff1d85ab264441d32791bd646aa1bb64e00bd5",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            1,
+            4,
+            216
+          ],
+          "asm": "RECT+ 1,4 14x9",
+          "improved": true,
+          "inter": 118,
+          "union": 132,
+          "iou_pct": 89,
+          "n_cands": 15,
+          "rendered_sha256": "8b37c9570f4619aba0eae5644d4faf54e690f35247090a8482e37ddf52a15000"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            7,
+            2,
+            17
+          ],
+          "asm": "RECT+ 7,2 2x2",
+          "improved": true,
+          "inter": 120,
+          "union": 134,
+          "iou_pct": 89,
+          "n_cands": 16,
+          "rendered_sha256": "27e6bffd62b79c9c68c7c7239a7a9baa64765e9cb288c4c3287e8d3bd40f5cc4"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            1,
+            4,
+            0,
+            20
+          ],
+          "asm": "RECT- 4,0 2x5",
+          "improved": true,
+          "inter": 120,
+          "union": 132,
+          "iou_pct": 90,
+          "n_cands": 16,
+          "rendered_sha256": "c50a5d4e81cfb8073aba9d94ba396c7dbbe6c3fd8fe8d31c233bdb5d93799204"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            0,
+            13,
+            2,
+            2
+          ],
+          "asm": "RECT+ D,2 1x3",
+          "improved": true,
+          "inter": 121,
+          "union": 133,
+          "iou_pct": 90,
+          "n_cands": 16,
+          "rendered_sha256": "92b972e5b966fdb8a1c2867ca0dd05f0e8f1eb437b220ba1692ebe3a606f8521"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            1,
+            6,
+            0,
+            50
+          ],
+          "asm": "RECT- 6,0 4x3",
+          "improved": true,
+          "inter": 121,
+          "union": 131,
+          "iou_pct": 92,
+          "n_cands": 14,
+          "rendered_sha256": "caa5c7694831355fa4877ac187bfc123c520faa24265ce26fd7b4598e850d46c"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            1,
+            0,
+            12,
+            16
+          ],
+          "asm": "RECT- 0,C 2x1",
+          "improved": true,
+          "inter": 121,
+          "union": 130,
+          "iou_pct": 93,
+          "n_cands": 15,
+          "rendered_sha256": "f25cb8e32bbfc86a49fb74b2a3f68073db73868289d9090447c4af3a6c2371f0"
+        },
+        {
+          "step": 6,
+          "cmd": [
+            3,
+            15,
+            2,
+            48
+          ],
+          "asm": "CIRC- F,2 r3",
+          "improved": true,
+          "inter": 121,
+          "union": 129,
+          "iou_pct": 93,
+          "n_cands": 15,
+          "rendered_sha256": "ec4f77f8e319c850e16f03761412def89f621475f4196c356b8e2800505f53b7"
+        },
+        {
+          "step": 7,
+          "cmd": [
+            0,
+            1,
+            2,
+            2
+          ],
+          "asm": "RECT+ 1,2 1x3",
+          "improved": true,
+          "inter": 122,
+          "union": 130,
+          "iou_pct": 93,
+          "n_cands": 16,
+          "rendered_sha256": "0256a5f339856b2b40d6373c16ff1d85ab264441d32791bd646aa1bb64e00bd5"
+        }
+      ]
+    },
+    {
+      "preset_id": 6,
+      "name": "MUG",
+      "target_bitmap_hex": "00000000fc07fc07047c0444044404440444047c04040404fc07fc0700000000",
+      "target_sha256": "7194314193f3cd10331706c7af0d0b02d8beb8a5951ed6920acd1a0056a6d5ab",
+      "prog": [
+        [
+          0,
+          2,
+          2,
+          155
+        ],
+        [
+          1,
+          3,
+          4,
+          87
+        ],
+        [
+          5,
+          14,
+          2,
+          64
+        ],
+        [
+          1,
+          8,
+          4,
+          68
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,2 10x12",
+        "RECT- 3,4 6x8",
+        "VLIN+ E,2 L5t1",
+        "RECT- 8,4 5x5",
+        "HALT"
+      ],
+      "inter": 51,
+      "union": 75,
+      "iou_pct": 68,
+      "rendered_bitmap_hex": "00000000fc4ffc4f04400440044004000400040e040e040efc0ffc0f00000000",
+      "rendered_sha256": "c999e906b20cce2fe5162297a0924e371e124a41d966785a80a88622661adafe",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            2,
+            155
+          ],
+          "asm": "RECT+ 2,2 10x12",
+          "improved": true,
+          "inter": 54,
+          "union": 130,
+          "iou_pct": 41,
+          "n_cands": 16,
+          "rendered_sha256": "17eed5d921e67dc65d643e9a72671bc8191a6ac74819258552b088bfd0ec03aa"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            3,
+            4,
+            87
+          ],
+          "asm": "RECT- 3,4 6x8",
+          "improved": true,
+          "inter": 54,
+          "union": 82,
+          "iou_pct": 65,
+          "n_cands": 14,
+          "rendered_sha256": "ff0e7464c43c0a8c94fd46d877e615204af7d52d6d0400ea20b088ce7ca22a2b"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            5,
+            14,
+            2,
+            64
+          ],
+          "asm": "VLIN+ E,2 L5t1",
+          "improved": true,
+          "inter": 57,
+          "union": 84,
+          "iou_pct": 67,
+          "n_cands": 15,
+          "rendered_sha256": "3a786c6d6d94530bf5667cc9d179ded0e22a8e33f34fcb962cb0b2a1afea983b"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            1,
+            8,
+            4,
+            68
+          ],
+          "asm": "RECT- 8,4 5x5",
+          "improved": true,
+          "inter": 51,
+          "union": 75,
+          "iou_pct": 68,
+          "n_cands": 14,
+          "rendered_sha256": "c999e906b20cce2fe5162297a0924e371e124a41d966785a80a88622661adafe"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 51,
+          "union": 75,
+          "iou_pct": 68,
+          "n_cands": 16,
+          "rendered_sha256": "c999e906b20cce2fe5162297a0924e371e124a41d966785a80a88622661adafe"
+        }
+      ]
+    },
+    {
+      "preset_id": 7,
+      "name": "CAT",
+      "target_bitmap_hex": "00000c301c383c3cfc3ffc3fcc33cc33fc3f7c3efc3ff81ff00f000000000000",
+      "target_sha256": "ce2cf2e10af822e0bbb91cf1ab0622ff0dd21d98df820a92977ed59cee22e7e0",
+      "prog": [
+        [
+          0,
+          2,
+          2,
+          186
+        ],
+        [
+          1,
+          5,
+          0,
+          82
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,2 12x11",
+        "RECT- 5,0 6x3",
+        "HALT"
+      ],
+      "inter": 106,
+      "union": 130,
+      "iou_pct": 81,
+      "rendered_bitmap_hex": "000000001c38fc3ffc3ffc3ffc3ffc3ffc3ffc3ffc3ffc3ffc3f000000000000",
+      "rendered_sha256": "1d5a147d903dac12e04a63de3d2a71f09df2d622a7aa0e2813b965aea6b009b0",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            2,
+            186
+          ],
+          "asm": "RECT+ 2,2 12x11",
+          "improved": true,
+          "inter": 106,
+          "union": 136,
+          "iou_pct": 77,
+          "n_cands": 14,
+          "rendered_sha256": "e7aa2c52315489e4028d5ba57b2a691c3344146b57eb5b497df1afc5f0420930"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            5,
+            0,
+            82
+          ],
+          "asm": "RECT- 5,0 6x3",
+          "improved": true,
+          "inter": 106,
+          "union": 130,
+          "iou_pct": 81,
+          "n_cands": 14,
+          "rendered_sha256": "1d5a147d903dac12e04a63de3d2a71f09df2d622a7aa0e2813b965aea6b009b0"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 106,
+          "union": 130,
+          "iou_pct": 81,
+          "n_cands": 15,
+          "rendered_sha256": "1d5a147d903dac12e04a63de3d2a71f09df2d622a7aa0e2813b965aea6b009b0"
+        }
+      ]
+    },
+    {
+      "preset_id": 8,
+      "name": "TREE",
+      "target_bitmap_hex": "8001c003e007f00fe007f00ff81ffc3ff81ffc3ffe7fc003c003c003c0030000",
+      "target_sha256": "2f485607be6359b2eb6e1f4f2d69d0ecd283c33297b529304355d5b6c6ba2846",
+      "prog": [
+        [
+          2,
+          7,
+          7,
+          176
+        ],
+        [
+          0,
+          6,
+          0,
+          62
+        ],
+        [
+          6,
+          6,
+          3,
+          113
+        ],
+        [
+          1,
+          0,
+          4,
+          65
+        ],
+        [
+          1,
+          4,
+          11,
+          17
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "CIRC+ 7,7 r11",
+        "RECT+ 6,0 4x15",
+        "DGR+  6,3 L8t2",
+        "RECT- 0,4 5x2",
+        "RECT- 4,B 2x2",
+        "HALT"
+      ],
+      "inter": 101,
+      "union": 115,
+      "iou_pct": 87,
+      "rendered_bitmap_hex": "c003c003e003f007e00fe01ffc1ffc1ffc1ffc3ff86fc007c003c003c0030000",
+      "rendered_sha256": "481868c1bffb59994a42b538734909514dedddc9b1352d3ab8fe33f5ef20e980",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            2,
+            7,
+            7,
+            176
+          ],
+          "asm": "CIRC+ 7,7 r11",
+          "improved": true,
+          "inter": 85,
+          "union": 120,
+          "iou_pct": 70,
+          "n_cands": 14,
+          "rendered_sha256": "3a6d2576ed57be6f3bf9fe13a4102719e8833dae7c2103028d62bd4af9f1ff77"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            6,
+            0,
+            62
+          ],
+          "asm": "RECT+ 6,0 4x15",
+          "improved": true,
+          "inter": 99,
+          "union": 122,
+          "iou_pct": 81,
+          "n_cands": 15,
+          "rendered_sha256": "91ca4a8c32a8a687eed138eb3981100248f770dee3734143ee18d4baa681b846"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            6,
+            6,
+            3,
+            113
+          ],
+          "asm": "DGR+  6,3 L8t2",
+          "improved": true,
+          "inter": 102,
+          "union": 122,
+          "iou_pct": 83,
+          "n_cands": 16,
+          "rendered_sha256": "9879a622acc3cc20ad9a3ae3acb3efe042ea46e2a2e11efc74e2b518adbdb9e7"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            1,
+            0,
+            4,
+            65
+          ],
+          "asm": "RECT- 0,4 5x2",
+          "improved": true,
+          "inter": 101,
+          "union": 118,
+          "iou_pct": 85,
+          "n_cands": 14,
+          "rendered_sha256": "a1095ffb32828a40a761e8b1f0fda67536be143555c05b68eb8f2fb91a50dd3b"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            1,
+            4,
+            11,
+            17
+          ],
+          "asm": "RECT- 4,B 2x2",
+          "improved": true,
+          "inter": 101,
+          "union": 115,
+          "iou_pct": 87,
+          "n_cands": 16,
+          "rendered_sha256": "481868c1bffb59994a42b538734909514dedddc9b1352d3ab8fe33f5ef20e980"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 101,
+          "union": 115,
+          "iou_pct": 87,
+          "n_cands": 16,
+          "rendered_sha256": "481868c1bffb59994a42b538734909514dedddc9b1352d3ab8fe33f5ef20e980"
+        }
+      ]
+    },
+    {
+      "preset_id": 9,
+      "name": "LETTER A",
+      "target_bitmap_hex": "0000c003e007700e381c381c1c38fc3ffc3f1c381c381c381c381c3800000000",
+      "target_sha256": "bf83e41d4a0e7aeeeb04b56243ac91e8b2693c79933a8da2166d75634c3c74e2",
+      "prog": [
+        [
+          0,
+          2,
+          2,
+          187
+        ],
+        [
+          1,
+          5,
+          9,
+          84
+        ],
+        [
+          1,
+          6,
+          4,
+          50
+        ],
+        [
+          3,
+          0,
+          2,
+          128
+        ],
+        [
+          1,
+          13,
+          0,
+          37
+        ],
+        [
+          0,
+          7,
+          1,
+          32
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,2 12x12",
+        "RECT- 5,9 6x5",
+        "RECT- 6,4 4x3",
+        "CIRC- 0,2 r8",
+        "RECT- D,0 3x6",
+        "RECT+ 7,1 3x1",
+        "HALT"
+      ],
+      "inter": 85,
+      "union": 95,
+      "iou_pct": 89,
+      "rendered_bitmap_hex": "00008003e01fe01f301c381c3c3cfc3ffc3f1c381c381c381c381c3800000000",
+      "rendered_sha256": "3615bc5d13b3822199d492219c310de801be435c62c3eb8d0874400a4155c2ca",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            2,
+            187
+          ],
+          "asm": "RECT+ 2,2 12x12",
+          "improved": true,
+          "inter": 84,
+          "union": 148,
+          "iou_pct": 56,
+          "n_cands": 14,
+          "rendered_sha256": "a2366860152f25ce00c0364b13d258c6f6669db4343348d5accf5ed0c7789e71"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            5,
+            9,
+            84
+          ],
+          "asm": "RECT- 5,9 6x5",
+          "improved": true,
+          "inter": 84,
+          "union": 118,
+          "iou_pct": 71,
+          "n_cands": 14,
+          "rendered_sha256": "55f0a3b407aae670c2e0e59eb494366140869f517c20f84d73e051fb3112b4bc"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            1,
+            6,
+            4,
+            50
+          ],
+          "asm": "RECT- 6,4 4x3",
+          "improved": true,
+          "inter": 84,
+          "union": 106,
+          "iou_pct": 79,
+          "n_cands": 14,
+          "rendered_sha256": "2ada5dc86b8fd35ed9e7c4433f91367c2adf9bac2e58dd3330a695195e14a875"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            3,
+            0,
+            2,
+            128
+          ],
+          "asm": "CIRC- 0,2 r8",
+          "improved": true,
+          "inter": 82,
+          "union": 99,
+          "iou_pct": 82,
+          "n_cands": 14,
+          "rendered_sha256": "9447ededbcc3197e3c9b69e683e270e1049cfa576df74bd29cd95406b16ecda4"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            1,
+            13,
+            0,
+            37
+          ],
+          "asm": "RECT- D,0 3x6",
+          "improved": true,
+          "inter": 82,
+          "union": 95,
+          "iou_pct": 86,
+          "n_cands": 14,
+          "rendered_sha256": "212217bb2b06758773ed48b3be5995dad788e90f30a6c8c6e6fff3f7ef2de5ae"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            0,
+            7,
+            1,
+            32
+          ],
+          "asm": "RECT+ 7,1 3x1",
+          "improved": true,
+          "inter": 85,
+          "union": 95,
+          "iou_pct": 89,
+          "n_cands": 16,
+          "rendered_sha256": "3615bc5d13b3822199d492219c310de801be435c62c3eb8d0874400a4155c2ca"
+        },
+        {
+          "step": 6,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 85,
+          "union": 95,
+          "iou_pct": 89,
+          "n_cands": 14,
+          "rendered_sha256": "3615bc5d13b3822199d492219c310de801be435c62c3eb8d0874400a4155c2ca"
+        }
+      ]
+    },
+    {
+      "preset_id": 10,
+      "name": "INVADER",
+      "target_bitmap_hex": "000010082004f00fd81bfc3ffc3ff42f14286006000000000000000000000000",
+      "target_sha256": "ddb963387bba3ddd47caafeec34ad69341ca0cdead9aff4f91886f5f61788081",
+      "prog": [
+        [
+          0,
+          2,
+          3,
+          181
+        ],
+        [
+          1,
+          6,
+          8,
+          48
+        ],
+        [
+          1,
+          0,
+          0,
+          52
+        ],
+        [
+          3,
+          13,
+          2,
+          48
+        ],
+        [
+          1,
+          12,
+          7,
+          1
+        ],
+        [
+          0,
+          10,
+          2,
+          0
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,3 12x6",
+        "RECT- 6,8 4x1",
+        "RECT- 0,0 4x5",
+        "CIRC- D,2 r3",
+        "RECT- C,7 1x2",
+        "RECT+ A,2 1x1",
+        "HALT"
+      ],
+      "inter": 54,
+      "union": 68,
+      "iou_pct": 79,
+      "rendered_bitmap_hex": "000000000004f00ff01ffc3ffc3ffc2f3c2c0000000000000000000000000000",
+      "rendered_sha256": "fe53d755b70d078c320cc38fb793e33236b50d26241617105d2bf1ebe4a6ce43",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            3,
+            181
+          ],
+          "asm": "RECT+ 2,3 12x6",
+          "improved": true,
+          "inter": 54,
+          "union": 80,
+          "iou_pct": 67,
+          "n_cands": 15,
+          "rendered_sha256": "1edd852293b826c180655cb09f70165164e9044934be833ebc63ed404f4dab70"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            6,
+            8,
+            48
+          ],
+          "asm": "RECT- 6,8 4x1",
+          "improved": true,
+          "inter": 54,
+          "union": 76,
+          "iou_pct": 71,
+          "n_cands": 14,
+          "rendered_sha256": "7664f18eb44b76343caaadc7d260418098e8cda217771b9b897e1801e720ba3c"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            1,
+            0,
+            0,
+            52
+          ],
+          "asm": "RECT- 0,0 4x5",
+          "improved": true,
+          "inter": 53,
+          "union": 73,
+          "iou_pct": 72,
+          "n_cands": 14,
+          "rendered_sha256": "12675eec7a3d27981d87d989d554b2a3e341ce8cbd72f111292289e88972481c"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            3,
+            13,
+            2,
+            48
+          ],
+          "asm": "CIRC- D,2 r3",
+          "improved": true,
+          "inter": 53,
+          "union": 70,
+          "iou_pct": 75,
+          "n_cands": 14,
+          "rendered_sha256": "b09e1030e3b1a89565a4efe3b846a4fbe7e24fa5b54a8e8dc53709af23de291e"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            1,
+            12,
+            7,
+            1
+          ],
+          "asm": "RECT- C,7 1x2",
+          "improved": true,
+          "inter": 53,
+          "union": 68,
+          "iou_pct": 77,
+          "n_cands": 16,
+          "rendered_sha256": "ff3c3d1c9b1cc63177b0e1a585fe4be28d38750e03591ea0ee2ee678b9841f39"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            0,
+            10,
+            2,
+            0
+          ],
+          "asm": "RECT+ A,2 1x1",
+          "improved": true,
+          "inter": 54,
+          "union": 68,
+          "iou_pct": 79,
+          "n_cands": 16,
+          "rendered_sha256": "fe53d755b70d078c320cc38fb793e33236b50d26241617105d2bf1ebe4a6ce43"
+        },
+        {
+          "step": 6,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 54,
+          "union": 68,
+          "iou_pct": 79,
+          "n_cands": 16,
+          "rendered_sha256": "fe53d755b70d078c320cc38fb793e33236b50d26241617105d2bf1ebe4a6ce43"
+        }
+      ]
+    },
+    {
+      "preset_id": 11,
+      "name": "KEY",
+      "target_bitmap_hex": "000000000000f800fc018c018cff8cff8cd9fcd9f80000000000000000000000",
+      "target_sha256": "1de8ce9f0376f36f14587928145f845acae1f31385b60a84d7819b3ba43c64be",
+      "prog": [
+        [
+          0,
+          2,
+          3,
+          198
+        ],
+        [
+          1,
+          9,
+          0,
+          85
+        ],
+        [
+          3,
+          4,
+          7,
+          48
+        ],
+        [
+          6,
+          2,
+          7,
+          65
+        ],
+        [
+          6,
+          13,
+          7,
+          34
+        ],
+        [
+          1,
+          9,
+          9,
+          17
+        ],
+        [
+          1,
+          6,
+          7,
+          1
+        ],
+        [
+          0,
+          3,
+          10,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,3 13x7",
+        "RECT- 9,0 6x6",
+        "CIRC- 4,7 r3",
+        "DGR+  2,7 L5t2",
+        "DGR+  D,7 L3t3",
+        "RECT- 9,9 2x2",
+        "RECT- 6,7 1x2",
+        "RECT+ 3,A 1x1"
+      ],
+      "inter": 58,
+      "union": 74,
+      "iou_pct": 78,
+      "rendered_bitmap_hex": "000000000000fc01fc01ec01c47f8cff9cfffcf96800c0000000000000000000",
+      "rendered_sha256": "be9e258b6b4854b0e3c33f27eea77ada32f15ff10ec290b3ed3fd47c61d9409c",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            3,
+            198
+          ],
+          "asm": "RECT+ 2,3 13x7",
+          "improved": true,
+          "inter": 53,
+          "union": 100,
+          "iou_pct": 53,
+          "n_cands": 15,
+          "rendered_sha256": "5f7abc7bf9ffe0ee4105b89de3efe1e2e69b88a2f547a728cc394c40cadface5"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            9,
+            0,
+            85
+          ],
+          "asm": "RECT- 9,0 6x6",
+          "improved": true,
+          "inter": 53,
+          "union": 82,
+          "iou_pct": 64,
+          "n_cands": 14,
+          "rendered_sha256": "649f3aba5c30d0ad06dd554b937978f398fc5e5dabc64b9ccdd6edb46c1a0e99"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            3,
+            4,
+            7,
+            48
+          ],
+          "asm": "CIRC- 4,7 r3",
+          "improved": true,
+          "inter": 48,
+          "union": 74,
+          "iou_pct": 64,
+          "n_cands": 15,
+          "rendered_sha256": "3bb47a57cbc5653cefcd82031a24d7fc0eed17c93bedaf3b788a06be76345811"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            6,
+            2,
+            7,
+            65
+          ],
+          "asm": "DGR+  2,7 L5t2",
+          "improved": true,
+          "inter": 54,
+          "union": 77,
+          "iou_pct": 70,
+          "n_cands": 16,
+          "rendered_sha256": "b01fc723d066a6e81ee94a62a7945e5577c0fe636cd7f69eda03313721dd127a"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            6,
+            13,
+            7,
+            34
+          ],
+          "asm": "DGR+  D,7 L3t3",
+          "improved": true,
+          "inter": 57,
+          "union": 77,
+          "iou_pct": 74,
+          "n_cands": 16,
+          "rendered_sha256": "ec00f14269c1d2d5b2daa6faf8159dbfce66519295a4dcda1b6a7007cd669ee5"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            1,
+            9,
+            9,
+            17
+          ],
+          "asm": "RECT- 9,9 2x2",
+          "improved": true,
+          "inter": 57,
+          "union": 75,
+          "iou_pct": 76,
+          "n_cands": 14,
+          "rendered_sha256": "1adf99c0dfbb0e9c341391971caea3f5e2648d451e5b03eb4877a89dfe2649b5"
+        },
+        {
+          "step": 6,
+          "cmd": [
+            1,
+            6,
+            7,
+            1
+          ],
+          "asm": "RECT- 6,7 1x2",
+          "improved": true,
+          "inter": 57,
+          "union": 74,
+          "iou_pct": 77,
+          "n_cands": 14,
+          "rendered_sha256": "07b7884bb6b5265119bde99e421aafefe2e86d8fea8d5d775553ed7f7c76485a"
+        },
+        {
+          "step": 7,
+          "cmd": [
+            0,
+            3,
+            10,
+            0
+          ],
+          "asm": "RECT+ 3,A 1x1",
+          "improved": true,
+          "inter": 58,
+          "union": 74,
+          "iou_pct": 78,
+          "n_cands": 14,
+          "rendered_sha256": "be9e258b6b4854b0e3c33f27eea77ada32f15ff10ec290b3ed3fd47c61d9409c"
+        }
+      ]
+    }
+  ],
+  "custom_sketches": [
+    {
+      "name": "CUSTOM_L",
+      "target_bitmap_hex": "0000000038003800380038003800380038003800f81ff81ff81f000000000000",
+      "target_sha256": "7f51c1ffee5274a6884595168810d625d2c4bbef56f1e331e4265063fbbf7ff9",
+      "prog": [
+        [
+          0,
+          3,
+          2,
+          90
+        ],
+        [
+          1,
+          6,
+          0,
+          57
+        ],
+        [
+          6,
+          8,
+          10,
+          35
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 3,2 6x11",
+        "RECT- 6,0 4x10",
+        "DGR+  8,A L3t4",
+        "HALT"
+      ],
+      "inter": 52,
+      "union": 55,
+      "iou_pct": 94,
+      "rendered_bitmap_hex": "0000000038003800380038003800380038003800f80ff81ff83d000000000000",
+      "rendered_sha256": "7c45351cec908d981ddd2adef9d7e11d74d5dea330f9b645a12721f7af8bab8e",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            3,
+            2,
+            90
+          ],
+          "asm": "RECT+ 3,2 6x11",
+          "improved": true,
+          "inter": 42,
+          "union": 78,
+          "iou_pct": 53,
+          "n_cands": 15,
+          "rendered_sha256": "3651211ed4c74ffb8a711df52690a51c1f50a1f3b799584b3767793d0f62b952"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            6,
+            0,
+            57
+          ],
+          "asm": "RECT- 6,0 4x10",
+          "improved": true,
+          "inter": 42,
+          "union": 54,
+          "iou_pct": 77,
+          "n_cands": 16,
+          "rendered_sha256": "6d15881af473b03dff82ba0ee0b36bc627f310d6fd02376f6785544471e9a79b"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            6,
+            8,
+            10,
+            35
+          ],
+          "asm": "DGR+  8,A L3t4",
+          "improved": true,
+          "inter": 52,
+          "union": 55,
+          "iou_pct": 94,
+          "n_cands": 16,
+          "rendered_sha256": "7c45351cec908d981ddd2adef9d7e11d74d5dea330f9b645a12721f7af8bab8e"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 52,
+          "union": 55,
+          "iou_pct": 94,
+          "n_cands": 16,
+          "rendered_sha256": "7c45351cec908d981ddd2adef9d7e11d74d5dea330f9b645a12721f7af8bab8e"
+        }
+      ]
+    },
+    {
+      "name": "CUSTOM_PLUS",
+      "target_bitmap_hex": "00000000c003c003c003c003fc3ffc3ffc3ffc3fc003c003c003c00300000000",
+      "target_sha256": "cfbdee2da9e5ca52fa2c40426183fd1003674d253159810bd961616038d0ec0f",
+      "prog": [
+        [
+          2,
+          7,
+          8,
+          176
+        ],
+        [
+          1,
+          3,
+          11,
+          34
+        ],
+        [
+          1,
+          0,
+          10,
+          66
+        ],
+        [
+          4,
+          6,
+          2,
+          48
+        ],
+        [
+          1,
+          0,
+          0,
+          85
+        ],
+        [
+          1,
+          10,
+          10,
+          34
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "CIRC+ 7,8 r11",
+        "RECT- 3,B 3x3",
+        "RECT- 0,A 5x3",
+        "HLIN+ 6,2 L4t1",
+        "RECT- 0,0 6x6",
+        "RECT- A,A 3x3",
+        "HALT"
+      ],
+      "inter": 76,
+      "union": 84,
+      "iou_pct": 90,
+      "rendered_bitmap_hex": "00000000c003c003c007c00ffc1ffc1ffc1ffc1fe003c003c003c00300000000",
+      "rendered_sha256": "3ea800deb40141e1f27840b7b64afac85007cf34ce4cdb2a2bdee1bbe13b72c5",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            2,
+            7,
+            8,
+            176
+          ],
+          "asm": "CIRC+ 7,8 r11",
+          "improved": true,
+          "inter": 72,
+          "union": 105,
+          "iou_pct": 68,
+          "n_cands": 15,
+          "rendered_sha256": "81d1e1bd196c1615a99443a57123831b7788659f4a62ef89064337022ed0fa8d"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            1,
+            3,
+            11,
+            34
+          ],
+          "asm": "RECT- 3,B 3x3",
+          "improved": true,
+          "inter": 72,
+          "union": 99,
+          "iou_pct": 72,
+          "n_cands": 15,
+          "rendered_sha256": "10efb97fda81c360900ed5be77a22bf360bfa85e10254ed6e37c8e92f6d0439c"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            1,
+            0,
+            10,
+            66
+          ],
+          "asm": "RECT- 0,A 5x3",
+          "improved": true,
+          "inter": 72,
+          "union": 96,
+          "iou_pct": 75,
+          "n_cands": 14,
+          "rendered_sha256": "0fe009fcc98eed914c9824d8335fa80838e274c5029bb16a30892c87acb60a12"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            4,
+            6,
+            2,
+            48
+          ],
+          "asm": "HLIN+ 6,2 L4t1",
+          "improved": true,
+          "inter": 76,
+          "union": 96,
+          "iou_pct": 79,
+          "n_cands": 14,
+          "rendered_sha256": "3d54d4b374da6a12a5d229944dfd7c12bbf87f77c696121c2bad014733d8a06d"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            1,
+            0,
+            0,
+            85
+          ],
+          "asm": "RECT- 0,0 6x6",
+          "improved": true,
+          "inter": 76,
+          "union": 90,
+          "iou_pct": 84,
+          "n_cands": 14,
+          "rendered_sha256": "6f5839e68737d28d855dca8272c5cca921c9223a18665e8276178a3b274d0b41"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            1,
+            10,
+            10,
+            34
+          ],
+          "asm": "RECT- A,A 3x3",
+          "improved": true,
+          "inter": 76,
+          "union": 84,
+          "iou_pct": 90,
+          "n_cands": 14,
+          "rendered_sha256": "3ea800deb40141e1f27840b7b64afac85007cf34ce4cdb2a2bdee1bbe13b72c5"
+        },
+        {
+          "step": 6,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 76,
+          "union": 84,
+          "iou_pct": 90,
+          "n_cands": 16,
+          "rendered_sha256": "3ea800deb40141e1f27840b7b64afac85007cf34ce4cdb2a2bdee1bbe13b72c5"
+        }
+      ]
+    }
+  ]
+}

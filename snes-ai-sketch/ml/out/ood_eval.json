@@ -1,0 +1,299 @@
+{
+  "format": "SKTC_v1",
+  "bin_bytes": 62896,
+  "crc16": "0x8b1a",
+  "mean_12_ood_iou_pct": 85.24,
+  "mean_200_random_val_iou_pct": 85.16,
+  "zero_ood_training_overlap": true,
+  "shapes": [
+    {
+      "name": "HEART",
+      "iou_pct": 91,
+      "iou_float": 0.9196,
+      "inter": 103,
+      "union": 112,
+      "n_steps": 6,
+      "iou_curve": [
+        81,
+        83,
+        87,
+        90,
+        91,
+        91
+      ],
+      "asm": [
+        "TRI+  7,D H12D",
+        "RECT- 6,0 4x4",
+        "RECT- 0,0 1x10",
+        "RECT- F,0 1x12",
+        "DGR+  5,2 L6t1",
+        "RECT- 0,B 6x1",
+        "HALT"
+      ]
+    },
+    {
+      "name": "SMILEY",
+      "iou_pct": 87,
+      "iou_float": 0.8734,
+      "inter": 138,
+      "union": 158,
+      "n_steps": 8,
+      "iou_curve": [
+        74,
+        77,
+        80,
+        82,
+        84,
+        85,
+        86,
+        87
+      ],
+      "asm": [
+        "CIRC+ 7,8 r14",
+        "RECT+ 3,1 10x4",
+        "VLIN+ D,3 L10t2",
+        "RECT- 4,C 8x1",
+        "RECT- 4,5 2x2",
+        "RECT- A,4 2x3",
+        "RECT- 4,B 2x1",
+        "RECT- 0,0 5x2"
+      ]
+    },
+    {
+      "name": "HOUSE",
+      "iou_pct": 91,
+      "iou_float": 0.9103,
+      "inter": 132,
+      "union": 145,
+      "n_steps": 7,
+      "iou_curve": [
+        77,
+        83,
+        83,
+        87,
+        89,
+        90,
+        91
+      ],
+      "asm": [
+        "RECT+ 2,3 12x12",
+        "TRI+  7,0 H7U",
+        "HLIN+ 5,1 L6t2",
+        "RECT- 7,C 2x3",
+        "RECT- 4,8 2x2",
+        "RECT- A,8 3x2",
+        "CIRC- 1,2 r3",
+        "HALT"
+      ]
+    },
+    {
+      "name": "SWORD",
+      "iou_pct": 90,
+      "iou_float": 0.9,
+      "inter": 45,
+      "union": 50,
+      "n_steps": 3,
+      "iou_curve": [
+        74,
+        88,
+        90
+      ],
+      "asm": [
+        "DGL+  F,0 L14t3",
+        "DGR+  2,8 L5t2",
+        "RECT- 0,B 3x1",
+        "HALT"
+      ]
+    },
+    {
+      "name": "STAR",
+      "iou_pct": 84,
+      "iou_float": 0.8411,
+      "inter": 90,
+      "union": 107,
+      "n_steps": 5,
+      "iou_curve": [
+        67,
+        75,
+        80,
+        83,
+        84
+      ],
+      "asm": [
+        "RECT+ 3,4 10x8",
+        "RECT+ 6,0 4x4",
+        "HLIN+ 1,4 L14t2",
+        "RECT- 6,B 4x1",
+        "DGL+  4,A L3t2",
+        "HALT"
+      ]
+    },
+    {
+      "name": "CROWN",
+      "iou_pct": 93,
+      "iou_float": 0.9385,
+      "inter": 122,
+      "union": 130,
+      "n_steps": 8,
+      "iou_curve": [
+        89,
+        89,
+        90,
+        90,
+        92,
+        93,
+        93,
+        93
+      ],
+      "asm": [
+        "RECT+ 1,4 14x9",
+        "RECT+ 7,2 2x2",
+        "RECT- 4,0 2x5",
+        "RECT+ D,2 1x3",
+        "RECT- 6,0 4x3",
+        "RECT- 0,C 2x1",
+        "CIRC- F,2 r3",
+        "RECT+ 1,2 1x3"
+      ]
+    },
+    {
+      "name": "MUG",
+      "iou_pct": 68,
+      "iou_float": 0.68,
+      "inter": 51,
+      "union": 75,
+      "n_steps": 4,
+      "iou_curve": [
+        41,
+        65,
+        67,
+        68
+      ],
+      "asm": [
+        "RECT+ 2,2 10x12",
+        "RECT- 3,4 6x8",
+        "VLIN+ E,2 L5t1",
+        "RECT- 8,4 5x5",
+        "HALT"
+      ]
+    },
+    {
+      "name": "CAT",
+      "iou_pct": 81,
+      "iou_float": 0.8154,
+      "inter": 106,
+      "union": 130,
+      "n_steps": 2,
+      "iou_curve": [
+        77,
+        81
+      ],
+      "asm": [
+        "RECT+ 2,2 12x11",
+        "RECT- 5,0 6x3",
+        "HALT"
+      ]
+    },
+    {
+      "name": "TREE",
+      "iou_pct": 87,
+      "iou_float": 0.8783,
+      "inter": 101,
+      "union": 115,
+      "n_steps": 5,
+      "iou_curve": [
+        70,
+        81,
+        83,
+        85,
+        87
+      ],
+      "asm": [
+        "CIRC+ 7,7 r11",
+        "RECT+ 6,0 4x15",
+        "DGR+  6,3 L8t2",
+        "RECT- 0,4 5x2",
+        "RECT- 4,B 2x2",
+        "HALT"
+      ]
+    },
+    {
+      "name": "LETTER A",
+      "iou_pct": 89,
+      "iou_float": 0.8947,
+      "inter": 85,
+      "union": 95,
+      "n_steps": 6,
+      "iou_curve": [
+        56,
+        71,
+        79,
+        82,
+        86,
+        89
+      ],
+      "asm": [
+        "RECT+ 2,2 12x12",
+        "RECT- 5,9 6x5",
+        "RECT- 6,4 4x3",
+        "CIRC- 0,2 r8",
+        "RECT- D,0 3x6",
+        "RECT+ 7,1 3x1",
+        "HALT"
+      ]
+    },
+    {
+      "name": "INVADER",
+      "iou_pct": 79,
+      "iou_float": 0.7941,
+      "inter": 54,
+      "union": 68,
+      "n_steps": 6,
+      "iou_curve": [
+        67,
+        71,
+        72,
+        75,
+        77,
+        79
+      ],
+      "asm": [
+        "RECT+ 2,3 12x6",
+        "RECT- 6,8 4x1",
+        "RECT- 0,0 4x5",
+        "CIRC- D,2 r3",
+        "RECT- C,7 1x2",
+        "RECT+ A,2 1x1",
+        "HALT"
+      ]
+    },
+    {
+      "name": "KEY",
+      "iou_pct": 78,
+      "iou_float": 0.7838,
+      "inter": 58,
+      "union": 74,
+      "n_steps": 8,
+      "iou_curve": [
+        53,
+        64,
+        64,
+        70,
+        74,
+        76,
+        77,
+        78
+      ],
+      "asm": [
+        "RECT+ 2,3 13x7",
+        "RECT- 9,0 6x6",
+        "CIRC- 4,7 r3",
+        "DGR+  2,7 L5t2",
+        "DGR+  D,7 L3t3",
+        "RECT- 9,9 2x2",
+        "RECT- 6,7 1x2",
+        "RECT+ 3,A 1x1"
+      ]
+    }
+  ]
+}
