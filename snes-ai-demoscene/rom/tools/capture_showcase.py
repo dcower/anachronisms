@@ -49,13 +49,18 @@ def capture_6vibe_grid(out_png: Path, scale: int = 2) -> None:
     with tempfile.TemporaryDirectory(prefix="dsfx_grid_") as td:
         tmp = Path(td)
         for name, holds in vibe_specs:
-            ppm = tmp / f"{name}.ppm"
-            # Frame 240: LLM done + shader actively animating with live FPS & disassembled bytecode!
-            run_bsnes(245, holds=holds, dumps=[(240, ppm)])
-            im = Image.open(ppm).convert("RGB")
+            # Grab 4 consecutive frames around 240 and pick a clean non-V-IRQ-blanked frame
+            cands = [(240 + k, tmp / f"{name}_{k}.ppm") for k in range(4)]
+            run_bsnes(246, holds=holds, dumps=cands)
+            chosen = Image.open(cands[0][1]).convert("RGB")
+            for _, p in cands:
+                im = Image.open(p).convert("RGB")
+                if im.getpixel((0, 220)) == im.getpixel((0, 0)):
+                    chosen = im
+                    break
             if scale > 1:
-                im = im.resize((im.width * scale, im.height * scale), Image.Resampling.NEAREST)
-            tiles.append(im)
+                chosen = chosen.resize((chosen.width * scale, chosen.height * scale), Image.Resampling.NEAREST)
+            tiles.append(chosen)
 
     tw, th = tiles[0].size
     pad = 8

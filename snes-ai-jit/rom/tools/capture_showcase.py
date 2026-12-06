@@ -107,8 +107,14 @@ def main() -> None:
                 # Grab mid-generation frame showing live raw hex bytes streaming!
                 live_emit_img = imgs[gen_count // 2]
 
-            # Save crisp frame (t0 + 24 VBlanks) for the 3x2 grid collage
-            grid_tiles.append(imgs[gen_count + 6])
+            # Save crisp non-blanked frame near t0+24 for the 3x2 grid collage
+            tile_cands = capture_bsnes_frames(holds, [t0_fr + 24 + k for k in range(4)], tmp_dir, f"{name}_tile")
+            chosen_tile = tile_cands[0]
+            for cand in tile_cands:
+                if cand.getpixel((0, 220)) == cand.getpixel((0, 0)):
+                    chosen_tile = cand
+                    break
+            grid_tiles.append(chosen_tile)
 
             # Append upscaled 2x (512x448) frames to GIF
             for idx, im in enumerate(imgs):
@@ -156,6 +162,15 @@ def main() -> None:
         grid_img.save(bdir / "bsnes_jit_grid.png", optimize=True)
         if live_emit_img is not None:
             live_emit_img.resize((512, 448), Image.Resampling.NEAREST).save(bdir / "bsnes_live_emit.png")
+        # Also capture X-toggled framed iconified SNES Controls panel for visual inspection
+        with tempfile.TemporaryDirectory() as td_ctrl:
+            ctrl_imgs = capture_bsnes_frames(["160:162:X"], [174, 175, 176, 177], Path(td_ctrl), "ctrl")
+            ctrl_im = ctrl_imgs[0]
+            for c in ctrl_imgs:
+                if c.getpixel((0, 220)) == c.getpixel((0, 0)):
+                    ctrl_im = c
+                    break
+            ctrl_im.resize((512, 448), Image.Resampling.NEAREST).save(bdir / "bsnes_jit_controls.png")
         print(f"Copied inspection PNGs to {bdir}")
 
 

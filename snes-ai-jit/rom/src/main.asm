@@ -66,6 +66,8 @@ lorom
 !HDR_ROW_BUF = $0400    ; 64-byte (32-tile) staging buffer for Header Row 1
 !TEL_ROW_BUF = $0440    ; 64-byte (32-tile) staging buffer for Telemetry Row 23
 !ASM_BUF     = $0480    ; 192-byte (3 x 32 tiles) staging buffer for Rows 20..22!
+!GAUGE_L_BUF = $0540    ; 16-byte (8 vertical tiles) staging buffer for Left FPS LED meter
+!GAUGE_R_BUF = $0550    ; 16-byte (8 vertical tiles) staging buffer for Right JIT LED meter
 
 ; ---- SNES SuperFX LoROM Header ($00:FFB0..$00:FFFF) ----
 org $00FFB0
@@ -210,7 +212,7 @@ Reset:
     lda #$01
     sta $420B
 
-    ; Upload BG2 4bpp HUD font + chrome tiles (6656 B = 208 tiles) -> VRAM $6000
+    ; Upload BG2 4bpp HUD font + chrome tiles (8192 B = 256 tiles) -> VRAM $6000
     rep #$20
     lda #$6000
     sta $2116
@@ -218,7 +220,7 @@ Reset:
     sta $4300
     lda #HudFontData
     sta $4302
-    lda #6656
+    lda #8192
     sta $4305
     sep #$20
     lda #$00
@@ -326,15 +328,17 @@ MainLoop:
     stz !TEL_PROGLEN
     stz !TEL_JITLEN
 
-    ; Upload active vibe's 256-color CGRAM palette + clear HUD during VBlank
+    ; Upload active vibe's 256-color CGRAM palette + update HUD & side gauges during VBlank
+    jsr BuildHeaderRow
+    jsr BuildAsmRows
+    jsr BuildTelemetryRow
+    jsr BuildSideGauges
     jsr WaitVBlank
     jsr UploadVibePalette
-    jsr BuildHeaderRow
     jsr DmaHeaderRow
-    jsr BuildAsmRows
     jsr DmaAsmRows
-    jsr BuildTelemetryRow
     jsr DmaTelemetryRow
+    jsr DmaSideGauges
 
     ; Snapshot VBlanks for exact Engine A LLM timing
     rep #$20
@@ -352,7 +356,7 @@ MainLoop:
 
     ; Autoregressive token loop: run Engine A 1 token per GSU call, emitting
     ; raw GSU-2 machine-code bytes straight into $70:0130.. and streaming BOTH
-    ; raw hex bytes AND real GSU-2 disassembly live onto the Mode 3 HUD!
+    ; raw hex bytes AND real GSU-2 disassembly + live progress gauges onto HUD!
 .llm_tok_lp:
     rep #$20
     lda !REGEN_REQ
@@ -368,12 +372,16 @@ MainLoop:
     lda $700014              ; V_JIT_LEN (emitted raw GSU-2 body bytes!)
     sta !TEL_JITLEN
 
-    ; Stream freshly written raw hex bytes ($70:0130..) & GSU-2 ASM onto HUD!
+    ; Stream raw hex bytes, GSU-2 ASM, [GEN] progress bar & vertical LED gauge!
+    jsr BuildHeaderRow
     jsr BuildAsmRows
     jsr BuildTelemetryRow
+    jsr BuildSideGauges
     jsr WaitVBlank
+    jsr DmaHeaderRow
     jsr DmaAsmRows
     jsr DmaTelemetryRow
+    jsr DmaSideGauges
 
     rep #$20
     lda $700012              ; V_DONE (1 when HALT emitted + epilogue appended)
@@ -398,6 +406,7 @@ MainLoop:
     inc !TEL_SHADERS
     lda #$0001
     sta !TEL_STATE           ; 1 = executing AI-written machine code natively!
+    sta !HUD_DIRTY           ; Clear live streaming cursor from terminal on frame 0
     stz !TEL_TIME            ; First frame ALWAYS renders at exact T = 0!
     lda !TEL_VBLANKS
     sta !PREV_VBL
@@ -423,9 +432,10 @@ MainLoop:
     rep #$20
     inc !TEL_FRAMES
 
-    ; Pre-build HUD header + telemetry (+ ASM/HEX rows if X toggled) in WRAM
+    ; Pre-build HUD header + telemetry + live vertical LED gauges (+ ASM/HEX if dirty)
     jsr BuildHeaderRow
     jsr BuildTelemetryRow
+    jsr BuildSideGauges
     rep #$20
     lda !HUD_DIRTY
     beq .no_asm_rebuild
@@ -519,7 +529,7 @@ DmaFramebufferAndSwap:
 .have_dst:
     sta !TMP0
 
-    ; ---- Chunk 1: 10,240 bytes ($70:0400 -> VRAM TMP0) ----
+    ; ---- Chunk 1: 10,240 bytes ($70:0400 -> VRAM TMP0) + 32B Side LED Gauges ----
     jsr WaitLine193Blank
     sep #$20 : lda #$80 : sta $2115
     rep #$20
@@ -528,6 +538,8 @@ DmaFramebufferAndSwap:
     lda #$0400 : sta $4302
     lda #$2800 : sta $4305
     sep #$20 : lda #$70 : sta $4304 : lda #$01 : sta $420B
+    jsr DmaSideGauges
+    sep #$20
     lda #$0F : sta $2100
 
     ; ---- Chunk 2: 10,240 bytes ($70:2C00 -> VRAM TMP0 + $1400) + Swap + HUD ----
@@ -620,77 +632,136 @@ UploadVibePalette:
     rts
 
 ; ============================================================================
-; DrawStaticHud: Banner, 160x128 Chrome Frame, Side Hardware Badges
+; DrawStaticHud: Retail 1993 SuperFX Title Bar, Beveled CRT Frame & Side
+;                Vertical LED Gauge Housings
 ; ============================================================================
 DrawStaticHud:
-    ; Row 0: "* SUPER FX2 // RAW GSU-2 JIT *"
     rep #$30
+
+    ; ---- Row 0: Hardware Title Bar (Col 0 kept pure backdrop!) ----
     lda #$7400+0*32+1
     sta $2116
-    lda #$20CF               ; tile 207: AI star emblem
+    lda #$20C9               ; tile $C9: SuperFX Lightning-Silicon emblem
     sta $2118
-    ldx #HudBannerStr
-    lda #$2040               ; gold
+    lda #$2000               ; space
+    sta $2118
+    ldx #HudTitleStr         ; "RAW GSU-2 JIT" (cols 3..15, crisp white)
+    lda #$2000
     jsr WriteRomStrVram
-    lda #$20CF
+    lda #$7400+0*32+18
+    sta $2116
+    lda #$20D0               ; subtle vertical divider
     sta $2118
+    lda #$7400+0*32+20
+    sta $2116
+    ldx #HudTagStr           ; "ZERO-VM GSU" (cols 20..30, cool steel slate)
+    lda #$2080
+    jsr WriteRomStrVram
 
-    ; Row 2: Top viewport border (cols 5..26)
+    ; ---- Row 2: Top Beveled CRT Bezel (cols 5..26, bolted gold corner clasps!) ----
     lda #$7400+2*32+5
     sta $2116
-    lda #$20C4               ; top-left gold corner
+    lda #$20C4               ; col 5: TL gold corner clasp
     sta $2118
-    ldx.w #20
-    lda #$20C0               ; top rail
-.top_r:
+    lda #$20C5               ; col 6: TL clasp extension
     sta $2118
-    dex : bne .top_r
-    lda #$20C5               ; top-right gold corner
+    ldx.w #7
+    lda #$20C0               ; cols 7..13: beveled CRT top rail
+.top_r1:
+    sta $2118
+    dex : bne .top_r1
+    ldx.w #4
+    lda #$20C1               ; cols 14..17: subtle gold center pinstripe
+.top_rc:
+    sta $2118
+    dex : bne .top_rc
+    ldx.w #7
+    lda #$20C0               ; cols 18..24: beveled CRT top rail
+.top_r2:
+    sta $2118
+    dex : bne .top_r2
+    lda #$60C5               ; col 25: H-flip TR clasp extension
+    sta $2118
+    lda #$60C4               ; col 26: H-flip TR gold corner clasp
     sta $2118
 
-    ; Rows 3..18: Left & right viewport rails (col 5 & col 26)
-    ldy #$0000
+    ; ---- Rows 3..18: Left & Right Beveled CRT Rails (col 5 & col 26) ----
+    ldy #$0000               ; ty = 0..15
 .side_r:
+    cpy #$0000
+    beq .sr_top
+    cpy #$000F
+    beq .sr_bot
+    cpy #$0007
+    beq .sr_mid
+    cpy #$0008
+    beq .sr_mid
+    lda #$20C2               ; standard left CRT rail
+    bra .sr_wr
+.sr_top:
+    lda #$20C6               ; top clasp vertical extension
+    bra .sr_wr
+.sr_bot:
+    lda #$A0C6               ; V-flipped bottom clasp vertical extension
+    bra .sr_wr
+.sr_mid:
+    lda #$20C3               ; subtle mid-bezel rivet accent
+.sr_wr:
+    sta !TMP1
     tya : clc : adc #$0003
     asl : asl : asl : asl : asl
+    sta !TMP2
     clc : adc #$7400+5
     sta $2116
-    lda #$20C2
-    sta $2118
-    tya : clc : adc #$0003
-    asl : asl : asl : asl : asl
+    lda !TMP1
+    sta $2118                ; col 5 (left rail)
+    lda !TMP2
     clc : adc #$7400+26
     sta $2116
-    lda #$20C3
+    lda !TMP1
+    ora #$4000               ; H-flip for col 26 (right rail)
     sta $2118
     iny
     cpy #$0010
     bne .side_r
 
-    ; Row 19: Bottom viewport border (cols 5..26)
+    ; ---- Row 19: Bottom Beveled CRT Bezel (exact V-flip of Row 2!) ----
     lda #$7400+19*32+5
     sta $2116
-    lda #$20C6
+    lda #$A0C4               ; col 5: V-flip BL gold corner clasp
     sta $2118
-    ldx.w #20
-    lda #$20C1
-.bot_r:
+    lda #$A0C5               ; col 6: V-flip BL clasp extension
     sta $2118
-    dex : bne .bot_r
-    lda #$20C7
+    ldx.w #7
+    lda #$A0C0               ; cols 7..13: V-flip CRT bottom rail
+.bot_r1:
+    sta $2118
+    dex : bne .bot_r1
+    ldx.w #4
+    lda #$A0C1               ; cols 14..17: V-flip gold center pinstripe
+.bot_rc:
+    sta $2118
+    dex : bne .bot_rc
+    ldx.w #7
+    lda #$A0C0               ; cols 18..24: V-flip CRT bottom rail
+.bot_r2:
+    sta $2118
+    dex : bne .bot_r2
+    lda #$E0C5               ; col 25: HV-flip BR clasp extension
+    sta $2118
+    lda #$E0C4               ; col 26: HV-flip BR gold corner clasp
     sta $2118
 
-    ; Left margin hardware badges (col 1, rows 5, 8, 11, 14)
-    lda #$7400+5*32+1  : sta $2116 : ldx #HudL0 : lda #$2040 : jsr WriteRomStrVram
-    lda #$7400+8*32+1  : sta $2116 : ldx #HudL1 : lda #$2080 : jsr WriteRomStrVram
-    lda #$7400+11*32+1 : sta $2116 : ldx #HudL2 : lda #$2080 : jsr WriteRomStrVram
-    lda #$7400+14*32+1 : sta $2116 : ldx #HudL3 : lda #$2080 : jsr WriteRomStrVram
+    ; ---- Side Vertical LED Gauge Static Labels & Caps (clean, zero filler text!) ----
+    ; Left FPS meter: Row 5 cols 1..3 "FPS", Row 6 col 2 top cap, Row 15 col 2 bot cap
+    lda #$7400+5*32+1  : sta $2116 : ldx #HudFpsLbl : lda #$2080 : jsr WriteRomStrVram
+    lda #$7400+6*32+2  : sta $2116 : lda #$20DC : sta $2118
+    lda #$7400+15*32+2 : sta $2116 : lda #$A0DC : sta $2118
 
-    ; Right margin hardware badges (col 27, rows 5, 8, 11, 14)
-    lda #$7400+5*32+27  : sta $2116 : ldx #HudR0 : lda #$2040 : jsr WriteRomStrVram
-    lda #$7400+8*32+27  : sta $2116 : ldx #HudR1 : lda #$2080 : jsr WriteRomStrVram
-    lda #$7400+11*32+27 : sta $2116 : ldx #HudR2 : lda #$2080 : jsr WriteRomStrVram
-    lda #$7400+14*32+27 : sta $2116 : ldx #HudR3 : lda #$2080 : jsr WriteRomStrVram
+    ; Right JIT meter: Row 5 cols 28..30 "JIT", Row 6 col 29 top cap, Row 15 col 29 bot cap
+    lda #$7400+5*32+28  : sta $2116 : ldx #HudJitLbl : lda #$2080 : jsr WriteRomStrVram
+    lda #$7400+6*32+29  : sta $2116 : lda #$20DC : sta $2118
+    lda #$7400+15*32+29 : sta $2116 : lda #$A0DC : sta $2118
     rts
 
 WriteRomStrVram:
@@ -711,7 +782,7 @@ WriteRomStrVram:
     rts
 
 ; ============================================================================
-; BuildHeaderRow: Row 1 -> " VIBE:PLASMA   SD:0000  20 FPS  "
+; BuildHeaderRow: Row 1 -> "( PLASMA )  SD:0000    > 20 FPS" / "GEN [====  ]"
 ; ============================================================================
 BuildHeaderRow:
     rep #$30
@@ -723,40 +794,103 @@ BuildHeaderRow:
     cpx.w #64
     bne .clr_h
 
-    ; Col 1..5: "VIBE:" (slate)
-    ldx #HudVibeLbl : ldy.w #(!HDR_ROW_BUF+2) : lda #$2080 : jsr CopyStrBuf
-
-    ; Col 6..12: Vibe name (7 chars, gold)
+    ; Col 1..9: Highlighted Rounded Vibe Pill (symmetric capL + vibe + capR!)
+    lda #$20CA
+    sta !HDR_ROW_BUF+2       ; col 1: gold rounded pill left cap
     lda !TEL_VIBE
     asl : asl : asl          ; vibe * 8
     clc : adc #VibeNameTbl
     tax
-    ldy.w #(!HDR_ROW_BUF+12)
-    lda #$2040               ; gold
-    jsr CopyStrBuf
+    ldy.w #(!HDR_ROW_BUF+4)  ; cols 2..
+    lda #$2040               ; warm gold
+    jsr CopyStrBuf           ; Y now points right after vibe name!
+    lda #$60CA
+    sta $0000,y              ; H-flipped gold rounded pill right cap!
 
-    ; Col 14..16: "SD:" (slate)
-    ldx #HudSdLbl : ldy.w #(!HDR_ROW_BUF+28) : lda #$2080 : jsr CopyStrBuf
-
-    ; Col 17..20: 4-digit decimal seed 0000..9999 (white)
+    ; Col 11..17: Clean Seed Badge ("SD:0000")
+    ldx #HudSdLbl : ldy.w #(!HDR_ROW_BUF+22) : lda #$2080 : jsr CopyStrBuf
     lda !TEL_SEED
-    ldy.w #(!HDR_ROW_BUF+34)
+    ldy.w #(!HDR_ROW_BUF+28)
     ldx.w #1000 : jsr WriteDigit
     ldx.w #100  : jsr WriteDigit
     ldx.w #10   : jsr WriteDigit
     clc : adc.w #('0'-$20) : ora #$2000 : sta $0000,y
 
-    ; Col 23..30: "JIT.." (gold) if TEL_STATE==0, else "XX FPS" (white/gold)
+    ; Col 20..30: Animated [GEN] Progress Bar if TEL_STATE==0, else live FPS readout
     lda !TEL_STATE
     bne .hdr_fps
-    ldx #HudGenStr : ldy.w #(!HDR_ROW_BUF+46) : lda #$2040 : jsr CopyStrBuf
+
+    ; Streaming raw GSU-2 machine code: "GEN" (cols 20..22) + 7-tile bar (cols 24..30)
+    ldx #HudGenLbl : ldy.w #(!HDR_ROW_BUF+40) : lda #$2040 : jsr CopyStrBuf
+    lda !TEL_PROGLEN         ; 0..28 -> filled = 0..7
+    beq .pbar_got
+    lsr : lsr                ; 0..7
+    inc a                    ; 1..8
+    cmp.w #8
+    bcc .pbar_got
+    lda.w #7
+.pbar_got:
+    sta !TMP2                ; filled count (0..7)
+    ldx #$0000               ; k = 0..6
+    ldy.w #(!HDR_ROW_BUF+48) ; col 24
+.pbar_lp:
+    cpx #$0000
+    bne .pb_chk_end
+    lda !TMP2
+    bne .pb_l_full
+    lda #$20D7               ; left empty cap
+    bra .pb_store
+.pb_l_full:
+    lda #$20D8               ; left filled cap
+    bra .pb_store
+.pb_chk_end:
+    cpx.w #6
+    bne .pb_mid
+    lda !TMP2
+    cmp.w #7
+    bcs .pb_r_full
+    lda #$60D7               ; H-flip right empty cap
+    bra .pb_store
+.pb_r_full:
+    lda #$60D8               ; H-flip right filled cap
+    bra .pb_store
+.pb_mid:
+    txa
+    cmp !TMP2
+    bcs .pb_empty
+    inc a
+    cmp !TMP2
+    beq .pb_head
+    lda #$20D5               ; filled gold track
+    bra .pb_store
+.pb_head:
+    lda #$20D6               ; bright white+gold active head
+    bra .pb_store
+.pb_empty:
+    lda #$20D4               ; empty recessed track
+.pb_store:
+    sta $0000,y
+    iny : iny
+    inx
+    cpx.w #7
+    bne .pbar_lp
     rts
+
 .hdr_fps:
+    ; Native PBR=$70 executing: play/pause icon (col 23) + "XX FPS" (cols 25..30)
+    lda !PAUSED
+    bne .hdr_pau_ic
+    lda #$20CC               ; gold play triangle
+    bra .hdr_ic_st
+.hdr_pau_ic:
+    lda #$20CD               ; slate pause bars
+.hdr_ic_st:
+    sta !HDR_ROW_BUF+46      ; col 23
     lda !TEL_FPS
-    ldy.w #(!HDR_ROW_BUF+48)
+    ldy.w #(!HDR_ROW_BUF+50) ; cols 25..26
     ldx.w #10 : jsr WriteDigit
     clc : adc.w #('0'-$20) : ora #$2000 : sta $0000,y : iny : iny
-    iny : iny
+    iny : iny                ; col 27 space -> cols 28..30 "FPS"
     ldx #HudFpsLbl : lda #$2040 : jsr CopyStrBuf
     rts
 
@@ -767,7 +901,93 @@ DmaHeaderRow:
     jmp DmaRowBufCommon
 
 ; ============================================================================
-; BuildTelemetryRow: Row 23 -> " LLM:1.25S  52B  T:0016  [JIT]  "
+; BuildSideGauges / DmaSideGauges: Live Vertical FPS (Col 2) & JIT (Col 29) LEDs
+; ============================================================================
+BuildSideGauges:
+    rep #$30
+    ; Left LED gauge (FPS, 0..24 scale): 0 while generating, else clamp(1..8, 3*FPS/8)
+    lda !TEL_STATE
+    beq .gl_zero
+    lda !TEL_FPS
+    sta !TMP1
+    asl                      ; 2*FPS
+    clc : adc !TMP1          ; 3*FPS
+    lsr : lsr : lsr          ; 3*FPS/8 (15 FPS -> 5, 20 FPS -> 7, 22+ -> 8)
+    bne .gl_min_ok
+    lda #$0001
+.gl_min_ok:
+    cmp.w #9
+    bcc .gl_ready
+    lda.w #8
+    bra .gl_ready
+.gl_zero:
+    lda #$0000
+.gl_ready:
+    ldy.w #!GAUGE_L_BUF
+    jsr FillVerticalGauge
+
+    ; Right LED gauge (JIT token/code progress): TEL_PROGLEN / 3 clamped 1..8
+    lda !TEL_PROGLEN
+    beq .gr_ready
+    sta $4204
+    sep #$20
+    lda #$03
+    sta $4206
+    nop : nop : nop : nop : nop : nop : nop : nop
+    rep #$20
+    lda $4214
+    bne .gr_min_ok
+    lda #$0001
+.gr_min_ok:
+    cmp.w #9
+    bcc .gr_ready
+    lda.w #8
+.gr_ready:
+    ldy.w #!GAUGE_R_BUF
+    jsr FillVerticalGauge
+    rts
+
+; Input: A = lit segments (0..8), Y = 16-byte destination buffer (top->bottom)
+FillVerticalGauge:
+    sta !TMP0
+    ldx.w #8                 ; h = 8 (top) down to 1 (bottom)
+.vg_lp:
+    txa
+    cmp !TMP0
+    beq .vg_peak
+    bcc .vg_lit
+    lda #$20DD               ; empty recessed LED cell
+    bra .vg_st
+.vg_peak:
+    lda #$20DF               ; bright white-hot peak LED
+    bra .vg_st
+.vg_lit:
+    lda #$20DE               ; glowing warm gold LED
+.vg_st:
+    sta $0000,y
+    iny : iny
+    dex
+    bne .vg_lp
+    rts
+
+DmaSideGauges:
+    ; Use PPU VRAM increment +32 words ($2115=$81) to DMA vertical columns in 1 shot!
+    sep #$20 : lda #$81 : sta $2115
+    rep #$20 : lda #$7400+7*32+2 : sta $2116
+    lda #$1801 : sta $4300
+    lda.w #!GAUGE_L_BUF : sta $4302
+    lda.w #16 : sta $4305
+    sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
+
+    rep #$20 : lda #$7400+7*32+29 : sta $2116
+    lda.w #!GAUGE_R_BUF : sta $4302
+    lda.w #16 : sta $4305
+    sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
+    lda #$80 : sta $2115     ; restore +1 word increment!
+    rts
+
+; ============================================================================
+; BuildTelemetryRow: Row 23 -> " LLM:2.33S 039B T:0016  (>JIT)  "
 ; ============================================================================
 BuildTelemetryRow:
     rep #$30
@@ -779,10 +999,8 @@ BuildTelemetryRow:
     cpx.w #64
     bne .clr_t
 
-    ; Col 1..4: "LLM:" (slate)
+    ; Col 1..9: "LLM:X.XXS" (slate + white + gold S)
     ldx #HudLlmLbl : ldy.w #(!TEL_ROW_BUF+2) : lda #$2080 : jsr CopyStrBuf
-
-    ; Col 5..9: "X.XXS" (white + gold S)
     lda !LLM_CS100
     ldy.w #(!TEL_ROW_BUF+10)
     ldx.w #100 : jsr WriteDigit
@@ -793,36 +1011,44 @@ BuildTelemetryRow:
     clc : adc.w #('0'-$20) : ora #$2000 : sta $0000,y : iny : iny
     lda.w #('S'-$20)|$2040 : sta $0000,y
 
-    ; Col 12..15: 3-digit emitted raw GSU-2 machine code bytes + "B" (white+gold)
+    ; Col 11..14: 3-digit emitted raw GSU-2 machine code bytes + "B" (white+gold)
     lda !TEL_JITLEN
-    ldy.w #(!TEL_ROW_BUF+24)
+    ldy.w #(!TEL_ROW_BUF+22)
     ldx.w #100 : jsr WriteDigit
     ldx.w #10  : jsr WriteDigit
     clc : adc.w #('0'-$20) : ora #$2000 : sta $0000,y : iny : iny
     lda.w #('B'-$20)|$2040 : sta $0000,y
 
-    ; Col 18..19: "T:" (slate) + 4-digit T (white)
-    ldx #HudTLbl : ldy.w #(!TEL_ROW_BUF+36) : lda #$2080 : jsr CopyStrBuf
+    ; Col 16..21: "T:XXXX" (slate + white)
+    ldx #HudTLbl : ldy.w #(!TEL_ROW_BUF+32) : lda #$2080 : jsr CopyStrBuf
     lda !TEL_TIME
-    ldy.w #(!TEL_ROW_BUF+40)
+    ldy.w #(!TEL_ROW_BUF+36)
     ldx.w #1000 : jsr WriteDigit
     ldx.w #100  : jsr WriteDigit
     ldx.w #10   : jsr WriteDigit
     clc : adc.w #('0'-$20) : ora #$2000 : sta $0000,y
 
-    ; Col 26..30: "[JIT]" (gold) or "[PAU]" (slate) or "[AI!]" (gold)
+    ; Col 25..30: Rounded Status Pill ((>JIT) / (#GEN) / (||PAU))
     lda !TEL_STATE
     bne .tm_not_gen
-    ldx #HudAiTag : lda #$2040 : bra .tm_tag
+    lda #$20CA : sta !TEL_ROW_BUF+50
+    lda #$20CE : sta !TEL_ROW_BUF+52
+    ldx #HudGenLbl : ldy.w #(!TEL_ROW_BUF+54) : lda #$2040 : jsr CopyStrBuf
+    lda #$60CA : sta !TEL_ROW_BUF+60
+    rts
 .tm_not_gen:
     lda !PAUSED
     bne .tm_pau
-    ldx #HudJitTag : lda #$2040 : bra .tm_tag
+    lda #$20CA : sta !TEL_ROW_BUF+50
+    lda #$20CC : sta !TEL_ROW_BUF+52
+    ldx #HudJitLbl : ldy.w #(!TEL_ROW_BUF+54) : lda #$2040 : jsr CopyStrBuf
+    lda #$60CA : sta !TEL_ROW_BUF+60
+    rts
 .tm_pau:
-    ldx #HudPauTag : lda #$2080
-.tm_tag:
-    ldy.w #(!TEL_ROW_BUF+52)
-    jsr CopyStrBuf
+    lda #$20CB : sta !TEL_ROW_BUF+50
+    lda #$20CD : sta !TEL_ROW_BUF+52
+    ldx #HudPauLbl : ldy.w #(!TEL_ROW_BUF+54) : lda #$2080 : jsr CopyStrBuf
+    lda #$60CB : sta !TEL_ROW_BUF+60
     rts
 
 DmaTelemetryRow:
@@ -837,14 +1063,15 @@ DmaRowBufCommon:
     rts
 
 ; ============================================================================
-; BuildAsmRows: Live Raw GSU-2 Hex Bytes ($70:0130..) + Real GSU-2 Assembly!
+; BuildAsmRows: Framed Raw GSU-2 Monitor Dock (Rows 20..22, Cols 0..31)!
 ; ============================================================================
 ; When !ASM_SHOW == 1 (default):
-;   Row 20: "$70:0130: 21 10 50 53 9E 1E 59" (ACTUAL raw bytes from Cart SRAM!)
+;   Cols 0 & 31: Cornered cyberdeck terminal brackets
+;   Row 20: "$70:0130: 21 10 50 53 9E 1E 59" (ACTUAL raw SRAM machine code!)
 ;   Row 21: "GSU> MV0,1 ADD R0 ADD R3 SIN"   (real GSU-2 disassembly!)
-;   Row 22: "MV7,0 XOR R1 MUL R7 STOP"       (real GSU-2 disassembly cont.)
+;   Row 22: "MV7,0 XOR R1 MUL R7 STOP"       (+ live streaming cursor!)
 ; When !ASM_SHOW == 0 (toggled via X):
-;   Row 21: Controls bar ("A:JIT L/R:VIBE <>:SD X:ASM ST")
+;   Framed Iconified SNES Button-Cap Controls Dock!
 ; ============================================================================
 BuildAsmRows:
     rep #$30
@@ -856,21 +1083,50 @@ BuildAsmRows:
     cpx.w #192
     bne .clr_a
 
+    ; Always frame the bottom dock with sleek terminal brackets (Cols 0 & 31)
+    lda #$20E4 : sta !ASM_BUF+0         ; Row 20 Col 0:  TL corner bracket
+    lda #$60E4 : sta !ASM_BUF+62        ; Row 20 Col 31: TR corner bracket
+    lda #$20E5 : sta !ASM_BUF+64        ; Row 21 Col 0:  Mid-L rail
+    lda #$60E5 : sta !ASM_BUF+126       ; Row 21 Col 31: Mid-R rail
+    lda #$A0E4 : sta !ASM_BUF+128       ; Row 22 Col 0:  BL corner bracket
+    lda #$E0E4 : sta !ASM_BUF+190       ; Row 22 Col 31: BR corner bracket
+
     lda !ASM_SHOW
-    bne .do_hex_and_asm
-    ; HUD OFF -> show clean controls guide on Row 21 (offset 64 in !ASM_BUF)
-    ldx #HudCtrlStr
+    beq .do_ctrl_panel
+    jmp .do_hex_and_asm
+.do_ctrl_panel:
+
+    ; ---- HUD OFF (X toggled) -> Framed Iconified SNES Controls Panel! ----
+    ; Row 20 (centered): "SNES CONTROLS" (cols 9..21, gold)
+    ldx #HudCtrlHdr : ldy.w #(!ASM_BUF+18) : lda #$2040 : jsr CopyStrBuf
+
+    ; Row 21 (cols 1..30): Iconified SNES Button-Cap Strip!
     ldy.w #(!ASM_BUF+64+2)
-    lda #$2080
-    jsr CopyStrBuf
+    lda #$20EA : sta $0000,y : iny : iny  ; (A) gold keycap
+    ldx #HudCtrlJit  : lda #$2080 : jsr CopyStrBuf ; "JIT "
+    lda #$20EC : sta $0000,y : iny : iny  ; (L) keycap
+    lda #$20ED : sta $0000,y : iny : iny  ; (R) keycap
+    ldx #HudCtrlVibe : lda #$2080 : jsr CopyStrBuf ; "VIBE "
+    lda #$20EE : sta $0000,y : iny : iny  ; (+) SNES D-pad
+    ldx #HudCtrlSeed : lda #$2080 : jsr CopyStrBuf ; "SEED "
+    lda #$20EB : sta $0000,y : iny : iny  ; (X) keycap
+    ldx #HudCtrlAsm  : lda #$2080 : jsr CopyStrBuf ; "ASM "
+    lda #$20EF : sta $0000,y : iny : iny  ; (S
+    lda #$20F0 : sta $0000,y : iny : iny  ; T)
+    ldx #HudCtrlPau  : lda #$2080 : jsr CopyStrBuf ; "PAUSE"
+
+    ; Row 22 (cols 2..30): subtle hint
+    ldx #HudCtrlHint : ldy.w #(!ASM_BUF+128+4) : lda #$2080 : jsr CopyStrBuf
     rts
 
 .do_hex_and_asm:
-    ; ---- Row 20: "$70:0130:" (gold) + up to 7 raw emitted machine-code bytes! ----
-    ldx #HudSramAddrStr      ; "$70:0130:" (9 chars)
-    ldy.w #(!ASM_BUF+2)      ; col 1..9
+    ; ---- Row 20: "$70:0130" (gold) + ":" (slate) + up to 7 raw SRAM bytes! ----
+    ldx #HudSramAddrStr      ; "$70:0130" (8 chars)
+    ldy.w #(!ASM_BUF+2)      ; cols 1..8
     lda #$2040               ; gold
     jsr CopyStrBuf
+    lda.w #(':'-$20)|$2080   ; col 9: slate colon
+    sta !ASM_BUF+18
 
     ; Print min(TEL_JITLEN, 7) raw hex bytes directly from Cart SRAM $70:0130+i!
     lda !TEL_JITLEN
@@ -916,11 +1172,11 @@ BuildAsmRows:
     ; ---- Rows 21..22: Real GSU-2 Assembly Disassembly from TOK_BUF ($70:0060) ----
 .do_disasm:
     rep #$30
-    ; Row 21 prefix at col 1: "GSU>" (gold) -> !ASM_BUF + 64 + 2
-    ldx #HudGsuPrefix
-    ldy.w #(!ASM_BUF+66)
-    lda #$2040
-    jsr CopyStrBuf
+    ; Row 21 prompt badge at cols 1..4: "GSU" (gold) + crisp chevron (>)
+    lda.w #('G'-$20)|$2040 : sta !ASM_BUF+66
+    lda.w #('S'-$20)|$2040 : sta !ASM_BUF+68
+    lda.w #('U'-$20)|$2040 : sta !ASM_BUF+70
+    lda #$20CF             : sta !ASM_BUF+72
 
     stz !ASM_CUR_ROW         ; row 0..1 (mapped to Rows 21..22)
     lda #$0006
@@ -932,6 +1188,28 @@ BuildAsmRows:
     lda !ASM_IDX
     cmp !TEL_PROGLEN
     bcc .have_op
+    ; If LLM is actively streaming raw GSU-2 opcodes, draw live cursor block!
+    lda !TEL_STATE
+    bne .asm_done
+    lda !ASM_CUR_COL
+    cmp.w #31
+    bcc .cur_ok
+    inc !ASM_CUR_ROW
+    lda !ASM_CUR_ROW
+    cmp.w #2
+    bcs .asm_done
+    lda #$0001
+    sta !ASM_CUR_COL
+.cur_ok:
+    lda !ASM_CUR_ROW
+    inc a
+    asl : asl : asl : asl : asl
+    clc : adc !ASM_CUR_COL
+    asl
+    tay
+    lda #$20CE               ; glowing gold+white cursor block
+    sta !ASM_BUF,y
+.asm_done:
     rts
 .have_op:
     tax
@@ -956,10 +1234,10 @@ BuildAsmRows:
     sta !TMP0                ; word_len
     inx                      ; X -> first char
 
-    ; Wrap to Row 22 if ASM_CUR_COL + word_len > 31
+    ; Wrap to Row 22 if ASM_CUR_COL + word_len > 30 (keep Col 31 right rail!)
     lda !ASM_CUR_COL
     clc : adc !TMP0
-    cmp.w #32
+    cmp.w #31
     bcc .fit_ok
     inc !ASM_CUR_ROW
     lda !ASM_CUR_ROW
@@ -1051,38 +1329,32 @@ WriteDigit:
 ; ---- Constant Strings & Real GSU-2 Disassembly Table ----
 ZeroWord:
     dw $0000
-HudBannerStr:
-    db " SUPER FX2 // RAW GSU-2 JIT ", 0
-HudVibeLbl:    db "VIBE:", 0
-HudSdLbl:      db "SD:", 0
-HudGenStr:     db "JIT..", 0
-HudFpsLbl:     db "FPS", 0
-HudLlmLbl:     db "LLM:", 0
-HudTLbl:       db "T:", 0
-HudJitTag:     db "[JIT]", 0
-HudPauTag:     db "[PAU]", 0
-HudAiTag:      db "[AI!]", 0
-HudSramAddrStr: db "$70:0130:", 0
-HudGsuPrefix:  db "GSU>", 0
-HudCtrlStr:    db "A:JIT L/R:VIBE <>:SD X:ASM ST", 0
+HudTitleStr:    db "RAW GSU-2 JIT", 0
+HudTagStr:      db "ZERO-VM GSU", 0
+HudSdLbl:       db "SD:", 0
+HudGenLbl:      db "GEN", 0
+HudJitLbl:      db "JIT", 0
+HudPauLbl:      db "PAU", 0
+HudFpsLbl:      db "FPS", 0
+HudLlmLbl:      db "LLM:", 0
+HudTLbl:        db "T:", 0
+HudSramAddrStr: db "$70:0130", 0
+HudCtrlHdr:     db "SNES CONTROLS", 0
+HudCtrlJit:     db "JIT ", 0
+HudCtrlVibe:    db "VIBE ", 0
+HudCtrlSeed:    db "SEED ", 0
+HudCtrlAsm:     db "ASM ", 0
+HudCtrlPau:     db "PAUSE", 0
+HudCtrlHint:    db "PRESS X FOR LIVE GSU-2 HEX", 0
 
-HudL0: db "PB70", 0
-HudL1: db "NOVM", 0
-HudL2: db "21MH", 0
-HudL3: db "CACH", 0
-HudR0: db "GSU2", 0
-HudR1: db "MGRU", 0
-HudR2: db "1.58", 0
-HudR3: db "1993", 0
-
-; 6 Prompt names (8 bytes each, null-terminated)
+; 6 Prompt names (8 bytes each, null-terminated right after name for tight symmetric pill!)
 VibeNameTbl:
-    db "PLASMA ", 0  ; 0
-    db "VORTEX ", 0  ; 1
-    db "TUNNEL ", 0  ; 2
-    db "MOIRE  ", 0  ; 3
-    db "WARP   ", 0  ; 4
-    db "NEBULA ", 0  ; 5
+    db "PLASMA", 0, 0  ; 0
+    db "VORTEX", 0, 0  ; 1
+    db "TUNNEL", 0, 0  ; 2
+    db "MOIRE", 0, 0, 0 ; 3
+    db "WARP", 0, 0, 0, 0 ; 4
+    db "NEBULA", 0, 0  ; 5
 
 ; 40-Token Real SuperFX GSU-2 Disassembly Table (8 bytes each: len, 7 chars)
 GsuAsmTbl:
