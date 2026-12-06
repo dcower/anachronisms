@@ -1,0 +1,10 @@
+[project]
+name = "vmu-persian-cats-ml"
+version = "0.1.0"
+description = "24-Token VQ-Tile 1.58-Bit MinGRU Persian Cat Generator for the 1998 Sega Dreamcast VMU (512B RAM)"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.26",
+    "pillow>=10.0",
+]
