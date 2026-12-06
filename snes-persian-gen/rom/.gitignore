@@ -1,0 +1,4 @@
+out/*.ppm
+out/*.tmp
+out/smoke_*
+out/_*

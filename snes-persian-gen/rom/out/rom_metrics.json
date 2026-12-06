@@ -1,0 +1,125 @@
+{
+  "audit": {
+    "title": "SUPERFX PERSIAN CATS",
+    "rom_bytes": 524288,
+    "rom_kb": 512,
+    "sram_kb": 64,
+    "map_mode": "0x20",
+    "cart_type": "0x15",
+    "rom_size_code": "0x09",
+    "checksum": "0xDEE9",
+    "complement": "0x2116",
+    "checksum_valid": true,
+    "gsu2_opcodes": {
+      "CACHE (0x02)": 32,
+      "FMULT (0x9F)": 23,
+      "GETB (0xEF)": 43,
+      "PLOT (0x4C)": 5,
+      "COLOR (0x4E)": 2,
+      "LOOP (0x3C)": 24,
+      "STOP (0x00)": 4691
+    },
+    "icache_blocks_bytes": {
+      "GsuBlock0": 126,
+      "GsuBlock10": 351,
+      "GsuBlock11": 196,
+      "GsuBlock12": 302,
+      "GsuBlock13": 199,
+      "GsuBlock14": 282,
+      "GsuBlock15": 219,
+      "GsuBlock1": 14,
+      "GsuBlock2": 398,
+      "GsuBlock3": 212,
+      "GsuBlock4": 250,
+      "GsuBlock5": 230,
+      "GsuBlock6": 261,
+      "GsuBlock7": 107,
+      "GsuBlock8": 235,
+      "GsuBlock9": 317
+    }
+  },
+  "pcfx": "snes-persian-gen/ml/out/persian_snes.bin",
+  "tests": {
+    "boot_bsnes": {
+      "seed": 1,
+      "coat": 0,
+      "uniform_2x2": true,
+      "mae_rgb888": 0.0,
+      "max_abs_diff": 0,
+      "exact_rgb888_px": 4096,
+      "exact_rgb555_px": 4096,
+      "total_px": 4096,
+      "ref_fb_sha256": "93a64439a28296b098b33c305688304534d761e927f2c4358b483acecc28dfc6",
+      "golden_manifest_sha256_match": true
+    },
+    "boot_snes9x": {
+      "seed": 1,
+      "coat": 0,
+      "uniform_2x2": true,
+      "mae_rgb888": 0.5713704427083334,
+      "max_abs_diff": 2,
+      "exact_rgb888_px": 9,
+      "exact_rgb555_px": 4096,
+      "total_px": 4096,
+      "ref_fb_sha256": "93a64439a28296b098b33c305688304534d761e927f2c4358b483acecc28dfc6",
+      "vblanks": 1897,
+      "cats": 1,
+      "last_vbl": 1261,
+      "strip": 8,
+      "state": 2,
+      "sec10": 210,
+      "auto_mode": 0
+    },
+    "bsnes_s64_c1": {
+      "seed": 64,
+      "coat": 1,
+      "uniform_2x2": true,
+      "mae_rgb888": 0.0,
+      "max_abs_diff": 0,
+      "exact_rgb888_px": 4096,
+      "exact_rgb555_px": 4096,
+      "total_px": 4096,
+      "ref_fb_sha256": "e8223b5b80cb7dff250df78d6f2a103708f0ae975e550adec542e123fb3ea054",
+      "golden_manifest_sha256_match": true
+    },
+    "bsnes_s256_c2": {
+      "seed": 256,
+      "coat": 2,
+      "uniform_2x2": true,
+      "mae_rgb888": 0.0,
+      "max_abs_diff": 0,
+      "exact_rgb888_px": 4096,
+      "exact_rgb555_px": 4096,
+      "total_px": 4096,
+      "ref_fb_sha256": "d0bb014d6eecf2710a03c705b1311fbe52f29929ebac190f71d5be304cbf67ee",
+      "golden_manifest_sha256_match": true
+    },
+    "bsnes_s19_c5": {
+      "seed": 19,
+      "coat": 5,
+      "uniform_2x2": true,
+      "mae_rgb888": 0.0,
+      "max_abs_diff": 0,
+      "exact_rgb888_px": 4096,
+      "exact_rgb555_px": 4096,
+      "total_px": 4096,
+      "ref_fb_sha256": "9c782f4b418eea0fba0526b43be66ee39f0c0aac82ad725edb31b93dc9e26aad",
+      "golden_manifest_sha256_match": true
+    },
+    "bsnes_s314_c0": {
+      "seed": 314,
+      "coat": 0,
+      "uniform_2x2": true,
+      "mae_rgb888": 0.0,
+      "max_abs_diff": 0,
+      "exact_rgb888_px": 4096,
+      "exact_rgb555_px": 4096,
+      "total_px": 4096,
+      "ref_fb_sha256": "d04f8cd40487344a4bb4d6b7ed68669d53007a37671f883dabcc71a094d46e4c",
+      "golden_manifest_sha256_match": true
+    },
+    "start_auto_toggle": {
+      "auto_mode": 1
+    }
+  }
+}
