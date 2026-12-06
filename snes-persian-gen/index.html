@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A Persian Cat Generator on a 1993 SNES</title>
+  <meta name="description" content="A 64x64 Persian cat neural generator running natively on a 1993 Super Nintendo SuperFX cartridge in 256-color Mode 3." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">FX</span>
+        <span>SNES Persian Gen</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#viewport">Generator</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#training">Training</a>
+        <a href="#rom">ROM</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link" href="../snes-gaussian-splatting/">
+          <span>SNES 3DGS</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link" href="../vmu-smol-language-model/">
+          <span class="hide-sm">VMU Smol LM</span>
+          <span class="show-sm">VMU</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Cohesive SNES Handheld Generator -->
+    <section class="hero" id="viewport">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">SuperFX · 1993</div>
+            <h1>A Persian Cat Generator on a 1993 SNES</h1>
+            <p class="hero-sub">
+              No stored sprites or compressed photo sheets—every cat is invented from scratch by an integer
+              neural network running natively on a 1993 SuperFX cartridge. Pick a coat, hit <strong>A</strong>,
+              or switch to <strong>SuperFX</strong> speed to watch it stream down in 256-color Mode&nbsp;3
+              directly from <code>persian_snes.bin</code>.
+            </p>
+          </div>
+
+          <!-- Primary Cohesive Handheld Unit: Coat Pills + 256x224 Mode 3 Screen + Docked SNES Pad -->
+          <div class="handheld">
+            <div class="coat-bar" id="coat-bar" role="tablist" aria-label="Persian coat style"></div>
+
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="viewport-frame" id="viewport-frame">
+                  <canvas id="gsu-canvas" width="256" height="224" aria-label="Live SNES Mode 3 Persian cat generator screen"></canvas>
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="loading-overlay" id="loading-overlay">Loading persian_snes.bin…</div>
+                </div>
+              </div>
+
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Previous Coat (L)">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl">Prev Coat</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Next Coat (R)">
+                    <span class="bumper-lbl">Next Coat</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad seed step">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" aria-label="Seed plus 16">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" aria-label="Seed minus 1">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" aria-label="Seed plus 1">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" aria-label="Seed minus 16">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Cycle Coat (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl" id="pad-start" title="Toggle Auto-Gallery (START)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="Face buttons">
+                    <button type="button" class="face-btn face-x" disabled aria-hidden="true" tabindex="-1">X</button>
+                    <button type="button" class="face-btn face-y" disabled aria-hidden="true" tabindex="-1">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Generate New Cat (A)">A</button>
+                    <button type="button" class="face-btn face-b" disabled aria-hidden="true" tabindex="-1">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend">
+                  <span><strong>A</strong> New Cat</span>
+                  <span><strong>L/R·SEL</strong> Coat</span>
+                  <span><strong>◀ ▶</strong> Seed ±1</span>
+                  <span><strong>▲ ▼</strong> ±16</span>
+                  <span><strong>STA</strong> Auto</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <div class="segmented" role="group" aria-label="Generation speed">
+                <button type="button" class="seg-btn active" id="btn-speed-turbo">Turbo (Instant)</button>
+                <button type="button" class="seg-btn" id="btn-speed-superfx">SuperFX (~17s)</button>
+              </div>
+
+              <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                <span class="toggle-dot"></span>
+                <span>Scanlines</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Compact Live Stats & Mode 3 Fur Palette -->
+          <div class="hero-meta">
+            <div class="stats-strip" aria-label="Active cat readout">
+              <div class="stat-cell">
+                <div class="stat-label">Coat</div>
+                <div class="stat-val" id="tel-coat">Any</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Seed</div>
+                <div class="stat-val" id="tel-seed">#00001</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Palette Used</div>
+                <div class="stat-val" id="tel-colors">—</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Render Pace</div>
+                <div class="stat-val emerald" id="tel-pace">Instant</div>
+              </div>
+            </div>
+
+            <div class="panel palette-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Mode 3 Fur Palette</h2>
+                <span class="panel-note">252 fur + 4 HUD</span>
+              </div>
+              <div class="cgram-grid" id="cgram-grid" aria-label="256-color SNES Mode 3 palette"></div>
+              <div class="cgram-inspector">
+                <div class="cgram-preview" id="cgram-preview"></div>
+                <div class="cgram-readout" id="cgram-readout">
+                  Tap or hover a swatch to inspect
+                </div>
+              </div>
+            </div>
+
+            <p class="key-hints">
+              <kbd>Space</kbd> / <kbd>A</kbd> new cat · <kbd>←</kbd><kbd>→</kbd> seed ±1 ·
+              <kbd>↑</kbd><kbd>↓</kbd> ±16 · <kbd>1–6</kbd> coat · <kbd>G</kbd> auto-gallery
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Visual "How is this even possible?" Section -->
+    <section class="section" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">How It Works</div>
+          <h2>How is this even possible?</h2>
+          <p class="section-desc">
+            Generating a 64×64 image takes roughly 14.5 million multiply-accumulates—far beyond what a stock
+            1990 SNES can do in a reasonable wait. Putting the network on the 1993 SuperFX cartridge chip,
+            recasting every layer into unsigned 8-bit math, and streaming the final layers in horizontal strips
+            brings a modern generative model down to a single 512&nbsp;KB cartridge and about 17 seconds.
+          </p>
+        </div>
+
+        <!-- Stock 1990 SNES vs 1993 SuperFX 2-Card Comparison -->
+        <div class="sfx-vs-grid" aria-label="Stock SNES CPU versus SuperFX GSU-2 cartridge chip">
+          <div class="sfx-vs-card">
+            <div class="sfx-vs-head">
+              <span class="sfx-vs-tag">Stock 1990 SNES</span>
+              <span class="sfx-vs-clock">5A22 · 3.58 MHz</span>
+            </div>
+            <p>
+              Built for 2D scrolling sprites, not dense matrix math. Its 8-bit hardware multiply needs slow
+              memory-mapped register waits, and Mode&nbsp;3 splits every pixel across 8 planar bitplanes.
+              Running 14.5 million neural ops here would take <strong>several minutes per cat</strong>.
+            </p>
+          </div>
+
+          <div class="sfx-vs-card sfx-vs-highlight">
+            <div class="sfx-vs-head">
+              <span class="sfx-vs-tag gold">1993 SuperFX Cartridge Chip</span>
+              <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
+            </div>
+            <p>
+              <strong>6× the clock</strong> plus the exact primitives a tiny neural net wants: a
+              <strong>1-cycle 8×8 multiply</strong> (<code>UMULT</code>) for inner convolution loops,
+              <strong>64&nbsp;KB of cart SRAM</strong>, a <strong>512-byte instruction cache</strong> for every
+              hot kernel, and hardware <code>PLOT</code> to pack 256-color tiles automatically—finishing in
+              <strong>~17 seconds</strong>.
+            </p>
+          </div>
+        </div>
+
+        <!-- 1. Live Neural Feature-Map Growth Strip (Synced to Active Cat!) -->
+        <div class="panel growth-panel">
+          <div class="growth-header">
+            <div>
+              <h3 class="panel-title">Live Neural Feature-Map Growth</h3>
+              <p class="pipeline-sub">
+                Synced to your active cat: 32 random integers modulate a learned 4×4 grid as it doubles in size four times.
+              </p>
+            </div>
+            <div class="z-pill" title="The 32 pseudo-random Gaussian integers generated from the active seed">
+              <span class="z-pill-lbl">Seed → 32 ints</span>
+              <div class="z-bars" id="exp-z-bars" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="growth-grid">
+            <article class="stage-card">
+              <div class="stage-top">
+                <span class="stage-num">01</span>
+                <span class="stage-meta">4×4 · 96 ch</span>
+              </div>
+              <h4 class="stage-title">Coarse Pose</h4>
+              <div class="stage-frame">
+                <canvas id="exp-stage-0" width="128" height="128" aria-label="4 by 4 neural feature map"></canvas>
+              </div>
+              <p>Sets overall head placement, tilt, and broad coat tone from the seed and coat class.</p>
+            </article>
+
+            <article class="stage-card">
+              <div class="stage-top">
+                <span class="stage-num">02</span>
+                <span class="stage-meta">8×8 · 64 ch</span>
+              </div>
+              <h4 class="stage-title">Head Silhouette</h4>
+              <div class="stage-frame">
+                <canvas id="exp-stage-1" width="128" height="128" aria-label="8 by 8 neural feature map"></canvas>
+              </div>
+              <p>Bilinear 2× upsample carves out the round Persian face, ears, and cheek outline.</p>
+            </article>
+
+            <article class="stage-card">
+              <div class="stage-top">
+                <span class="stage-num">03</span>
+                <span class="stage-meta">16×16 · 48 ch</span>
+              </div>
+              <h4 class="stage-title">Facial Layout</h4>
+              <div class="stage-frame">
+                <canvas id="exp-stage-2" width="128" height="128" aria-label="16 by 16 neural feature map"></canvas>
+              </div>
+              <p>Eye sockets, flat nose bridge, and muzzle lock in—this is the last stage kept whole in RAM.</p>
+            </article>
+
+            <article class="stage-card">
+              <div class="stage-top">
+                <span class="stage-num">04</span>
+                <span class="stage-meta">32×32 · 32 ch</span>
+              </div>
+              <h4 class="stage-title">Fur &amp; Shading</h4>
+              <div class="stage-frame">
+                <canvas id="exp-stage-3" width="128" height="128" aria-label="32 by 32 neural feature map"></canvas>
+              </div>
+              <p>Streamed in strips: adds eye highlights, ear tufts, and tabby or calico markings.</p>
+            </article>
+
+            <article class="stage-card stage-final">
+              <div class="stage-top">
+                <span class="stage-num">05</span>
+                <span class="stage-meta">64×64 · Mode 3</span>
+              </div>
+              <h4 class="stage-title">SNES Output</h4>
+              <div class="stage-frame">
+                <canvas id="exp-stage-4" width="128" height="128" aria-label="Final 64 by 64 SNES Mode 3 Persian cat"></canvas>
+              </div>
+              <p>Final RGB head passes through 4×4 Bayer dithering and a 32&nbsp;KB color lookup table.</p>
+            </article>
+          </div>
+        </div>
+
+        <!-- 2 & 3. Interactive Strip-Tiling Explorer + Zoomed Fur & Bayer Inspector -->
+        <div class="labs-grid">
+          <!-- 8-Strip Overlap Tiling Explorer -->
+          <div class="panel lab-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Fitting a 64×64 Net in 64 KB SRAM</h3>
+                <p class="lab-sub">Click or play Strips 1–8 to see how overlap halos eliminate seams.</p>
+              </div>
+              <span class="panel-note">8 strips</span>
+            </div>
+
+            <div class="strip-lab-body">
+              <div class="strip-canvas-wrap">
+                <div class="strip-frame">
+                  <canvas id="exp-strip-canvas" width="256" height="256" aria-label="Active strip and overlap halo on the live cat"></canvas>
+                </div>
+                <div class="strip-key">
+                  <span class="key-chip"><span class="key-box gold"></span>Output: 8 rows</span>
+                  <span class="key-chip"><span class="key-box halo"></span>±1-row halo</span>
+                </div>
+              </div>
+
+              <div class="strip-controls-col">
+                <div class="strip-pills" id="exp-strip-pills" role="group" aria-label="Select strip 1 to 8"></div>
+
+                <div class="scrub-controls">
+                  <button type="button" class="play-btn" id="exp-strip-play" aria-pressed="false">
+                    <span class="play-icon" aria-hidden="true">▶</span>
+                    <span>Play</span>
+                  </button>
+                  <input
+                    type="range"
+                    class="studio-range"
+                    id="exp-strip-range"
+                    min="0"
+                    max="7"
+                    step="1"
+                    value="2"
+                    aria-label="Scrub strip 1 through 8"
+                  />
+                </div>
+
+                <div class="sram-box">
+                  <div class="sram-head">
+                    <span>64 KB Cart SRAM</span>
+                    <span>vs &gt;128 KB unstriped</span>
+                  </div>
+                  <div class="sram-bar" id="exp-sram-bar" aria-label="64 KB SRAM utilization bar"></div>
+                  <div class="sram-legend">
+                    <span><i class="dot-fb"></i>Mode 3 FB</span>
+                    <span><i class="dot-res"></i>16×16 Map</span>
+                    <span><i class="dot-strip"></i>Strip + Halo</span>
+                    <span><i class="dot-misc"></i>Style &amp; Scratch</span>
+                  </div>
+                  <div class="sram-readout" id="exp-sram-readout"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lab-readout" id="exp-strip-detail"></div>
+
+            <p class="lab-note">
+              Every 3×3 convolution and 2× upsample only peeks one row above and below. Carrying that tiny
+              ±1-row overlap halo—and using per-pixel Channel-RMSNorm instead of whole-image normalization—makes
+              8 streamed strips mathematically identical to computing the entire frame at once, with zero seams.
+            </p>
+          </div>
+
+          <!-- Zoomed Fur & Bayer Palette Inspector -->
+          <div class="panel lab-card">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Zoomed Fur &amp; Bayer Palette Inspector</h3>
+                <p class="lab-sub">Hover or drag across either crop to trace one pixel into Mode&nbsp;3.</p>
+              </div>
+              <div class="segmented" role="group" aria-label="Crop region">
+                <button type="button" class="seg-btn active" data-crop-region="face">Face</button>
+                <button type="button" class="seg-btn" data-crop-region="ears">Ears</button>
+                <button type="button" class="seg-btn" data-crop-region="fur">Fur</button>
+              </div>
+            </div>
+
+            <div class="fur-compare">
+              <div class="fur-cell">
+                <div class="fur-box">
+                  <canvas id="exp-crop-raw" width="240" height="240" aria-label="Zoomed raw INT8 RGB crop of the active cat"></canvas>
+                </div>
+                <div class="fur-lbl">
+                  <span>Raw INT8 RGB</span>
+                  <span>24-bit</span>
+                </div>
+              </div>
+
+              <div class="fur-cell">
+                <div class="fur-box">
+                  <canvas id="exp-crop-snes" width="240" height="240" aria-label="Zoomed SNES Mode 3 Bayer-dithered crop of the active cat"></canvas>
+                </div>
+                <div class="fur-lbl">
+                  <span>SNES Mode 3</span>
+                  <span>252 + Bayer</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="fur-toolbar">
+              <div class="bayer-mini-wrap">
+                <span class="bayer-mini-lbl">4×4 Bayer offset</span>
+                <div class="bayer-mini" id="exp-bayer-mini" aria-label="4 by 4 Bayer dither offset grid"></div>
+              </div>
+            </div>
+
+            <div class="lab-readout" id="exp-pixel-readout">
+              Hover a pixel above to inspect RGB555 → 32 KB LUT → CGRAM index
+            </div>
+
+            <p class="lab-note">
+              Instead of searching 252 palette colors at runtime, a 32&nbsp;KB lookup table in ROM maps every
+              possible 15-bit SNES color straight to its closest fur swatch in one memory read, while a tiny 4×4
+              Bayer offset breaks up banding across soft fur gradients.
+            </p>
+          </div>
+        </div>
+
+        <!-- Hardware Dataflow Diagram -->
+        <div class="arch-card">
+          <svg class="arch-svg" viewBox="0 0 980 264" role="img" aria-label="SNES 65C816, 512 KB SuperFX LoROM, GSU-2, 64 KB SRAM, and PPU Mode 3 architecture diagram">
+            <defs>
+              <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="#f2c14e" />
+              </marker>
+              <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="#34d399" />
+              </marker>
+              <marker id="arr-ind" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="#8b80f9" />
+              </marker>
+            </defs>
+
+            <rect x="270" y="14" width="446" height="238" rx="12" fill="#0d111a" stroke="rgba(242,193,78,0.28)" stroke-dasharray="5 5" />
+            <text x="288" y="33" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (512 KB LoROM + 64 KB SRAM)</text>
+
+            <!-- 65C816 -->
+            <rect x="14" y="44" width="210" height="190" rx="10" fill="#151a25" stroke="rgba(139,128,249,0.45)" stroke-width="1.3" />
+            <text x="30" y="70" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">RICOH 5A22 (65C816)</text>
+            <text x="30" y="87" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="10">3.58 MHz · Console CPU</text>
+            <line x1="30" y1="99" x2="208" y2="99" stroke="rgba(255,255,255,0.08)" />
+            <text x="30" y="120" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• 60 Hz WRAM Joypad NMI</text>
+            <text x="30" y="140" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• Dispatches Global + 8 Strips</text>
+            <text x="30" y="160" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• 2 KB Strip DMA in VBlank</text>
+            <text x="30" y="180" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• Updates 4bpp BG2 HUD</text>
+            <text x="30" y="202" fill="#667085" font-family="ui-monospace, monospace" font-size="9.5">Instant mid-render restart</text>
+
+            <!-- LoROM -->
+            <rect x="288" y="44" width="192" height="90" rx="8" fill="#151a25" stroke="rgba(255,255,255,0.16)" />
+            <text x="302" y="66" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="11" font-weight="700">512 KB LoROM</text>
+            <text x="302" y="84" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.6">$00: 65C816 + HUD Font</text>
+            <text x="302" y="99" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="9.6">$01: GSU-2 Neural Engine</text>
+            <text x="302" y="114" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.6">$41: RGB555, SiLU, InvSqrt LUTs</text>
+            <text x="302" y="129" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.6">$42..$45: INT8 Weights</text>
+
+            <!-- GSU-2 -->
+            <rect x="288" y="148" width="192" height="90" rx="8" fill="#1a1f2d" stroke="rgba(242,193,78,0.6)" stroke-width="1.4" />
+            <text x="302" y="170" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SUPERFX GSU-2</text>
+            <text x="302" y="186" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.6">21.47 MHz · 16-bit RISC</text>
+            <text x="302" y="203" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="9.6">• 1-cycle UMULT 4-ch unroll</text>
+            <text x="302" y="218" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="9.6">• FMULT requant + 512B I-Cache</text>
+            <text x="302" y="233" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.6">• Hardware 2×2 8bpp PLOT</text>
+
+            <!-- Cart SRAM -->
+            <rect x="506" y="44" width="194" height="194" rx="8" fill="#151a25" stroke="rgba(52,211,153,0.45)" stroke-width="1.3" />
+            <text x="520" y="67" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">64 KB CART SRAM</text>
+            <text x="520" y="83" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.6">Single Bank ($70:0000..FFFF)</text>
+            <line x1="520" y1="93" x2="686" y2="93" stroke="rgba(255,255,255,0.08)" />
+            <rect x="520" y="102" width="166" height="24" rx="4" fill="#0d111a" stroke="rgba(255,255,255,0.08)" />
+            <text x="528" y="118" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.4">Style Params &amp; Scratch</text>
+            <rect x="520" y="132" width="166" height="26" rx="4" fill="#0d111a" stroke="rgba(242,193,78,0.45)" />
+            <text x="528" y="149" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="9.4">128×128 Mode 3 FB (16 KB)</text>
+            <rect x="520" y="164" width="166" height="26" rx="4" fill="#0d111a" stroke="rgba(139,128,249,0.35)" />
+            <text x="528" y="181" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="9.4">Resident 16×16×32 (8 KB)</text>
+            <rect x="520" y="196" width="166" height="28" rx="4" fill="#0d111a" stroke="rgba(52,211,153,0.35)" />
+            <text x="528" y="214" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.4">Active Strip + Halo Buffers</text>
+
+            <!-- SNES PPU -->
+            <rect x="754" y="44" width="212" height="190" rx="10" fill="#151a25" stroke="rgba(255,255,255,0.18)" stroke-width="1.2" />
+            <text x="770" y="70" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SNES PPU (MODE 3)</text>
+            <text x="770" y="87" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="10">256×224 · 60 Hz NTSC</text>
+            <line x1="770" y1="99" x2="950" y2="99" stroke="rgba(255,255,255,0.08)" />
+            <text x="770" y="120" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="10.2">BG1 · 8bpp 256-Color</text>
+            <text x="770" y="136" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.5">  Centered 128×128 (2× cat)</text>
+            <text x="770" y="152" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.5">  16-row strip streams live</text>
+            <text x="770" y="178" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="10.2">BG2 · 4bpp HUD</text>
+            <text x="770" y="194" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.5">  Coat, Seed &amp; 8-step bar</text>
+            <text x="770" y="218" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.5">CGRAM: 252 fur + 4 HUD</text>
+
+            <!-- Connectors -->
+            <path d="M224 190 L284 190" stroke="#8b80f9" stroke-width="1.8" marker-end="url(#arr-ind)" />
+            <text x="254" y="182" text-anchor="middle" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="8.8">GO</text>
+            <path d="M384 134 L384 145" stroke="#f2c14e" stroke-width="1.8" marker-end="url(#arr-gold)" />
+            <path d="M480 194 L502 194" stroke="#f2c14e" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+            <path d="M700 168 L750 168" stroke="#34d399" stroke-width="1.8" marker-end="url(#arr-em)" />
+            <text x="725" y="160" text-anchor="middle" fill="#34d399" font-family="ui-monospace, monospace" font-size="8.8">DMA</text>
+            <text x="725" y="182" text-anchor="middle" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="8.2">2 KB</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Training & Quantization -->
+    <section class="section" id="training">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Training</div>
+          <h2>Trained for 8-bit math and 252 fur colors</h2>
+          <p class="section-desc">
+            The generator is a compact StyleConvNeXt network trained in PyTorch on Persian cat portraits, then
+            fine-tuned with quantization-aware training so its weights survive biased 8-bit integer arithmetic,
+            lookup-table SiLU activations, and 4×4 Bayer dithering into the SNES palette without losing soft fur
+            detail or eye sharpness.
+          </p>
+        </div>
+
+        <figure class="figure-card">
+          <img
+            src="./ml/out/fp32_vs_snes_comparison.png"
+            alt="Side-by-side comparison of PyTorch floating-point output, pure-integer INT8 RGB output, and final 256-color SNES Mode 3 Persian cats"
+            loading="lazy"
+          />
+          <figcaption class="figure-caption">
+            Top to bottom: floating-point PyTorch output, pure-integer 8-bit RGB, and final 256-color SNES Mode&nbsp;3 with 4×4 Bayer dithering across six coat classes.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Real bsnes Proof & Bootable ROM Download -->
+    <section class="section" id="rom">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Emulator Proof</div>
+          <h2>Running natively in <code>bsnes</code></h2>
+          <p class="section-desc">
+            Captured straight from <code>bsnes</code> booting <code>snes_persian_cat.sfc</code> at standard
+            21.47&nbsp;MHz SuperFX speed. Each finished strip DMAs cleanly during VBlank with zero screen blanking.
+          </p>
+        </div>
+
+        <div class="proof-grid">
+          <article class="proof-card">
+            <div class="proof-frame">
+              <img
+                src="./rom/out/persian_stream_bsnes.gif"
+                alt="Live strip-by-strip Persian cat generation captured from bsnes"
+                loading="lazy"
+              />
+            </div>
+            <div class="proof-info">
+              <div class="proof-title">Live Strip-by-Strip Reveal</div>
+              <div class="proof-sub">8 horizontal strips streaming straight into Mode&nbsp;3 VRAM in <code>bsnes</code>.</div>
+            </div>
+          </article>
+
+          <article class="proof-card">
+            <div class="proof-frame">
+              <img
+                src="./rom/out/persian_showcase_bsnes.png"
+                alt="Four Persian cats generated natively on SNES SuperFX in bsnes"
+                loading="lazy"
+              />
+            </div>
+            <div class="proof-info">
+              <div class="proof-title">Four Coat Styles on Hardware</div>
+              <div class="proof-sub">Any Persian, White/Cream, Ginger/Gold, and Calico/Tabby rendered by GSU-2.</div>
+            </div>
+          </article>
+        </div>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_persian_cat.sfc</code> — Bootable SuperFX Cartridge</h3>
+            <p>
+              512&nbsp;KB SuperFX ROM with 64&nbsp;KB cart SRAM. Boots in <code>bsnes</code>, <code>Mesen</code>,
+              <code>Ares</code>, <code>Snes9x</code>, and on real SNES hardware via FXPAK Pro. Press <code>A</code>
+              for a new cat, <code>L</code>/<code>R</code> to switch coats, and <code>START</code> for auto-gallery.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_persian_cat.sfc" download="snes_persian_cat.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (512 KB)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SNES Persian Gen</div>
+        <div class="footer-links">
+          <a href="./ml/SPEC.md">Binary format</a>
+          <a href="../snes-gaussian-splatting/">SNES 3DGS →</a>
+          <a href="../vmu-smol-language-model/">VMU Smol LM →</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent research and hobby project. Not affiliated with or endorsed by Nintendo.
+        SNES and Super FX are trademarks of Nintendo.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
