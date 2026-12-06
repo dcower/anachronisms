@@ -1,0 +1,225 @@
+{
+  "vms_header": {
+    "size_bytes": 32256,
+    "blocks_512b": 63,
+    "short_desc": "VMU CODE 512B",
+    "long_desc": "512B AI Bytecode Shader+Bytebeat",
+    "app_id": "ANACH-VMU-CODE",
+    "num_icons": 1,
+    "anim_speed": 1,
+    "eyecatch": 0,
+    "data_size": 31104,
+    "crc16_stored": "0x5781",
+    "crc16_calc": "0x5781",
+    "crc16_valid": true
+  },
+  "symbols": {
+    "after_ssm_step": "0x071B",
+    "gen_done_hook": "0x0762",
+    "frame_done_hook": "0x0573",
+    "live_shader_frame": "0x056D",
+    "kernel_end": "0x16D4"
+  },
+  "vm_unit_tests": {
+    "passed": 5,
+    "total": 5,
+    "tests": [
+      {
+        "name": "plasma_demo",
+        "len": 12,
+        "avg_frame_cycles": 231392,
+        "passed": true
+      },
+      {
+        "name": "radar_demo",
+        "len": 10,
+        "avg_frame_cycles": 203672,
+        "passed": true
+      },
+      {
+        "name": "waves_demo",
+        "len": 11,
+        "avg_frame_cycles": 213297,
+        "passed": true
+      },
+      {
+        "name": "matrix_demo",
+        "len": 11,
+        "avg_frame_cycles": 214067,
+        "passed": true
+      },
+      {
+        "name": "edge_stack",
+        "len": 13,
+        "avg_frame_cycles": 251799,
+        "passed": true
+      }
+    ]
+  },
+  "golden_cases": {
+    "passed": 8,
+    "total": 8,
+    "total_steps_checked": 114,
+    "max_wram_bank0": 237,
+    "max_wram_bank1": 248,
+    "max_wram_total": 485,
+    "max_sp_depth": 10,
+    "cases": [
+      {
+        "vibe": "PLASMA",
+        "seed": 257,
+        "temp_mul": 2,
+        "prog_len": 15,
+        "asm": "DIST SHR1 T SHR1 ADD SIN X K7 MUL Y SHL2 ADD SIN SUB HALT",
+        "gen_cycles": 23091633,
+        "avg_frame_cycles": 291891,
+        "fps_6mhz": 3.43,
+        "wram": {
+          "bank0_touched": 237,
+          "bank1_touched": 248,
+          "total_touched": 485,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      },
+      {
+        "vibe": "RADAR",
+        "seed": 257,
+        "temp_mul": 2,
+        "prog_len": 14,
+        "asm": "ANG K2 MUL T SHL1 SUB SIN DIST SHR1 T ADD XOR SIN HALT",
+        "gen_cycles": 21558663,
+        "avg_frame_cycles": 277261,
+        "fps_6mhz": 3.61,
+        "wram": {
+          "bank0_touched": 236,
+          "bank1_touched": 248,
+          "total_touched": 484,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      },
+      {
+        "vibe": "WAVES",
+        "seed": 257,
+        "temp_mul": 2,
+        "prog_len": 15,
+        "asm": "Y SHL1 T SHL2 SUB SIN SHR1 X SHL2 SHL1 SUB T SUB SIN HALT",
+        "gen_cycles": 23090834,
+        "avg_frame_cycles": 285731,
+        "fps_6mhz": 3.5,
+        "wram": {
+          "bank0_touched": 236,
+          "bank1_touched": 248,
+          "total_touched": 484,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      },
+      {
+        "vibe": "MATRIX",
+        "seed": 257,
+        "temp_mul": 2,
+        "prog_len": 15,
+        "asm": "CX K7 MUL T SHL1 SUB CY SHL2 T SHL2 SUB OR K4 MUL HALT",
+        "gen_cycles": 23064130,
+        "avg_frame_cycles": 294203,
+        "fps_6mhz": 3.4,
+        "wram": {
+          "bank0_touched": 237,
+          "bank1_touched": 248,
+          "total_touched": 485,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      },
+      {
+        "vibe": "PLASMA",
+        "seed": 0,
+        "temp_mul": 2,
+        "prog_len": 16,
+        "asm": "X SHL2 SHL1 T SHL1 ADD SIN Y SHL2 SWAP SUB SIN DUP SIN SUB HALT",
+        "gen_cycles": 23077104,
+        "avg_frame_cycles": 307676,
+        "fps_6mhz": 3.25,
+        "wram": {
+          "bank0_touched": 237,
+          "bank1_touched": 248,
+          "total_touched": 485,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      },
+      {
+        "vibe": "RADAR",
+        "seed": 6552,
+        "temp_mul": 0,
+        "prog_len": 13,
+        "asm": "DIST SHR1 T SHL1 ADD SIN ANG T SHL1 ADD SIN ADD HALT",
+        "gen_cycles": 20014255,
+        "avg_frame_cycles": 254931,
+        "fps_6mhz": 3.92,
+        "wram": {
+          "bank0_touched": 233,
+          "bank1_touched": 248,
+          "total_touched": 481,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      },
+      {
+        "vibe": "WAVES",
+        "seed": 48879,
+        "temp_mul": 1,
+        "prog_len": 15,
+        "asm": "X SHL2 SHL1 T K3 MUL SUB SIN SHR2 Y K15 MUL SUB SIN HALT",
+        "gen_cycles": 23092799,
+        "avg_frame_cycles": 294586,
+        "fps_6mhz": 3.39,
+        "wram": {
+          "bank0_touched": 237,
+          "bank1_touched": 248,
+          "total_touched": 485,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      },
+      {
+        "vibe": "MATRIX",
+        "seed": 51966,
+        "temp_mul": 2,
+        "prog_len": 12,
+        "asm": "X SHL2 Y SHL2 MUL T K7 MUL XOR K3 MUL HALT",
+        "gen_cycles": 18463236,
+        "avg_frame_cycles": 241456,
+        "fps_6mhz": 4.14,
+        "wram": {
+          "bank0_touched": 234,
+          "bank1_touched": 248,
+          "total_touched": 482,
+          "sp_depth": 10,
+          "vtrbf_used": 0
+        },
+        "passed": true
+      }
+    ]
+  },
+  "controls": {
+    "passed": true,
+    "full_session_wram": {
+      "bank0_touched": 238,
+      "bank1_touched": 248,
+      "total_touched": 486,
+      "sp_depth": 10,
+      "vtrbf_used": 0
+    },
+    "splash_sha256": "4a47d53e0cb7b2df23e3308fbaead2d210d46242c02189b0c791bb8993e73fb6"
+  }
+}
