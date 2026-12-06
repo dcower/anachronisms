@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Game Mixer on a 1993 SNES</title>
+  <meta name="description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses up to 3 arcade genres plus a twist across 1,008 combinations—forging custom 16x16 4bpp sprites and playable 60 FPS bytecode live on hardware." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='13' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">FX</span>
+        <span>SNES AI GAME MIXER</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#viewport">Live Demo</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#cartridge">Real Hardware</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link hide-sm" href="../snes-ai-turtle/">
+          <span>AI Turtle</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link" href="../hub/">
+          <span>All Demos</span>
+        </a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Cohesive Handheld SNES Deck + Live AI-Forged Sprite & Rules Inspector -->
+    <section class="hero" id="viewport">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">SuperFX GSU-2 · 1993 · 1,008 Game Mashups</div>
+            <h1>An AI Game Mixer on a 1993 SNES</h1>
+            <p class="hero-sub">
+              Inside a 128&nbsp;KB SuperFX cartridge sits a 1.58-bit MinGRU language model that fuses up to
+              <strong>three classic arcade genres</strong> plus a <strong>physics twist</strong> across
+              1,008 combinations—including <strong>656 strictly held-out mashups</strong> never seen during
+              training. On every mix, the 21.47&nbsp;MHz SuperFX writes ~40&nbsp;bytes of unified bytecode,
+              forges four custom 16&times;16 4bpp sprites with a blended 15-bit palette, and hands the compiled
+              rules to the 65C816 to play live at 60&nbsp;FPS straight from <code>mixer_llm.bin</code>.
+            </p>
+          </div>
+
+          <!-- Primary Cohesive Handheld Deck: 4-Slot Game Mixer Bar + 256x224 Viewport + SNES Controller -->
+          <div class="handheld">
+            <div class="mixer-composer" aria-label="4-slot game mixer composer">
+              <label class="slot-field">
+                <span class="slot-lbl">Game A <em class="slot-role">Hero</em></span>
+                <select class="slot-select" id="slot-a" aria-label="Game A (Hero)"></select>
+              </label>
+              <label class="slot-field">
+                <span class="slot-lbl">Game B <em class="slot-role">World</em></span>
+                <select class="slot-select" id="slot-b" aria-label="Game B (World)"></select>
+              </label>
+              <label class="slot-field">
+                <span class="slot-lbl">Game C <em class="slot-role">Layer</em></span>
+                <select class="slot-select" id="slot-c" aria-label="Game C (3rd Layer)"></select>
+              </label>
+              <label class="slot-field">
+                <span class="slot-lbl">Twist <em class="slot-role">Rules</em></span>
+                <select class="slot-select" id="slot-twist" aria-label="Physics Twist"></select>
+              </label>
+            </div>
+
+            <div class="mixer-status-bar">
+              <div
+                class="ood-pill is-ood"
+                id="ood-badge"
+                title="This mashup combination was strictly held out from training"
+                aria-live="polite"
+              >
+                <span class="ood-dot" aria-hidden="true"></span>
+                <span class="ood-tag" id="ood-tag">[OOD] Unseen Mashup</span>
+                <span class="ood-note" id="ood-note">Held out from training</span>
+              </div>
+              <button
+                type="button"
+                class="ood-cycle-btn"
+                id="btn-try-ood"
+                title="Cycle curated strictly held-out [OOD] 2-game and 3-game mashups (SELECT)"
+              >
+                <span class="ood-cycle-spark" aria-hidden="true">✦</span>
+                <span>Try Unseen [OOD]</span>
+              </button>
+            </div>
+
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="viewport-frame" id="viewport-frame">
+                  <canvas
+                    id="mixer-canvas"
+                    width="256"
+                    height="224"
+                    aria-label="Live playable 256 by 224 SNES SuperFX AI Game Mixer screen"
+                  ></canvas>
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="loading-overlay" id="loading-overlay">Loading mixer_llm.bin…</div>
+                </div>
+              </div>
+
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Previous Curated [OOD] Mashup (L)">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl">Prev Mix</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Next Curated [OOD] Mashup (R)">
+                    <span class="bumper-lbl">Next Mix</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad movement">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" aria-label="Move up or flap" title="Up / Flap">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" aria-label="Move left" title="Left">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" aria-label="Move right" title="Right">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" aria-label="Move down" title="Down">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Cycle Unseen [OOD] Mashup (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl" id="pad-start" title="Restart Current Mashup (START / Enter)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="Face buttons">
+                    <button type="button" class="face-btn face-x" id="pad-x" title="Pause & Open Rules + Art Inspector (X)">X</button>
+                    <button type="button" class="face-btn face-y" id="pad-y" title="Fire Laser / Shield Action (Y / Space)">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Remix Current Mashup with New Seed (A)">A</button>
+                    <button type="button" class="face-btn face-b" id="pad-b" title="Flap / Fire Action (B / Z)">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend">
+                  <span><strong>D-Pad</strong> Move</span>
+                  <span><strong>B/Y</strong> Action</span>
+                  <span><strong>A</strong> Remix</span>
+                  <span><strong>X</strong> Inspect</span>
+                  <span><strong>SEL</strong> OOD</span>
+                  <span><strong>STA</strong> Restart</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <div class="segmented" role="group" aria-label="AI Forge pacing">
+                <button type="button" class="seg-btn active" id="btn-pace-real">Live Forge</button>
+                <button type="button" class="seg-btn" id="btn-pace-instant">Instant</button>
+              </div>
+
+              <div class="segmented" role="group" aria-label="Player control mode">
+                <button type="button" class="seg-btn active" id="btn-ctrl-human">Play</button>
+                <button type="button" class="seg-btn" id="btn-ctrl-bot">Auto-Bot</button>
+              </div>
+
+              <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                <span class="toggle-dot"></span>
+                <span>Scanlines</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Left Column: Live AI-Forged Sprite & Palette Inspector + Live Highlighting Rules Bytecode -->
+          <div class="hero-meta">
+            <div class="stats-strip" aria-label="Live gameplay status">
+              <div class="stat-cell">
+                <div class="stat-label">Score</div>
+                <div class="stat-val emerald" id="tel-score">00 / 12</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">HP</div>
+                <div class="stat-val coral" id="tel-hp">5 / 5</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Movement</div>
+                <div class="stat-val cyan" id="tel-move">FLAP</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Seed</div>
+                <div class="stat-val gold" id="tel-seed">#1</div>
+              </div>
+            </div>
+
+            <!-- AI-Forged 16x16 4bpp Sprites & Fused Palette -->
+            <div class="panel forge-panel" id="art-inspector-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">AI-Forged 4bpp OAM Sprites</h2>
+                <span class="panel-note" id="art-forge-note">4 × 16×16 · Fused BGR555</span>
+              </div>
+
+              <div class="sprite-cards" id="sprite-cards" aria-label="Four AI-forged 16x16 4bpp sprites">
+                <div class="sprite-card">
+                  <div class="sprite-canvas-wrap">
+                    <canvas id="spr-canvas-0" width="64" height="64" aria-label="Forged Hero sprite"></canvas>
+                  </div>
+                  <div class="sprite-slot-name">HERO</div>
+                  <div class="sprite-parts" id="spr-parts-0">—</div>
+                </div>
+                <div class="sprite-card">
+                  <div class="sprite-canvas-wrap">
+                    <canvas id="spr-canvas-1" width="64" height="64" aria-label="Forged Enemy sprite"></canvas>
+                  </div>
+                  <div class="sprite-slot-name">ENEMY</div>
+                  <div class="sprite-parts" id="spr-parts-1">—</div>
+                </div>
+                <div class="sprite-card">
+                  <div class="sprite-canvas-wrap">
+                    <canvas id="spr-canvas-2" width="64" height="64" aria-label="Forged Hazard sprite"></canvas>
+                  </div>
+                  <div class="sprite-slot-name">HAZARD</div>
+                  <div class="sprite-parts" id="spr-parts-2">—</div>
+                </div>
+                <div class="sprite-card">
+                  <div class="sprite-canvas-wrap">
+                    <canvas id="spr-canvas-3" width="64" height="64" aria-label="Forged Pickup sprite"></canvas>
+                  </div>
+                  <div class="sprite-slot-name">PICKUP</div>
+                  <div class="sprite-parts" id="spr-parts-3">—</div>
+                </div>
+              </div>
+
+              <div class="palette-strip-head">
+                <span class="palette-strip-lbl">Fused OBJ Palette (16 × 15-bit BGR)</span>
+                <span class="palette-strip-info" id="palette-readout">Hover a swatch to inspect</span>
+              </div>
+              <div class="obj-pal-swatches" id="obj-pal-swatches" aria-label="16-color fused SNES OBJ palette"></div>
+            </div>
+
+            <!-- Live Generated Bytecode & Rules Inspector -->
+            <div class="panel rules-panel" id="rules-inspector-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Generated Bytecode &amp; Live Rules</h2>
+                <span class="panel-note" id="rules-status-badge">42 bytes · Live</span>
+              </div>
+
+              <div class="bytecode-section-lbl">
+                <span>Part 2 · Game Logic (glows when rules fire)</span>
+                <span id="part2-count">0 ops</span>
+              </div>
+              <div class="bytecode-chips" id="bytecode-part2" aria-label="Part 2 Game Logic bytecode instructions"></div>
+
+              <div class="bytecode-section-lbl">
+                <span>Part 1 · Art Forge</span>
+                <span id="part1-count">0 ops</span>
+              </div>
+              <div class="bytecode-chips" id="bytecode-part1" aria-label="Part 1 Art Forge bytecode instructions"></div>
+
+              <div class="mech-summary-grid" id="mech-summary-grid" aria-label="Compiled active mechanics"></div>
+            </div>
+
+            <p class="key-hints">
+              <kbd>Arrows</kbd>/<kbd>WASD</kbd> Move · <kbd>Space</kbd>/<kbd>Z</kbd> Action ·
+              <kbd>X</kbd> Pause &amp; Inspect · <kbd>A</kbd> Remix Seed · <kbd>Enter</kbd>/<kbd>R</kbd> Restart ·
+              <kbd>O</kbd> Unseen [OOD]
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How Is This Even Possible? [ Visual Pipeline | Inside the Assembly ] -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Under the Hood</div>
+          <h2>How is this even possible?</h2>
+          <p class="section-desc">
+            Every mashup starts as four prompt tokens fed into a 3-layer 1.58-bit MinGRU language model packed
+            into a single 64&nbsp;KB SuperFX ROM bank. In one forward pass, the model emits both an
+            <strong>Art Forge recipe</strong> (layering modular 2bpp stamps into four custom 16&times;16 4bpp
+            SNES sprites with a blended palette) and a <strong>composable game-rules program</strong> that the
+            65C816 compiles into concurrent 60&nbsp;FPS mechanics.
+          </p>
+        </div>
+
+        <div class="arch-tabs-bar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+            <button
+              type="button"
+              class="arch-tab active"
+              id="tab-arch-visual"
+              data-arch-tab="visual"
+              role="tab"
+              aria-selected="true"
+              aria-controls="arch-panel-visual"
+            >
+              Visual Pipeline
+            </button>
+            <button
+              type="button"
+              class="arch-tab"
+              id="tab-arch-assembly"
+              data-arch-tab="assembly"
+              role="tab"
+              aria-selected="false"
+              aria-controls="arch-panel-assembly"
+            >
+              Inside the Assembly
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Visual Pipeline -->
+        <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+          <!-- Dual-Processor Split: SuperFX GSU-2 vs 65C816 -->
+          <div class="sfx-vs-grid" aria-label="SuperFX GSU-2 versus Ricoh 5A22 65C816 responsibilities">
+            <div class="sfx-vs-card sfx-vs-highlight">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag gold">Engine A · 1993 SuperFX Chip</span>
+                <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
+              </div>
+              <p>
+                Owns Bank <code>$41</code> (54.9&nbsp;KB of ternary weights, lookup tables, palettes, and 36
+                pixel-art stamps) with zero bank crossings. Runs the <strong>1.58-bit MinGRU</strong> using
+                single-cycle <code>FMULT</code> scaling, then executes the <strong>AI Art Forge</strong>—stamping
+                2bpp parts, adding a 1px dark ink outline, and packing 512&nbsp;bytes of SNES 4bpp OBJ tiles into
+                Cart SRAM.
+              </p>
+            </div>
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag">Engine B · Stock SNES CPU</span>
+                <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
+              </div>
+              <p>
+                DMAs the newly forged 4bpp sprites straight from Cart SRAM into OBJ VRAM during VBlank, blends
+                the two genres' 15-bit palettes with shift-and-add halving, compiles Part&nbsp;2 bytecode into
+                concurrent bitmask channels, and drives the entire Mode&nbsp;1 + OAM mashup at a locked
+                <strong>60.0&nbsp;FPS</strong> with zero hardware division.
+              </p>
+            </div>
+          </div>
+
+          <!-- Interactive 4-Stage Pipeline Strip -->
+          <div class="panel pipeline-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Live 4-Stage Mashup Pipeline</h3>
+                <p class="pipeline-sub">
+                  Trace a strictly held-out <code>[OOD]</code> combination from 4 prompt slots to custom sprites and live 60&nbsp;FPS gameplay.
+                </p>
+              </div>
+              <div class="segmented" id="pipe-mashup-pills" role="group" aria-label="Select unseen OOD mashup"></div>
+            </div>
+
+            <div class="pipeline-grid">
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">01</span>
+                  <span class="stage-meta" id="pipe-meta-0">3-tok prefill</span>
+                </div>
+                <h4 class="stage-title">4-Slot Prompt State</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-0" width="160" height="128" aria-label="Stage 1: 4-slot prompt prefill and 3-layer MinGRU hidden state"></canvas>
+                </div>
+                <p>
+                  Prefilling <code>GAME_A → GAME_B → GAME_C</code> folds genre traits into a 288-byte MinGRU state;
+                  <code>TWIST</code> launches generation with zero KV cache.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">02</span>
+                  <span class="stage-meta" id="pipe-meta-1">~41 bytes</span>
+                </div>
+                <h4 class="stage-title">Unified Bytecode</h4>
+                <div class="stage-code-box" id="pipe-stage-1" aria-label="Stage 2: Synthesized Art Forge and Game Logic opcodes"></div>
+                <p>
+                  Four ternary trits pack per byte. Part&nbsp;1 selects palettes and sprite layers up to
+                  <code>ART_DONE</code>; Part&nbsp;2 declares movement, tools, hazards, and scoring.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">03</span>
+                  <span class="stage-meta" id="pipe-meta-2">512 B 4bpp</span>
+                </div>
+                <h4 class="stage-title">SuperFX Art Forge</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-2" width="160" height="128" aria-label="Stage 3: Four forged 16x16 4bpp sprites and blended 15-bit palette"></canvas>
+                </div>
+                <p>
+                  Modular 2bpp parts stamp onto four 16&times;16 canvases using Game&nbsp;A, Game&nbsp;B, blended,
+                  and accent ramps, then auto-outline in one pass and pack into SNES 4bpp planes.
+                </p>
+              </article>
+
+              <article class="stage-card stage-final">
+                <div class="stage-top">
+                  <span class="stage-num">04</span>
+                  <span class="stage-meta" id="pipe-meta-3">60 FPS Mode 1</span>
+                </div>
+                <h4 class="stage-title">Playable Mashup</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-3" width="160" height="128" aria-label="Stage 4: Live 60 FPS gameplay preview of the forged mashup"></canvas>
+                </div>
+                <p>
+                  The 65C816 runs every active mechanic concurrently—pipes, bricks, traffic, lasers, balls, neon
+                  trails, and enemies—at 60&nbsp;FPS in Q8.8 fixed-point.
+                </p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Interactive Art Forge Stepper + Why 656 Unseen Mashups Stay 99.55% Playable -->
+          <div class="insights-grid">
+            <div class="panel forge-stepper-panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Interactive Art Forge Stepper</h3>
+                <span class="panel-note" id="stepper-badge">Step 0 / 0</span>
+              </div>
+              <p class="panel-desc">
+                Scrub Part&nbsp;1 of the active mashup to watch the SuperFX layer 2bpp pixel-art parts, run the
+                single-pass 4-neighbor ink outline, and emit SNES 4bpp bitplanes.
+              </p>
+
+              <div class="scrubber-bar">
+                <button type="button" class="play-btn active" id="forge-play-btn" aria-pressed="true">
+                  <span>❚❚ Pause</span>
+                </button>
+                <input
+                  type="range"
+                  class="studio-range"
+                  id="forge-range"
+                  min="0"
+                  max="12"
+                  step="1"
+                  value="0"
+                  aria-label="Scrub AI Art Forge sprite layers"
+                />
+              </div>
+
+              <div class="forge-step-stage">
+                <canvas id="forge-step-canvas" width="288" height="112" aria-label="Step-by-step AI Art Forge sprite composition"></canvas>
+              </div>
+              <div class="forge-step-caption" id="forge-step-caption">
+                Initializing 4 × 256-byte chunky SRAM canvases…
+              </div>
+            </div>
+
+            <div class="panel ood-panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Why 656 Unseen Mashups Stay 99.55% Playable</h3>
+                <span class="panel-note">Zero-leakage holdout</span>
+              </div>
+              <p class="panel-desc">
+                Only 352 of the 1,008 genre combinations appear in training. The other <strong>656 combinations
+                (65.1%)</strong>—including 12 complete 2-game pairs and 152 complete 3-game triples—are strictly
+                held out and evaluated with an automated multi-mechanic playtester.
+              </p>
+
+              <div class="ood-bars" aria-label="Held-out generalization metrics">
+                <div class="ood-bar-row">
+                  <div class="ood-bar-top">
+                    <span>Valid bytecode structure (224 unseen rollouts)</span>
+                    <strong class="emerald">100.0%</strong>
+                  </div>
+                  <div class="ood-bar-track"><div class="ood-bar-fill emerald" style="width:100%"></div></div>
+                </div>
+                <div class="ood-bar-row">
+                  <div class="ood-bar-top">
+                    <span>Playable across all 48 held-out 2-game pairs</span>
+                    <strong class="emerald">100.0%</strong>
+                  </div>
+                  <div class="ood-bar-track"><div class="ood-bar-fill emerald" style="width:100%"></div></div>
+                </div>
+                <div class="ood-bar-row">
+                  <div class="ood-bar-top">
+                    <span>Playable across held-out 3-game triples</span>
+                    <strong class="cyan">99.22%</strong>
+                  </div>
+                  <div class="ood-bar-track"><div class="ood-bar-fill cyan" style="width:99.22%"></div></div>
+                </div>
+                <div class="ood-bar-row">
+                  <div class="ood-bar-top">
+                    <span>Combined held-out playability (223 / 224)</span>
+                    <strong class="gold">99.55%</strong>
+                  </div>
+                  <div class="ood-bar-track"><div class="ood-bar-fill gold" style="width:99.55%"></div></div>
+                </div>
+              </div>
+
+              <div class="ood-reasons">
+                <div class="ood-reason">
+                  <strong>Orthogonal bitmasks, never mutually exclusive genres.</strong>
+                  <span>Tools (<code>LASER</code>, <code>BALL</code>, <code>TRAIL</code>, <code>SHIELD</code>) and worlds (<code>PIPES</code>, <code>BRICKS</code>, <code>TRAFFIC</code>) are bit flags, so composing <code>FLAPPY + SPACE + BRICK</code> never collides in parser logic.</span>
+                </div>
+                <div class="ood-reason">
+                  <strong>Shared coordinate physics &amp; compiler guards.</strong>
+                  <span>Every entity lives in the same 240&times;184 Q8.8 arena with shared collision rules, plus three 65C816 safety guards that guarantee an active target, a player weapon when enemies or bricks exist, and non-empty sprites.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual-Processor Cartridge Hardware Diagram -->
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 -4 980 288" role="img" aria-label="SNES 65C816, 128 KB LoROM, SuperFX GSU-2, 64 KB SRAM, and PPU Mode 1 architecture">
+              <defs>
+                <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--gold)" />
+                </marker>
+                <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--emerald)" />
+                </marker>
+                <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--cyan)" />
+                </marker>
+              </defs>
+
+              <rect x="275" y="18" width="435" height="256" rx="12" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke-soft)" stroke-dasharray="5 5" />
+              <text x="292" y="36" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (128 KB LoROM + 64 KB SRAM)</text>
+
+              <!-- 65C816 -->
+              <rect x="14" y="48" width="212" height="200" rx="10" fill="var(--svg-panel)" stroke="var(--svg-indigo-stroke)" stroke-width="1.3" />
+              <text x="30" y="74" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">RICOH 5A22 (65C816)</text>
+              <text x="30" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">3.58 MHz · Engine B</text>
+              <line x1="30" y1="103" x2="210" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="30" y="124" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• 4-Slot Mixer &amp; OOD UI</text>
+              <text x="30" y="144" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• Bytecode Compiler + Guards</text>
+              <text x="30" y="164" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• 60 FPS Q8.8 Physics Loop</text>
+              <text x="30" y="184" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• BGR555 Palette Fusion</text>
+              <text x="30" y="204" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.2">• VBlank OBJ VRAM DMA</text>
+              <text x="30" y="228" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="9.4">Zero multiply · Zero divide</text>
+
+              <!-- LoROM -->
+              <rect x="292" y="48" width="186" height="96" rx="8" fill="var(--svg-panel)" stroke="var(--svg-border)" />
+              <text x="306" y="70" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">128 KB LoROM</text>
+              <text x="306" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">$00: 65C816 Engine B + HUD</text>
+              <text x="306" y="103" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.6">$01: 8 GSU I-Cache Blocks</text>
+              <text x="306" y="118" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.6">$41: LLM + 36 Art Parts</text>
+              <text x="306" y="133" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.4">54.9 KB · Single ROM bank</text>
+
+              <!-- GSU-2 -->
+              <rect x="292" y="160" width="186" height="98" rx="8" fill="var(--svg-card)" stroke="var(--svg-gold-stroke-strong)" stroke-width="1.4" />
+              <text x="306" y="182" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SUPERFX GSU-2</text>
+              <text x="306" y="198" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">21.47 MHz · Engine A</text>
+              <text x="306" y="215" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.6">• 3-Layer 1.58b MinGRU</text>
+              <text x="306" y="230" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.6">• 2bpp Art Forge + Outline</text>
+              <text x="306" y="245" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.6">• 4bpp Planar OBJ Packer</text>
+
+              <!-- Cart SRAM -->
+              <rect x="506" y="48" width="188" height="210" rx="8" fill="var(--svg-panel)" stroke="var(--svg-emerald-stroke)" stroke-width="1.3" />
+              <text x="520" y="72" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">64 KB CART SRAM</text>
+              <text x="520" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">Bank $70:0000..$70:FFFF</text>
+              <line x1="520" y1="99" x2="680" y2="99" stroke="var(--svg-border-soft)" />
+              <rect x="520" y="108" width="160" height="24" rx="4" fill="var(--svg-bg)" stroke="var(--svg-cyan-stroke-soft)" />
+              <text x="528" y="124" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.2">$0100 Bytecode (56 B)</text>
+              <rect x="520" y="138" width="160" height="24" rx="4" fill="var(--svg-bg)" stroke="var(--svg-emerald-stroke-soft)" />
+              <text x="528" y="154" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.2">$0200 MinGRU State (288 B)</text>
+              <rect x="520" y="168" width="160" height="36" rx="4" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke)" />
+              <text x="528" y="184" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.2">$0600 Forged 4bpp (512 B)</text>
+              <text x="528" y="197" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.6">4 × 16×16 OAM Sprite Tiles</text>
+              <rect x="520" y="210" width="160" height="34" rx="4" fill="var(--svg-bg)" stroke="var(--svg-indigo-stroke-soft)" />
+              <text x="528" y="225" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="9.2">$0800 Canvases (1,024 B)</text>
+              <text x="528" y="238" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.5">4 × 16×16 Chunky Staging</text>
+
+              <!-- SNES PPU -->
+              <rect x="752" y="48" width="214" height="200" rx="10" fill="var(--svg-panel)" stroke="var(--svg-border)" stroke-width="1.2" />
+              <text x="768" y="74" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SNES PPU (MODE 1)</text>
+              <text x="768" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">256×224 · 60 Hz NTSC</text>
+              <line x1="768" y1="103" x2="950" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="768" y="124" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2">BG1 · Scrolling Arena</text>
+              <text x="768" y="140" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.4">  Stars / Sky / Grid / Road</text>
+              <text x="768" y="166" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="10.2">BG2 · Live HUD &amp; Rules</text>
+              <text x="768" y="182" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.4">  Score, HP, [OOD], Rule Flash</text>
+              <text x="768" y="208" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="10.2">OBJ · Forged 4bpp Sprites</text>
+              <text x="768" y="224" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.4">  DMA'd live from $70:0600</text>
+              <text x="768" y="238" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.4">  16-color fused CGRAM</text>
+
+              <!-- Connectors -->
+              <path d="M226 202 L288 202" stroke="var(--cyan)" stroke-width="1.8" marker-end="url(#arr-cyan)" />
+              <text x="256" y="194" text-anchor="middle" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="8.8">CMD</text>
+              <path d="M385 144 L385 156" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" />
+              <path d="M478 210 L502 210" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+              <path d="M694 184 L748 184" stroke="var(--emerald)" stroke-width="1.8" marker-end="url(#arr-em)" />
+              <text x="721" y="176" text-anchor="middle" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="8.8">DMA</text>
+              <text x="721" y="198" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.2">512 B</text>
+              <path d="M226 112 L254 112 L254 11 L600 11 L600 45" fill="none" stroke="var(--cyan)" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arr-cyan)" />
+              <text x="425" y="9" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.6">game_a / game_b / game_c / twist / seed → $70:0000</text>
+            </svg>
+          </div>
+
+          <!-- Two Compact Technical Summary Cards -->
+          <div class="tricks-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Engine A · 1.58-Bit MinGRU &amp; Art Forge</h3>
+                <span class="panel-note">1,008 combos · 54.9 KB</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>1. Single-bank ternary matvecs</span>
+                    <span>4 trits / byte</span>
+                  </div>
+                  <code>acc = Σ w_k · x_k ; out = clamp_i8(((acc * mult_q15) &gt;&gt; 15) + bias)</code>
+                  <p>Packing four weights into every ROM byte fits embeddings, 3 MinGRU layers, 4 lookup tables, palettes, and 36 pixel-art stamps inside one 64&nbsp;KB bank—zero bank switches, zero inner-loop multiplies.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>2. In-place ink outline &amp; 4bpp packing</span>
+                    <span>Zero scratch RAM</span>
+                  </div>
+                  <code>if canvas[x,y] == 0 and any_4_neighbor &gt;= 2: canvas[x,y] = 1</code>
+                  <p>Checking for neighbors &ge; 2 lets the SuperFX draw a crisp 1px dark outline in one pass without cascading onto newly written outline pixels, then shifts all 4 bitplanes directly into SNES OBJ format.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Engine B · 65C816 60 FPS Runtime</h3>
+                <span class="panel-note">Q8.8 · Zero division</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>3. Shift-and-add 15-bit palette fusion</span>
+                    <span>BGR555</span>
+                  </div>
+                  <code>blend(c1, c2) = ((c1 &amp; 0x7BDE) &gt;&gt; 1) + ((c2 &amp; 0x7BDE) &gt;&gt; 1)</code>
+                  <p>Masking the lowest bit of each 5-bit channel prevents cross-channel carry during a single right-shift, blending Game&nbsp;A and Game&nbsp;B palettes in four 65C816 instructions.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>4. Octant aiming &amp; twist lookup tables</span>
+                    <span>60.0 FPS locked</span>
+                  </div>
+                  <code>if |dx| &gt; 2|dy| → (±card, 0) ; elif |dy| &gt; 2|dx| → (0, ±card) ; else (±diag, ±diag)</code>
+                  <p>Homing lasers, chasing drones, and aimed enemy fire resolve 8-way headings with shifts and comparisons—no square roots, no divides, and every twist swaps speed and gravity tables in O(1).</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Inside the Assembly -->
+        <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+          <div id="code-tour-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Hardware Captures & Bootable Cartridge -->
+    <section class="section" id="cartridge">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Cartridge</div>
+          <h2>Running on <code>bsnes</code></h2>
+          <p class="section-desc">
+            Recorded directly from the unmodified 128&nbsp;KB cartridge image <code>snes_game_mixer.sfc</code>
+            running on cycle-accurate <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX and 3.58&nbsp;MHz
+            65C816 speed—no host inference, no pre-rendered sprite sheets.
+          </p>
+        </div>
+
+        <div class="hardware-grid">
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img
+                src="./rom/out/mixer_showcase_bsnes.gif"
+                alt="Live bsnes capture showing the SuperFX AI Art Forge, 60 FPS unseen OOD mashups, Code and Art Inspector, and 4-slot Game Mixer bar"
+                loading="lazy"
+              />
+            </div>
+            <figcaption class="capture-cap">
+              Live hardware cycle on <code>bsnes</code>: watching the SuperFX forge 4bpp sprites layer-by-layer, playing held-out mashups at 60&nbsp;FPS, and inspecting live rules with <code>X</code>.
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img
+                src="./rom/out/mixer_grid_bsnes.png"
+                alt="Six strictly held-out unseen game mashups captured live on bsnes"
+                loading="lazy"
+              />
+            </div>
+            <figcaption class="capture-cap">
+              Six strictly held-out <code>[OOD]</code> 2-game and 3-game mashups synthesized, sprite-forged, and played live on the 1993 SNES cartridge.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_game_mixer.sfc</code> — Bootable 128&nbsp;KB SuperFX Cartridge</h3>
+            <p>
+              Boots in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, or on
+              original SNES hardware via FXPAK Pro. Press <code>SELECT</code> to open the 4-slot Game Mixer Bar,
+              <code>Y</code> inside the bar to hop through curated <code>[OOD]</code> showcases, <code>A</code> to
+              mix a new seed, and <code>X</code> at any time to pause and inspect the forged sprites and rules.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_game_mixer.sfc" download="snes_game_mixer.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (128 KB)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SUPER FX2 // AI GAME MIXER</div>
+        <div class="footer-links">
+          <a href="./README.md">README</a>
+          <a href="./rom/src/gsu_mixer.asm">GSU-2 Assembly</a>
+          <a href="./rom/src/game_engine.asm">65C816 Engine B</a>
+          <a href="../snes-ai-turtle/">AI Turtle →</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent, non-commercial hobbyist research project. Not affiliated with, endorsed by, or sponsored by
+        Nintendo Co., Ltd. Super Nintendo Entertainment System, SNES, and SuperFX are trademarks or registered
+        trademarks of Nintendo Co., Ltd.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+      function syncLabel(theme) {
+        if (!btn) return;
+        btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      }
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try { localStorage.setItem('anach-theme', theme); } catch (e) {}
+        }
+        syncLabel(theme);
+        window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme: theme } }));
+      }
+      syncLabel(document.documentElement.dataset.theme || 'dark');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+          applyTheme(current === 'dark' ? 'light' : 'dark', true);
+        });
+      }
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          var stored = null;
+          try { stored = localStorage.getItem('anach-theme'); } catch (err) {}
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'light' : 'dark', false);
+          }
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
