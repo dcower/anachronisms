@@ -1,459 +1,75 @@
 {
-  "device": "mps",
-  "config": {
-    "ver": 2,
-    "n_layers": 3,
-    "d_model": 64,
-    "d_ff": 48,
-    "vocab_size": 255,
-    "tok_bytes": 6,
-    "top_k": 12,
-    "quant_mode": "ternary",
-    "state_bytes": 192,
-    "bank1_bytes": 256
+  "exp_id": "Exp 4",
+  "name": "v3.4 KD-Warmstart + Pure CE Full Convergence (Shipped)",
+  "description": "Hypothesis-driven fix for Exp 3's KD logit-flattening: 12ep KD warmstart -> 18ep Pure CE cosine polish (30 total ep)",
+  "train_examples": 137444,
+  "vocab_size": 448,
+  "tok_bytes": 8,
+  "n_layers": 3,
+  "d_model": 64,
+  "d_ff": 48,
+  "n_ffn": 2,
+  "int4_emb": true,
+  "int4_lm_head": true,
+  "params": 132768,
+  "weights_bytes": 53244,
+  "crc16": "0x3C0D",
+  "wram_bytes": 469,
+  "state_bytes": 192,
+  "val_bpc_pytorch": 1.8011,
+  "test_bpc_pytorch": 1.9094,
+  "test_bpc_int_exact": 1.9126,
+  "test_ppl_pytorch": 14.472,
+  "test_ppl_int_exact": 14.535,
+  "known_word_rate_bal": 0.9481,
+  "known_word_rate_calm": 0.9523,
+  "valid_vmu_format_rate_bal": 0.92,
+  "valid_vmu_format_rate_calm": 0.96,
+  "novel_rate_bal": 0.96,
+  "unique_rate_bal": 1.0,
+  "aita_cond_bal": 1.0,
+  "ask_eli5_q_bal": 1.0,
+  "train_seconds": 838.8,
+  "samples_4_bal": {
+    "r/ASKRED": "WHAT IS YOUR / FAVORITE / FREE BIGGEST / BIRTHDAY?",
+    "r/AITA": "AITA FOR / TELLING MY / FRIEND TO / MY SIBLING",
+    "r/ELI5": "HOW DOES / MUSICIAN / \"CLEANE\" / WORK?",
+    "r/DADJOK": "WHAT DO YOU / CALL A BEAVE / BATTERIES / FACEBOOK"
   },
-  "params": {
-    "embedding_params": 16320,
-    "ternary_weights": 71616,
-    "biases": 1167,
-    "total_params": 89103
+  "samples_4_calm": {
+    "r/ASKRED": "WHAT DO YOU / DO WHEN YOU / STOP BEING / POLOGIES?",
+    "r/AITA": "AITA FOR / WANTING TO / LEAVE MY / PARENTS?",
+    "r/ELI5": "HOW DO YOU / KNOW WHAT / IS YOUR / FAVORITE / SITUATION?",
+    "r/DADJOK": "I DON'T KNOW / I'M HIS / BIKES"
   },
-  "train_seconds": 585.56,
-  "val_pytorch": {
-    "nll": 2.5842437665147755,
-    "ppl": 13.253262738243281,
-    "tokens": 23180
-  },
-  "test_pytorch": {
-    "nll": 2.6054521097353307,
-    "ppl": 13.537344284559369,
-    "tokens": 23416
-  },
-  "history": [
-    {
-      "epoch": 1,
-      "mode": "ternary",
-      "train_ppl": 34.4819538743522,
-      "val_ppl": 22.382063815879697
-    },
-    {
-      "epoch": 2,
-      "mode": "ternary",
-      "train_ppl": 20.724247939934067,
-      "val_ppl": 18.78322149716178
-    },
-    {
-      "epoch": 3,
-      "mode": "ternary",
-      "train_ppl": 18.443919607057524,
-      "val_ppl": 17.769150205490543
-    },
-    {
-      "epoch": 4,
-      "mode": "ternary",
-      "train_ppl": 17.35648991948219,
-      "val_ppl": 16.802715893369072
-    },
-    {
-      "epoch": 5,
-      "mode": "ternary",
-      "train_ppl": 16.563053378672542,
-      "val_ppl": 16.377896423074112
-    },
-    {
-      "epoch": 6,
-      "mode": "ternary",
-      "train_ppl": 16.034171538971318,
-      "val_ppl": 16.08906333715232
-    },
-    {
-      "epoch": 7,
-      "mode": "ternary",
-      "train_ppl": 15.726553527697513,
-      "val_ppl": 15.609388232337254
-    },
-    {
-      "epoch": 8,
-      "mode": "ternary",
-      "train_ppl": 15.384928092243689,
-      "val_ppl": 15.33541321859725
-    },
-    {
-      "epoch": 9,
-      "mode": "ternary",
-      "train_ppl": 15.125537704673032,
-      "val_ppl": 15.385433534977972
-    },
-    {
-      "epoch": 10,
-      "mode": "ternary",
-      "train_ppl": 14.998883040964605,
-      "val_ppl": 15.053987659248882
-    },
-    {
-      "epoch": 11,
-      "mode": "ternary",
-      "train_ppl": 14.764673918955062,
-      "val_ppl": 15.017320711247654
-    },
-    {
-      "epoch": 12,
-      "mode": "ternary",
-      "train_ppl": 14.666827124770732,
-      "val_ppl": 14.872533167811568
-    },
-    {
-      "epoch": 13,
-      "mode": "ternary",
-      "train_ppl": 14.521041689536487,
-      "val_ppl": 14.948252355999774
-    },
-    {
-      "epoch": 14,
-      "mode": "ternary",
-      "train_ppl": 14.427716993398349,
-      "val_ppl": 14.781164918642697
-    },
-    {
-      "epoch": 15,
-      "mode": "ternary",
-      "train_ppl": 14.307036421756065,
-      "val_ppl": 14.558211005868982
-    },
-    {
-      "epoch": 16,
-      "mode": "ternary",
-      "train_ppl": 14.243088083052076,
-      "val_ppl": 14.378048657558978
-    },
-    {
-      "epoch": 17,
-      "mode": "ternary",
-      "train_ppl": 14.125677556876752,
-      "val_ppl": 14.360344082297514
-    },
-    {
-      "epoch": 18,
-      "mode": "ternary",
-      "train_ppl": 14.105613477248323,
-      "val_ppl": 14.339118425899597
-    },
-    {
-      "epoch": 19,
-      "mode": "ternary",
-      "train_ppl": 13.984838027221931,
-      "val_ppl": 14.21705029197234
-    },
-    {
-      "epoch": 20,
-      "mode": "ternary",
-      "train_ppl": 13.979208118830662,
-      "val_ppl": 14.370518248015827
-    },
-    {
-      "epoch": 21,
-      "mode": "ternary",
-      "train_ppl": 13.936102026318952,
-      "val_ppl": 14.327246730818771
-    },
-    {
-      "epoch": 22,
-      "mode": "ternary",
-      "train_ppl": 13.862635041431265,
-      "val_ppl": 14.075081392479852
-    },
-    {
-      "epoch": 23,
-      "mode": "ternary",
-      "train_ppl": 13.817157078050244,
-      "val_ppl": 14.196703300773233
-    },
-    {
-      "epoch": 24,
-      "mode": "ternary",
-      "train_ppl": 13.744867326101971,
-      "val_ppl": 14.186751408814391
-    },
-    {
-      "epoch": 25,
-      "mode": "ternary",
-      "train_ppl": 13.68833420157511,
-      "val_ppl": 14.091516431086669
-    },
-    {
-      "epoch": 26,
-      "mode": "ternary",
-      "train_ppl": 13.692142519068447,
-      "val_ppl": 14.055361552643218
-    },
-    {
-      "epoch": 27,
-      "mode": "ternary",
-      "train_ppl": 13.648457874319147,
-      "val_ppl": 14.182884341134969
-    },
-    {
-      "epoch": 28,
-      "mode": "ternary",
-      "train_ppl": 13.610609659104817,
-      "val_ppl": 13.91467016800677
-    },
-    {
-      "epoch": 29,
-      "mode": "ternary",
-      "train_ppl": 13.571234621214758,
-      "val_ppl": 14.290651997612185
-    },
-    {
-      "epoch": 30,
-      "mode": "ternary",
-      "train_ppl": 13.556743096621387,
-      "val_ppl": 14.09348695613204
-    },
-    {
-      "epoch": 31,
-      "mode": "ternary",
-      "train_ppl": 13.519291054175758,
-      "val_ppl": 13.951606905840247
-    },
-    {
-      "epoch": 32,
-      "mode": "ternary",
-      "train_ppl": 13.497177541905913,
-      "val_ppl": 13.753798718865465
-    },
-    {
-      "epoch": 33,
-      "mode": "ternary",
-      "train_ppl": 13.506161917276039,
-      "val_ppl": 13.879735024520572
-    },
-    {
-      "epoch": 34,
-      "mode": "ternary",
-      "train_ppl": 13.447610694519101,
-      "val_ppl": 14.01170603796034
-    },
-    {
-      "epoch": 35,
-      "mode": "ternary",
-      "train_ppl": 13.390631661733046,
-      "val_ppl": 13.876729167213039
-    },
-    {
-      "epoch": 36,
-      "mode": "ternary",
-      "train_ppl": 13.343989339386171,
-      "val_ppl": 13.934940526436295
-    },
-    {
-      "epoch": 37,
-      "mode": "ternary",
-      "train_ppl": 13.336020758752397,
-      "val_ppl": 13.770781023585773
-    },
-    {
-      "epoch": 38,
-      "mode": "ternary",
-      "train_ppl": 13.267521821887144,
-      "val_ppl": 13.8269191156227
-    },
-    {
-      "epoch": 39,
-      "mode": "ternary",
-      "train_ppl": 13.25055768265056,
-      "val_ppl": 13.93627089620372
-    },
-    {
-      "epoch": 40,
-      "mode": "ternary",
-      "train_ppl": 13.226263189225357,
-      "val_ppl": 13.811789410455166
-    },
-    {
-      "epoch": 41,
-      "mode": "ternary",
-      "train_ppl": 13.227359079266373,
-      "val_ppl": 13.85166169621307
-    },
-    {
-      "epoch": 42,
-      "mode": "ternary",
-      "train_ppl": 13.18098043201766,
-      "val_ppl": 13.70000920315749
-    },
-    {
-      "epoch": 43,
-      "mode": "ternary",
-      "train_ppl": 13.141819585869257,
-      "val_ppl": 13.666452436563079
-    },
-    {
-      "epoch": 44,
-      "mode": "ternary",
-      "train_ppl": 13.105316400908878,
-      "val_ppl": 13.724519480934406
-    },
-    {
-      "epoch": 45,
-      "mode": "ternary",
-      "train_ppl": 13.079963795852978,
-      "val_ppl": 13.572647528019857
-    },
-    {
-      "epoch": 46,
-      "mode": "ternary",
-      "train_ppl": 13.076491632717541,
-      "val_ppl": 13.820936748284334
-    },
-    {
-      "epoch": 47,
-      "mode": "ternary",
-      "train_ppl": 13.059378933250247,
-      "val_ppl": 13.771523643965976
-    },
-    {
-      "epoch": 48,
-      "mode": "ternary",
-      "train_ppl": 12.966269766471937,
-      "val_ppl": 13.619121801197208
-    },
-    {
-      "epoch": 49,
-      "mode": "ternary",
-      "train_ppl": 13.010319735646807,
-      "val_ppl": 13.645268767721424
-    },
-    {
-      "epoch": 50,
-      "mode": "ternary",
-      "train_ppl": 12.966056838123142,
-      "val_ppl": 13.606061093646861
-    },
-    {
-      "epoch": 51,
-      "mode": "ternary",
-      "train_ppl": 12.927266463796293,
-      "val_ppl": 13.565190897094999
-    },
-    {
-      "epoch": 52,
-      "mode": "ternary",
-      "train_ppl": 12.910678028453017,
-      "val_ppl": 13.38370036886218
-    },
-    {
-      "epoch": 53,
-      "mode": "ternary",
-      "train_ppl": 12.845940033026963,
-      "val_ppl": 13.532383380635162
-    },
-    {
-      "epoch": 54,
-      "mode": "ternary",
-      "train_ppl": 12.828133865182814,
-      "val_ppl": 13.411174443809468
-    },
-    {
-      "epoch": 55,
-      "mode": "ternary",
-      "train_ppl": 12.789235322045183,
-      "val_ppl": 13.432283861336586
-    },
-    {
-      "epoch": 56,
-      "mode": "ternary",
-      "train_ppl": 12.772856555561441,
-      "val_ppl": 13.315589898609256
-    },
-    {
-      "epoch": 57,
-      "mode": "ternary",
-      "train_ppl": 12.713558997988338,
-      "val_ppl": 13.3643855756085
-    },
-    {
-      "epoch": 58,
-      "mode": "ternary",
-      "train_ppl": 12.669572893941593,
-      "val_ppl": 13.501504859481926
-    },
-    {
-      "epoch": 59,
-      "mode": "ternary",
-      "train_ppl": 12.61006042752596,
-      "val_ppl": 13.258149792521891
-    },
-    {
-      "epoch": 60,
-      "mode": "ternary",
-      "train_ppl": 12.600805798053118,
-      "val_ppl": 13.253262738243281
-    }
-  ],
-  "corpus": {
-    "type": "real_human_reddit_titles_huggingface",
-    "sources": [
-      "derek-thomas/dataset-creator-askreddit",
-      "OsamaBsher/AITA-Reddit-Dataset",
-      "sentence-transformers/eli5",
-      "shuttie/reddit-dadjokes"
+  "samples_20_bal": {
+    "r/ASKRED": [
+      "REDDIT, WHAT\nIS YOUR\nFAVORITE\nSOUND?",
+      "WHAT DO YOU\nCALL A\nFIRST SONG\nPOPULAR?",
+      "REDDIT, WHAT\nIS YOUR MOST\nSONG IN\nREDDIT?",
+      "WHAT ARE\nYOUR SIGN\n\"NICKNESS\"\nYOU MADE?",
+      "WHAT DO YOU\nDO TO GET\nTO A FREE\nBACK HORDS?"
     ],
-    "train_count": 21598,
-    "val_count": 1199,
-    "test_count": 1199
-  },
-  "binary": {
-    "path": "vmu-ssm-512b/ml/out/ssm_weights.bin",
-    "ver": 2,
-    "total_bytes": 37753,
-    "crc16": "0x3A71",
-    "ternary_weights": 71616,
-    "ternary_zero_sparsity": 0.3784
-  },
-  "test_integer_exact": {
-    "nll": 2.610074136582321,
-    "ppl": 13.600059076356589,
-    "tokens": 23416
-  },
-  "generation_audit": {
-    "n_samples": 100,
-    "temp_mul": 2,
-    "novel_rate": 1.0,
-    "unique_rate": 1.0,
-    "valid_vmu_format_rate": 0.86,
-    "known_word_rate": 0.877914951989026,
-    "aita_conditioning_rate": 1.0,
-    "ask_eli5_question_rate": 1.0,
-    "samples_by_subreddit": {
-      "r/ASKRED": [
-        "WHAT IS YOUR\nFAVORITE\nPROVIE?",
-        "WHAT IS YOUR\nWIFE BEST\nMADE OF\nSUNNCHEZE?",
-        "WHAT IS\nREDDIT IS\nNOTHER SO\nFOOD?",
-        "WHAT DO YOU\nWOULD YOU\nDO ABOUT A\nPRANK?",
-        "WHAT IS YOUR\nFAVORITE\nSO MAD?"
-      ],
-      "r/AITA": [
-        "AITA FOR\nTELLING MY\nMOM WEDDING\nA MONG?",
-        "AITA FOR\nBREAKING UP\nWITH MY\nCOWORKERS?",
-        "AITA FOR NOT\nWANTING TO\nLEAVE MY\nFAMILY?",
-        "AITA FOR\nKNOW THIS\nTEGS OF\nMY FAMILY",
-        "AITA FOR\nTELLING AT\nMY FRIENDS\nGIRLFRIEND?"
-      ],
-      "r/ELI5": [
-        "HOW DO THE\nSCARED IN\nDADS WORK?",
-        "WHY IS\nSUNCIES AT\nTHE MAD?",
-        "WHY DO DINS\nSO MADE\nSO MAD?",
-        "WHY IS IT\nSTOPER\nBLINDER",
-        "WHY IS\nGIVE SAY TO\nHIS THERE?"
-      ],
-      "r/DADJOK": [
-        "WHY DID THE\nCOW SAY TO\nTHE WATER\nDRUNK?",
-        "I HAVE A\nCRETUT OF\nDADS LINK?",
-        "WHAT DO YOU\nCALL A\nGOTELY",
-        "WHY DOES A\nCLOGE TURN\nTO PAY TO\nPROVIE?",
-        "WHAT DO YOU\nCALL A PA\nDUBLINES\nTEACH DAD?"
-      ]
-    }
+    "r/AITA": [
+      "AITA FOR\nTELLING MY\nFRIEND TO\nFOOT",
+      "AITA FOR\nTELLING MY\nFRIEND TO\nMY SIBLING",
+      "AITA FOR NOT\nWANTING TO\nGET A HOME\nFACEBOOK",
+      "AITA FOR\nWANTING TO\nGET A SMALL\nFATHER",
+      "AITA FOR\nBEING UPSET\nMY SON?"
+    ],
+    "r/ELI5": [
+      "WHY IS\nNUCLEAR\nTABLING ON\nNAME?",
+      "WHAT DOES\nMUSICIAN\nLANGUAGE ON\nTABLE?",
+      "WHY ARE NICE\nSCORNIES OF\nTHE PICTURE?",
+      "WHAT ARE\nPURPOSE OF\nSCORESS?",
+      "HOW DO YOU\nFEEL BECOME\nTO BEFORE\nFIRRATE?"
+    ],
+    "r/DADJOK": [
+      "WHAT DO YOU\nCALL A BEAVE\nBATTERIES\nFACEBOOK",
+      "I DON'T KNOW\nI'M INTO MY\nHOUSE",
+      "WHAT DO YOU\nCALL A DOG\nBEEN STREET\nOF A DREAM?",
+      "WHAT'S THE\nBEST SING\nCOFFEE?",
+      "I DON'T WANT\nTO STOP THE\nFATHER"
+    ]
   }
 }

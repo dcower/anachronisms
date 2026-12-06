@@ -1,0 +1,363 @@
+{
+  "benchmark_test_titles": 1199,
+  "benchmark_test_chars": 41583,
+  "experiments": {
+    "exp0_v2_baseline": {
+      "exp_id": "Exp 0",
+      "name": "v2.0 Baseline (414ce74)",
+      "description": "Shipped VSSM v2: 21.6K unfiltered Reddit titles, V=255 tok_bytes=6, L=3 D=64 D_ff=48 n_ffn=1, INT8 emb + ternary lm_head",
+      "train_examples": 21598,
+      "vocab_size": 255,
+      "tok_bytes": 6,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 1,
+      "int4_emb": false,
+      "int4_lm_head": false,
+      "params": 89103,
+      "weights_bytes": 37753,
+      "crc16": "0x3A71",
+      "wram_bytes": 448,
+      "state_bytes": 192,
+      "val_bpc_pytorch": null,
+      "test_bpc_pytorch": 2.1167,
+      "test_bpc_int_exact": 2.1204,
+      "test_ppl_pytorch": 13.537,
+      "test_ppl_int_exact": 13.6,
+      "known_word_rate_bal": 0.8779,
+      "known_word_rate_calm": 0.913,
+      "valid_vmu_format_rate_bal": 0.86,
+      "valid_vmu_format_rate_calm": 0.98,
+      "novel_rate_bal": 1.0,
+      "unique_rate_bal": 1.0,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 585.56,
+      "samples_4_bal": {
+        "r/ASKRED": "HOW DO YOU / TELL YOU DO / THINGS OF / ME?",
+        "r/AITA": "AITA FOR / BREAKING UP / WITH MY / COWORKERS?",
+        "r/ELI5": "WHY DOES A / BROWN CROW / SO MAD?",
+        "r/DADJOK": "WHY DID THE / COW SAY TO / THE WATER / DRUNK?"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT IS YOUR / WIFE YOU / EVER HAD A / PARTY?",
+        "r/AITA": "AITA FOR / TELLING MY / GIRLFRIEND?",
+        "r/ELI5": "WHY IS / PRICK?",
+        "r/DADJOK": "WHAT DO YOU / CALL A COW / OF A DAD?"
+      }
+    },
+    "exp1_data_scale": {
+      "exp_id": "Exp 1",
+      "name": "v3.1 Data Scale + Clean Dict",
+      "description": "6.4x larger dictionary-cleaned HF Reddit corpus (137K train), exact same VSSM v2 arch & V=255 tokenizer",
+      "train_examples": 137444,
+      "vocab_size": 255,
+      "tok_bytes": 6,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 1,
+      "int4_emb": false,
+      "int4_lm_head": false,
+      "params": 89103,
+      "weights_bytes": 37753,
+      "crc16": "0x7E7F",
+      "wram_bytes": 448,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 2.0244,
+      "test_bpc_pytorch": 2.1145,
+      "test_bpc_int_exact": 2.1235,
+      "test_ppl_pytorch": 13.502,
+      "test_ppl_int_exact": 13.652,
+      "known_word_rate_bal": 0.8948,
+      "known_word_rate_calm": 0.8784,
+      "valid_vmu_format_rate_bal": 0.91,
+      "valid_vmu_format_rate_calm": 0.94,
+      "novel_rate_bal": 0.99,
+      "unique_rate_bal": 0.99,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 462.7,
+      "samples_4_bal": {
+        "r/ASKRED": "HOW DO YOU / THINK HEAR TO / THE FAMILY / PIZZZZZA?",
+        "r/AITA": "AITA FOR / PUTTING MY / FRIEND TO / COLD TOOTHER?",
+        "r/ELI5": "HOW DO WE / INSET LONG / IN THE / PIZZZZER",
+        "r/DADJOK": "I WEDDING / PRACKING / HOME THE / PHYCHNER"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT IS YOUR / FAVORITE / SCREATE / PIZZZZ?",
+        "r/AITA": "AITA FOR / SENDING A / CROW TO MY / MOM?",
+        "r/ELI5": "WHAT IS A / PIMPORTIC / SCREAKING / BRIT?",
+        "r/DADJOK": "I WRINK MY / DAD'S HER / FREEZZZZZER"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "HOW DO YOU\nTHINK IT TO\nCLEAN?",
+          "WHAT IS YOUR\nFAVORITE\nMORE FOOD\nMOM ROUGH?",
+          "WHAT IS THE\nBEST NUT TO\nSPEED?",
+          "WHAT IS YOUR\nFAVORITE\nDEATH IN\nTHE FLUTY?",
+          "WHAT IS YOUR\nFAVORITE\nSMISTORY?"
+        ],
+        "r/AITA": [
+          "AITA FOR\nSENDING A\nMOTHER FOR\nBANK?",
+          "AITA FOR\nPUTTING MY\nFRIEND TO\nCOLD TOOTHER?",
+          "AITA FOR\nSENDING MY\nSISTER'S\nGIRLFRIEND?",
+          "AITA FOR\nREFUSING TO\nGET BIRTHDAY",
+          "AITA FOR\nSENDING\nTHAT MY\nFRIEND?"
+        ],
+        "r/ELI5": [
+          "WHAT IS A\nPIZZA\nDANSULT OF\nTHE PRACE?",
+          "WHY DO WE\nPRICK\nLAWKER?",
+          "WHAT IS\nREALLY GOOD\nSCREATION?",
+          "WHY DO WE\nDELET IN\nTHE FACTINS",
+          "WHAT IS A\nSUCKING BLACK\nTO THE\nFUNNY?"
+        ],
+        "r/DADJOK": [
+          "I WEDDING\nPRACKING\nHOME THE\nPHYCHNER",
+          "WHAT DO YOU\nCALL A GREAK\nTO PANGERS",
+          "I TAKE MY\nDAUGHTER\nRECAUSE",
+          "WHY DOES\nSUCK LAMBLIC\nIN THE FAMILY\nLOOK",
+          "I WRINK MY\nDROUGH IN\nTHE WEDDING"
+        ]
+      }
+    },
+    "exp2_v3_arch": {
+      "exp_id": "Exp 2",
+      "name": "v3.2 VSSM v3 Arch (V=448 + INT4 + 2xFFN)",
+      "description": "V=448 whole-word BPE (8B/tok) + INT4 LUT emb + INT4 sign-mag lm_head (x>>1) + n_ffn=2 (96 FFN/layer), CE only",
+      "train_examples": 137444,
+      "vocab_size": 448,
+      "tok_bytes": 8,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 2,
+      "int4_emb": true,
+      "int4_lm_head": true,
+      "params": 132768,
+      "weights_bytes": 53244,
+      "crc16": "0xD7D9",
+      "wram_bytes": 469,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 1.8186,
+      "test_bpc_pytorch": 1.925,
+      "test_bpc_int_exact": 1.9309,
+      "test_ppl_pytorch": 14.791,
+      "test_ppl_int_exact": 14.913,
+      "known_word_rate_bal": 0.945,
+      "known_word_rate_calm": 0.9426,
+      "valid_vmu_format_rate_bal": 0.99,
+      "valid_vmu_format_rate_calm": 0.98,
+      "novel_rate_bal": 0.98,
+      "unique_rate_bal": 0.99,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 318.5,
+      "samples_4_bal": {
+        "r/ASKRED": "HOW DO YOU / HAVE YOUR / FIRST SO / MUCH?",
+        "r/AITA": "AITA FOR / WANTING TO / DON'T GO TO / MY FRIEND?",
+        "r/ELI5": "WHY DOES THE / BIG LIST / TURNED TO / CHARGE?",
+        "r/DADJOK": "I WAS A / CHICKEN / CHEESE"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT ARE / YOUR LIFE / BOOKS / REALLY BAD?",
+        "r/AITA": "AITA FOR / WANTING TO / GIVE MY / FRIEND?",
+        "r/ELI5": "HOW IS THE / TURN OF / MUSICIA?",
+        "r/DADJOK": "WHAT DO YOU / CALL A NEW / DATE?"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "WHAT IS YOUR\nFAVORITE\nPOLICE?",
+          "WHAT ARE\nYOUR LIFE\nOF REDDIT\nPLEASE?",
+          "WHAT IS THE\nBEST THING\nOF REDDIT?",
+          "WHAT ARE\nSOME GOOD\nWIZZONES\nSLEEP?",
+          "WHAT ARE\nYOUR BEST\nDINNER?"
+        ],
+        "r/AITA": [
+          "AITA FOR\nSNAPPING AT\nMY SISTER?",
+          "AITA FOR\nWANTING TO\nDON'T GO TO\nMY FRIEND?",
+          "AITA FOR\nWANTING TO\nHELP MY BF?",
+          "AITA FOR\nBEING UPSET\nMY DAD'S\nSITTUATION",
+          "AITA FOR\nBEING MADE\nMY MOM?"
+        ],
+        "r/ELI5": [
+          "HOW ARE\nSMALL IN\n\"TREATMENT\"\nEVENCE?",
+          "WHY IS\nMUSIC BE\n\"BIGGE\"\nTATO BAD?",
+          "HOW MANY\nWE RECURANT\nWARMED?",
+          "WHY CAN'T WE\nNEED\nSTARKING\nDENTENCE?",
+          "HOW IS THE\nNAME SPECIAL\nBEING THE\nCITTER?"
+        ],
+        "r/DADJOK": [
+          "I WAS A\nCHICKEN\nCHEESE",
+          "WHAT DO YOU\nCALL A NEW\nYEAR OF\nMONTH BAR",
+          "I HAVE A\nTURN GROZLE\nMONKETLE",
+          "IF YOU KNOW\nHOW TO LIE",
+          "WHAT DO YOU\nCALL A PARK\nOF CAME"
+        ]
+      }
+    },
+    "exp3a_teacher_oracle": {
+      "exp_id": "Exp 3a (Oracle)",
+      "name": "Causal Transformer Teacher (3.3M)",
+      "description": "4-layer d=256 4-head Causal Transformer upper-bound oracle for KD",
+      "train_examples": 137444,
+      "vocab_size": 448,
+      "params": 3290624,
+      "val_bpc_pytorch": 1.6152,
+      "test_bpc_pytorch": 1.7383,
+      "test_ppl_pytorch": 11.39,
+      "train_seconds": 367.0
+    },
+    "exp3_teacher_kd": {
+      "exp_id": "Exp 3",
+      "name": "v3.3 Teacher KD (VSSM v3)",
+      "description": "Distilled from 3.3M Causal Transformer Teacher (0.5*CE + 0.5*T^2*KL, T=2.0), 12 epochs",
+      "train_examples": 137444,
+      "vocab_size": 448,
+      "tok_bytes": 8,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 2,
+      "int4_emb": true,
+      "int4_lm_head": true,
+      "params": 132768,
+      "weights_bytes": 53244,
+      "crc16": "0xFF3E",
+      "wram_bytes": 469,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 1.8815,
+      "test_bpc_pytorch": 1.9869,
+      "test_bpc_int_exact": 1.9882,
+      "test_ppl_pytorch": 16.128,
+      "test_ppl_int_exact": 16.157,
+      "known_word_rate_bal": 0.9569,
+      "known_word_rate_calm": 0.9595,
+      "valid_vmu_format_rate_bal": 0.9,
+      "valid_vmu_format_rate_calm": 0.88,
+      "novel_rate_bal": 1.0,
+      "unique_rate_bal": 1.0,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 513.4,
+      "samples_4_bal": {
+        "r/ASKRED": "WHAT IS YOUR / FAVORITE / MOVIE?",
+        "r/AITA": "AITA FOR / WANTING MY / DAD TO MY / COWORKER?",
+        "r/ELI5": "WHY IS THE / MOVIE OF TO / MIL IN THE / CURRENY?",
+        "r/DADJOK": "I WENT TO / DURING THE / BIRTHDAY"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT DO YOU / THINK YOUR / MOVIE TO / CHILDS",
+        "r/AITA": "AITA FOR / REFUSING TO / CUT MY MOM?",
+        "r/ELI5": "HOW IS THE / SONG OF THE / CURRENCYCLEAR?",
+        "r/DADJOK": "I WENT TO / GET A NEW / SON"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "WHAT IS YOUR\nFAVORITE\nCUT TO\nCOWORKER ?",
+          "WHAT DO YOU\nTHINK OF\nREDDIT?",
+          "WHAT IS THE\nBEST \"HAS\nBOOK YOU'VE\nNO MOT?",
+          "WHAT WOULD\nYOU DONT TO\nWANT TO A\nPART IN?",
+          "WHAT DO YOU\nTHINK YOU\nSMELL WITH\nTHE OTHERS?"
+        ],
+        "r/AITA": [
+          "AITA FOR\nTELLING MY\nFRIENDS TO MY\nSON BACK",
+          "AITA FOR\nWANTING MY\nDAD TO MY\nCOWORKER?",
+          "AITA FOR NOT\nWANTING TO\nCUT MY SON\nBACK?",
+          "AITA FOR NOT\nWANTING MY\nMOM TO MY\nMOTHER",
+          "AITA FOR\nREFUSING TO\nCUT MY\nCOWORKER?"
+        ],
+        "r/ELI5": [
+          "HOW WOULD\nYOU KNOW\nWHEN THEY WHY?",
+          "WHY CAN'T\nTURN A MADE\nIN THE\nMOON?",
+          "HOW ARE\n\"SMELL\"\n\"SMELL\"\n\"STRONGS\"?",
+          "WHY ARE THE\nMINNATION\nIN THEIR\nPURPOSE?",
+          "WHAT WOULD\nDO WARS\nRELATED ?"
+        ],
+        "r/DADJOK": [
+          "I WENT TO\nDURING THE\nBIRTHDAY",
+          "I WENT TO\nTELL THE\nSMARTS ON\nTHE MUSIC?",
+          "I JUST COULD\nYOU GET\nTOLD A FAN\nPOOP?",
+          "WHY DID THE\nCLOCK WHEN\nEAT THE\nWARD",
+          "I WANT TO\nWANT A TOO\nCUT BACK?"
+        ]
+      }
+    },
+    "exp4_final_v3": {
+      "exp_id": "Exp 4",
+      "name": "v3.4 KD-Warmstart + Pure CE Full Convergence (Shipped)",
+      "description": "Hypothesis-driven fix for Exp 3's KD logit-flattening: 12ep KD warmstart -> 18ep Pure CE cosine polish (30 total ep)",
+      "train_examples": 137444,
+      "vocab_size": 448,
+      "tok_bytes": 8,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 2,
+      "int4_emb": true,
+      "int4_lm_head": true,
+      "params": 132768,
+      "weights_bytes": 53244,
+      "crc16": "0x3C0D",
+      "wram_bytes": 469,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 1.8011,
+      "test_bpc_pytorch": 1.9094,
+      "test_bpc_int_exact": 1.9126,
+      "test_ppl_pytorch": 14.472,
+      "test_ppl_int_exact": 14.535,
+      "known_word_rate_bal": 0.9481,
+      "known_word_rate_calm": 0.9523,
+      "valid_vmu_format_rate_bal": 0.92,
+      "valid_vmu_format_rate_calm": 0.96,
+      "novel_rate_bal": 0.96,
+      "unique_rate_bal": 1.0,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 838.8,
+      "samples_4_bal": {
+        "r/ASKRED": "WHAT IS YOUR / FAVORITE / FREE BIGGEST / BIRTHDAY?",
+        "r/AITA": "AITA FOR / TELLING MY / FRIEND TO / MY SIBLING",
+        "r/ELI5": "HOW DOES / MUSICIAN / \"CLEANE\" / WORK?",
+        "r/DADJOK": "WHAT DO YOU / CALL A BEAVE / BATTERIES / FACEBOOK"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT DO YOU / DO WHEN YOU / STOP BEING / POLOGIES?",
+        "r/AITA": "AITA FOR / WANTING TO / LEAVE MY / PARENTS?",
+        "r/ELI5": "HOW DO YOU / KNOW WHAT / IS YOUR / FAVORITE / SITUATION?",
+        "r/DADJOK": "I DON'T KNOW / I'M HIS / BIKES"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "REDDIT, WHAT\nIS YOUR\nFAVORITE\nSOUND?",
+          "WHAT DO YOU\nCALL A\nFIRST SONG\nPOPULAR?",
+          "REDDIT, WHAT\nIS YOUR MOST\nSONG IN\nREDDIT?",
+          "WHAT ARE\nYOUR SIGN\n\"NICKNESS\"\nYOU MADE?",
+          "WHAT DO YOU\nDO TO GET\nTO A FREE\nBACK HORDS?"
+        ],
+        "r/AITA": [
+          "AITA FOR\nTELLING MY\nFRIEND TO\nFOOT",
+          "AITA FOR\nTELLING MY\nFRIEND TO\nMY SIBLING",
+          "AITA FOR NOT\nWANTING TO\nGET A HOME\nFACEBOOK",
+          "AITA FOR\nWANTING TO\nGET A SMALL\nFATHER",
+          "AITA FOR\nBEING UPSET\nMY SON?"
+        ],
+        "r/ELI5": [
+          "WHY IS\nNUCLEAR\nTABLING ON\nNAME?",
+          "WHAT DOES\nMUSICIAN\nLANGUAGE ON\nTABLE?",
+          "WHY ARE NICE\nSCORNIES OF\nTHE PICTURE?",
+          "WHAT ARE\nPURPOSE OF\nSCORESS?",
+          "HOW DO YOU\nFEEL BECOME\nTO BEFORE\nFIRRATE?"
+        ],
+        "r/DADJOK": [
+          "WHAT DO YOU\nCALL A BEAVE\nBATTERIES\nFACEBOOK",
+          "I DON'T KNOW\nI'M INTO MY\nHOUSE",
+          "WHAT DO YOU\nCALL A DOG\nBEEN STREET\nOF A DREAM?",
+          "WHAT'S THE\nBEST SING\nCOFFEE?",
+          "I DON'T WANT\nTO STOP THE\nFATHER"
+        ]
+      }
+    }
+  }
+}

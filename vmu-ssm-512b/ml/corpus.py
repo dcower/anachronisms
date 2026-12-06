@@ -69,6 +69,47 @@ HF_SOURCES = [
 ]
 
 DEFAULT_CACHE_PATH = Path(__file__).resolve().parent / "out" / "reddit_corpus_raw.json"
+V3_CACHE_PATH = Path(__file__).resolve().parent / "out" / "reddit_corpus_v3_raw.json"
+BENCHMARK_TEST_PATH = Path(__file__).resolve().parent / "out" / "benchmark_test.json"
+
+
+def load_v3_corpus(
+    seed: int = 1998,
+    v3_cache_path: Path = V3_CACHE_PATH,
+    bench_test_path: Path = BENCHMARK_TEST_PATH,
+) -> Tuple[List[RedditItem], List[RedditItem], List[RedditItem]]:
+    """Load the 139K+ clean dictionary-filtered v3 Reddit corpus + frozen benchmark_test.json.
+
+    Guarantees ZERO overlap between train/val and the frozen 1,199-title benchmark test split.
+    """
+    bench_raw = json.loads(bench_test_path.read_text())
+    test = [RedditItem(x["subreddit"], int(x["sub_id"]), x["text"]) for x in bench_raw]
+    test_set = {x.text for x in test}
+
+    raw = json.loads(v3_cache_path.read_text())
+    rng = random.Random(seed)
+    global_seen = set(test_set)
+    train: List[RedditItem] = []
+    val: List[RedditItem] = []
+
+    for tag in ("ASKRED", "AITA", "ELI5", "DADJOK"):
+        sub_id = SUBREDDIT_TO_ID[tag]
+        unique_texts: List[str] = []
+        for txt in raw[tag]:
+            if txt not in global_seen:
+                global_seen.add(txt)
+                unique_texts.append(txt)
+        rng.shuffle(unique_texts)
+        n_val = 500
+        val.extend(RedditItem(tag, sub_id, t) for t in unique_texts[:n_val])
+        train.extend(RedditItem(tag, sub_id, t) for t in unique_texts[n_val:])
+
+    rng.shuffle(train)
+    rng.shuffle(val)
+    assert not ({x.text for x in train} & test_set)
+    assert not ({x.text for x in val} & test_set)
+    assert not ({x.text for x in train} & {x.text for x in val})
+    return train, val, test
 
 
 @dataclass
@@ -195,7 +236,7 @@ def build_reddit_corpus(
 
 
 class TinyBPETokenizer:
-    """VSSM v2 255-token BPE tokenizer with max 6 ASCII bytes/token for VMU Flash."""
+    """VSSM v2/v3 BPE tokenizer (V up to 512, <=6..8 ASCII bytes/token) for VMU Flash."""
 
     def __init__(
         self,
@@ -203,7 +244,7 @@ class TinyBPETokenizer:
         merges: List[Tuple[int, int, int]],
         tok_bytes: int = MAX_TOK_BYTES,
     ):
-        assert len(tokens) == VOCAB_SIZE
+        assert 52 <= len(tokens) <= 512
         self.tokens = tokens
         self.merges = merges
         self.tok_bytes = tok_bytes
@@ -211,6 +252,10 @@ class TinyBPETokenizer:
         for i, s in enumerate(tokens):
             if s:
                 self.tok_to_id[s] = i
+        self._merge_map: Dict[Tuple[int, int], Tuple[int, int]] = {
+            (a, b): (rank, new_id) for rank, (a, b, new_id) in enumerate(merges)
+        }
+        self._line_cache: Dict[str, List[int]] = {}
 
     @classmethod
     def train(
@@ -224,20 +269,24 @@ class TinyBPETokenizer:
         assert len(tokens) == 52
         char_to_id = {ch: i for i, ch in enumerate(tokens) if ch}
 
-        # Split on '\n' so BPE merges never cross line breaks
-        seqs: List[List[int]] = []
+        # Deduplicate lines with frequency counts -> 10x faster exact BPE training on 140K titles!
+        line_counts: Counter[str] = Counter()
         for text in texts:
             for line in text.split("\n"):
                 if line:
-                    seqs.append([char_to_id[ch] for ch in line])
+                    line_counts[line] += 1
+
+        seqs: List[Tuple[List[int], int]] = [
+            ([char_to_id[ch] for ch in line], cnt) for line, cnt in line_counts.items()
+        ]
 
         merges: List[Tuple[int, int, int]] = []
         while len(tokens) < vocab_size:
             pair_counts: Counter[Tuple[int, int]] = Counter()
-            for seq in seqs:
+            for seq, cnt in seqs:
                 for a, b in zip(seq, seq[1:]):
                     if len(tokens[a]) + len(tokens[b]) <= tok_bytes:
-                        pair_counts[(a, b)] += 1
+                        pair_counts[(a, b)] += cnt
             if not pair_counts:
                 break
             best_pair, best_cnt = pair_counts.most_common(1)[0]
@@ -250,8 +299,8 @@ class TinyBPETokenizer:
             tokens.append(new_str)
             merges.append((a, b, new_id))
 
-            new_seqs: List[List[int]] = []
-            for seq in seqs:
+            new_seqs: List[Tuple[List[int], int]] = []
+            for seq, cnt in seqs:
                 out: List[int] = []
                 i = 0
                 n = len(seq)
@@ -262,12 +311,44 @@ class TinyBPETokenizer:
                     else:
                         out.append(seq[i])
                         i += 1
-                new_seqs.append(out)
+                new_seqs.append((out, cnt))
             seqs = new_seqs
 
         while len(tokens) < vocab_size:
             tokens.append("")
         return cls(tokens, merges, tok_bytes=tok_bytes)
+
+    def _encode_line(self, line: str) -> List[int]:
+        cached = self._line_cache.get(line)
+        if cached is not None:
+            return cached
+        seq = [self.tok_to_id[ch] for ch in line]
+        mm = self._merge_map
+        while len(seq) >= 2:
+            best_rank = 10**9
+            best_pair = None
+            best_new = -1
+            for a, b in zip(seq, seq[1:]):
+                hit = mm.get((a, b))
+                if hit is not None and hit[0] < best_rank:
+                    best_rank, best_new = hit
+                    best_pair = (a, b)
+            if best_pair is None:
+                break
+            pa, pb = best_pair
+            out: List[int] = []
+            i = 0
+            n = len(seq)
+            while i < n:
+                if i + 1 < n and seq[i] == pa and seq[i + 1] == pb:
+                    out.append(best_new)
+                    i += 2
+                else:
+                    out.append(seq[i])
+                    i += 1
+            seq = out
+        self._line_cache[line] = seq
+        return seq
 
     def encode(
         self,
@@ -278,22 +359,7 @@ class TinyBPETokenizer:
         ids: List[int] = [start_tok] if start_tok is not None else []
         lines = text.split("\n")
         for li, line in enumerate(lines):
-            seq = [self.tok_to_id[ch] for ch in line]
-            for a, b, new_id in self.merges:
-                if len(seq) < 2:
-                    break
-                out: List[int] = []
-                i = 0
-                n = len(seq)
-                while i < n:
-                    if i + 1 < n and seq[i] == a and seq[i + 1] == b:
-                        out.append(new_id)
-                        i += 2
-                    else:
-                        out.append(seq[i])
-                        i += 1
-                seq = out
-            ids.extend(seq)
+            ids.extend(self._encode_line(line))
             if li + 1 < len(lines):
                 ids.append(NL_ID)
         if add_eos:

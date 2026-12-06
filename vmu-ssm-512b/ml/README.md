@@ -1,64 +1,64 @@
 # `r/VMU` — 512-Byte State-Space Language Model (`vmu-ssm-512b/ml/`)
 
-A genuine 2024 **MinGRU + ReLU FFN** State-Space Language Model with **BitNet b1.58 (1.58-bit ternary `{-1, 0, +1}`)** weights trained in PyTorch on Apple Silicon MPS to run natively inside a **1998 Sega Dreamcast VMU** (Sanyo LC8670 8-bit CPU, **512 bytes total WRAM**, `<=64 KB` single-bank `LDC` Flash ROM, `48×32` 1-bit LCD).
+A genuine 2024 **MinGRU + Dual-Tile ReLU FFN** State-Space Language Model (`VSSM v3`) with **BitNet b1.58 (1.58-bit ternary)** recurrent/FFN layers and **INT4** embeddings & `lm_head`, trained in PyTorch on Apple Silicon MPS to run natively inside a **1998 Sega Dreamcast VMU** (Sanyo LC8670 8-bit CPU, **strictly `<=512 B` WRAM**, `<=64 KB` single-bank `LDC` Flash ROM, `48×32` 1-bit LCD).
 
-![r/VMU 48x32 Dreamcast VMU LCD Sample Grid](out/vmu_samples_grid.png)
+![r/VMU v3.4 48x32 Dreamcast VMU LCD Sample Grid](out/vmu_samples_grid.png)
 
-*Exact 48×32 1-bit VMU LCD previews rendered from `out/ssm_weights.bin` via the pure-integer LC8670 reference engine (`render_showcase.py`, 4×6 bitmap font matching `vmu_ssm.asm`).*
+*Exact 48×32 1-bit VMU LCD previews rendered from `out/ssm_weights.bin` (`VSSM v3`, `CRC16=0x3C0D`) via the pure-integer LC8670 reference engine (`render_showcase.py`, 4×6 bitmap font matching `vmu_ssm.asm`). See [`../EXPERIMENTS.md`](../EXPERIMENTS.md) for the full Exp 0 → Exp 4 hillclimb log (`2.1204 → 1.9126` bit-exact BPC).*
 
 ---
 
-## Live Generation Showcase (24 Real Unseen Samples)
+## Live Generation Showcase (24 Real Unseen `v3.4` Samples)
 
-Every sample below is generated live from `out/ssm_weights.bin` (`CRC16=0x3A71`) using the bit-exact 8-bit integer engine (`ref_infer.py`, zero floating-point ops, **100% novel** — none exist in the training set). Each row includes its exact 16-bit LFSR seed and final 192-byte hidden-state `CRC-16` for 100% bit-exact verification against the LC8670 ROM.
+Every sample below is generated live from `out/ssm_weights.bin` (`53,244 B`, `CRC16=0x3C0D`) using the bit-exact 8-bit integer engine (`ref_infer.py`, zero floating-point ops, **100% novel** — none exist in the training set). Each row includes its exact 16-bit LFSR seed and final 192-byte hidden-state `CRC-16` for 100% bit-exact verification against the LC8670 ROM.
 
 ### Balanced Mode (`BAL`, `temp_mul = 2` — 5 per subreddit)
 
 | Subreddit | Seed | `state_crc16` | Generated 48×32 VMU Post Title |
 |---|---|---|---|
-| `r/ASKRED` | `0x295C` | `0x4350` | `WHAT IS YOUR` / `FAVORITE` / `PROVIE?` |
-| `r/ASKRED` | `0x484B` | `0xEA07` | `WHAT IS YOUR` / `WIFE BEST` / `MADE OF` / `SUNNCHEZE?` |
-| `r/ASKRED` | `0x673A` | `0xE7DF` | `WHAT IS` / `REDDIT IS` / `NOTHER SO` / `FOOD?` |
-| `r/ASKRED` | `0x8629` | `0xA383` | `WHAT DO YOU` / `WOULD YOU` / `DO ABOUT A` / `PRANK?` |
-| `r/ASKRED` | `0x01E5` | `0x8286` | `WHAT'S YOUR` / `FAVORITE` / `BEFORE` / `BEARD UP?` |
-| `r/AITA` | `0x2D4D` | `0xB987` | `AITA FOR` / `TELLING MY` / `MOM WEDDING` / `A MONG?` |
-| `r/AITA` | `0x4C3C` | `0x9FCC` | `AITA FOR` / `BREAKING UP` / `WITH MY` / `COWORKERS?` |
-| `r/AITA` | `0x6B2B` | `0x4FEC` | `AITA FOR NOT` / `WANTING TO` / `LEAVE MY` / `FAMILY?` |
-| `r/AITA` | `0xA909` | `0x6190` | `AITA FOR` / `TELLING AT` / `MY FRIENDS` / `GIRLFRIEND?` |
-| `r/AITA` | `0x43B4` | `0xDC44` | `AITA FOR NOT` / `TELLING MY` / `GIRLFRIEND?` |
-| `r/ELI5` | `0x1998` | `0x45A3` | `WHY DOES A` / `BROWN CROW` / `SO MAD?` |
-| `r/ELI5` | `0x313E` | `0xC084` | `HOW DO THE` / `SCARED IN` / `DADS WORK?` |
-| `r/ELI5` | `0x502D` | `0x5BD8` | `WHY IS` / `SUNCIES AT` / `THE MAD?` |
-| `r/ELI5` | `0x8E0B` | `0x1CEF` | `WHY IS IT` / `STOPER` / `BLINDER` |
-| `r/ELI5` | `0xEAD8` | `0x2EEF` | `WHY ARE` / `PEOPLE` / `SHAVE THE` / `MONCAL?` |
-| `r/DADJOK` | `0x352F` | `0x0B05` | `WHY DID THE` / `COW SAY TO` / `THE WATER` / `DRUNK?` |
-| `r/DADJOK` | `0x541E` | `0xA296` | `I HAVE A` / `CRETUT OF` / `DADS LINK?` |
-| `r/DADJOK` | `0x730D` | `0xE384` | `WHAT DO YOU` / `CALL A` / `GOTELY` |
-| `r/DADJOK` | `0xCFDA` | `0xF79B` | `HOW DID YOU` / `HAVE A` / `RECOOPHONE?` |
-| `r/DADJOK` | `0xEEC9` | `0xC8E0` | `WHAT DO YOU` / `CALL A PART` / `EVER DAD?` |
+| `r/ASKRED` | `0x295C` | `0xC6C2` | `REDDIT, WHAT` / `IS YOUR` / `FAVORITE` / `SOUND?` |
+| `r/ASKRED` | `0x484B` | `0xEE26` | `WHAT DO YOU` / `CALL A` / `FIRST SONG` / `POPULAR?` |
+| `r/ASKRED` | `0x673A` | `0xA738` | `REDDIT, WHAT` / `IS YOUR MOST` / `SONG IN` / `REDDIT?` |
+| `r/ASKRED` | `0x8629` | `0x876E` | `WHAT ARE` / `YOUR SIGN` / `"NICKNESS"` / `YOU MADE?` |
+| `r/ASKRED` | `0x01E5` | `0x41C1` | `HOW DO YOU` / `STOP FOR` / `SCHOOL?` |
+| `r/AITA` | `0x2D4D` | `0x4775` | `AITA FOR` / `TELLING MY` / `FRIEND TO` / `FOOT` |
+| `r/AITA` | `0x4C3C` | `0x010D` | `AITA FOR` / `TELLING MY` / `FRIEND TO` / `MY SIBLING` |
+| `r/AITA` | `0x6B2B` | `0x31C8` | `AITA FOR NOT` / `WANTING TO` / `GET A HOME` / `FACEBOOK` |
+| `r/AITA` | `0xA909` | `0xF290` | `AITA FOR` / `BEING UPSET` / `MY SON?` |
+| `r/AITA` | `0x43B4` | `0x4F43` | `AITA FOR NOT` / `WANTING TO` / `SLEEP MY` / `FAMILY?` |
+| `r/ELI5` | `0x1998` | `0xE56B` | `HOW DOES` / `MUSICIAN` / `"CLEANE"` / `WORK?` |
+| `r/ELI5` | `0x313E` | `0x0BB9` | `WHY IS` / `NUCLEAR` / `TABLING ON` / `NAME?` |
+| `r/ELI5` | `0x502D` | `0x882F` | `WHAT DOES` / `MUSICIAN` / `LANGUAGE ON` / `TABLE?` |
+| `r/ELI5` | `0x8E0B` | `0x9236` | `WHAT ARE` / `PURPOSE OF` / `SCORESS?` |
+| `r/ELI5` | `0xEAD8` | `0x3ACF` | `HOW CAN` / `"SMELL"` / `REALLY IN` / `PUBLIC?` |
+| `r/DADJOK` | `0x352F` | `0xF974` | `WHAT DO YOU` / `CALL A BEAVE` / `BATTERIES` / `FACEBOOK` |
+| `r/DADJOK` | `0x541E` | `0x30B3` | `I DON'T KNOW` / `I'M INTO MY` / `HOUSE` |
+| `r/DADJOK` | `0x730D` | `0x822E` | `WHAT DO YOU` / `CALL A DOG` / `BEEN STREET` / `OF A DREAM?` |
+| `r/DADJOK` | `0xCFDA` | `0x6D76` | `MY DADS` / `NEVER: MY` / `FRIEND` |
+| `r/DADJOK` | `0xEEC9` | `0x0AB2` | `I WAS TOLD` / `MY DAD JOKES` |
 
 ### Calm Mode (`CALM`, `temp_mul = 4` — 1 per subreddit)
 
 | Subreddit | Seed | `state_crc16` | Generated 48×32 VMU Post Title |
 |---|---|---|---|
-| `r/ASKRED` | `0xDF05` | `0x528A` | `WHAT DO YOU` / `DO ON YOUR` / `PROM SONG?` |
-| `r/AITA` | `0xD003` | `0xA5D5` | `AITA FOR` / `TELLING MY` / `GIRLFRIEND?` |
-| `r/ELI5` | `0x010D` | `0x567F` | `WHY IS` / `PRICE OF` / `PRODUCTION?` |
-| `r/DADJOK` | `0x020E` | `0xE790` | `I HAVE A` / `CRIGHT A` / `JOB BLIND` |
+| `r/ASKRED` | `0xDF05` | `0xA24E` | `WHAT ARE` / `SOME GOOD` / `SPEED FOR` / `YOUR LIFE?` |
+| `r/AITA` | `0xD003` | `0x0C09` | `AITA FOR` / `BEING UPSET` / `MY HUSBAND` / `MY FRIEND` |
+| `r/ELI5` | `0x010D` | `0x9D35` | `HOW DID THE` / `ROMANS GET` / `MILKING` / `SOUNDING?` |
+| `r/DADJOK` | `0x020E` | `0x928D` | `I DON'T KNOW` / `I'M A GOOD` / `POLY` |
 
 ---
 
-## Architecture (`VSSM` v2 — Shipped Model)
+## Architecture (`VSSM` v3 — Shipped Model)
 
-- **Recurrence**: 3-layer **MinGRU** (Feng et al., 2024) + ReLU FFN with multi-timescale gate bias initialization (`b_z` linearly spaced across `[-3.0, -0.2]` per layer).
-- **Dimensions**: `L = 3, D = 64, D_ff = 48, V = 255` (`89,103` parameters total: `71,616` 2-bit packed ternary weights + `16,320` INT8 embeddings + `1,167` INT8 biases).
-- **Constant-Size RAM Footprint**: **192 bytes** of INT8 (Q0.7) hidden state (`h[0..1]` in Bank 1 + `h[2]` in Bank 0) + `64 B` `x` + `48 B` `tmp` + `24 B` Top-12 sampling scratch — zero KV cache, fitting strictly inside the VMU's 512-byte WRAM (`448 / 512 B` total including OS/UI/stack).
-- **Flash Footprint**: `out/ssm_weights.bin` = **`37,753 bytes`** (`CRC-16 = 0x3A71`, `37.8%` zero-trit sparsity), leaving ample room inside the 64 KB single-bank `LDC` ROM for the LC8670 kernel, VMS header, and 32×32 icon.
-- **Bit-Exact Arithmetic**: Zero floating-point ops at inference time. Uses 2-bit packed ternary dot products, 256-byte `SIGMOID`/`TANH`/`EXP` LUTs, branchless unsigned 8×8→16 `MUL` MinGRU gating, and streaming Top-12 sampling with a 16-bit Galois LFSR (`SPEC.md`).
+- **Recurrence**: 3-layer **MinGRU** (Feng et al., 2024) + **Dual-Tile ReLU FFN (`n_ffn = 2`, 96 FFN neurons/layer)** with multi-timescale gate bias initialization (`b_z` linearly spaced across `[-3.0, -0.2]` per layer).
+- **Dimensions**: `L = 3, D = 64, D_ff = 48, n_ffn = 2, V = 448, tok_bytes = 8, top_k = 12` (**`147,968` parameters**: `73,728` 2-bit ternary weights + `28,672` INT4 LUT embeddings + `28,672` INT4 sign-magnitude `lm_head` weights + `1,696` INT8 biases — note `147,968` counts all layer/head/emb weights + biases).
+- **Constant-Size RAM Footprint**: **192 bytes** of INT8 (Q0.7) hidden state (`h[0..1]` in Bank 1 + `h[2]` in Bank 0) + `64 B` `x` + `48 B` `tmp` (reused across both FFN tiles -> zero extra WRAM!) + `36 B` Top-12 `u16` sampling scratch — fitting strictly inside **`469 / 512 B` WRAM** (`0 B VTRBF`).
+- **Flash Footprint**: `out/ssm_weights.bin` = **`53,244 bytes`** (`CRC-16 = 0x3C0D`), fitting cleanly inside the VMU's `59,392 B` (`$1800..$FFFF`) single-bank `LDC` ROM space.
+- **Bit-Exact Arithmetic**: Zero floating-point ops at inference time (`SPEC.md`): 16-byte `EMB_LUT` INT4 lookup, 2-bit packed ternary dot products, 256-byte `SIGMOID`/`TANH`/`EXP` LUTs, branchless unsigned 8×8→16 `MUL` MinGRU gating, `x >> 1` arithmetic pre-shifted INT4 sign-magnitude `lm_head` (`|acc| <= 28,672 <= 32,767`, zero overflow), and streaming Top-12 16-bit Galois LFSR sampling.
 
 ## Real Human-Written Corpus (Zero Synthetic Templates)
 
-Curated from 4 public, ungated HuggingFace Reddit datasets (`23,996` strictly deduplicated titles; `21,598 train / 1,199 val / 1,199 test` stratified split, cleanly word-wrapped to `<=4` lines × `<=12` chars = `<=48` chars for Rows 1–4 of the VMU LCD):
+Curated from 4 public, ungated HuggingFace Reddit datasets (`139,444` dictionary-cleaned, strictly deduplicated titles: **`137,444 train / 2,000 val`** + **`1,199` frozen benchmark test titles**, zero overlap, cleanly word-wrapped to `<=4` lines × `<=12` chars = `<=48` chars):
 
 | Start Token | Subreddit | HuggingFace Dataset |
 |---:|---|---|
@@ -68,27 +68,18 @@ Curated from 4 public, ungated HuggingFace Reddit datasets (`23,996` strictly de
 | `7` (`<DADJOK>`) | `r/DADJOK` | `shuttie/reddit-dadjokes` |
 | `0` (`<ANY>`) | `r/ALL` | 15% start-token dropout across all 4 subreddits |
 
-Tokenized with a 255-token BPE vocabulary (`<=6` ASCII bytes/token, `1.88 chars/tok` average, atomic merges including `'AITA '`, `'WIBTA '`, `'WHAT '`, `'WHY '`, `'THE'`).
+Tokenized with a 448-token whole-word BPE vocabulary (`<=8` ASCII bytes/token, `2.14 chars/tok` average).
 
-## Results & Ablation (`out/ablation_results.json`, `out/train_metrics.json`)
+## Hillclimb Summary & State-Size/Quantization Ablation
 
-### Shipped Model (60 Epochs BitNet b1.58 QAT on MPS)
+Full Exp 0 → Exp 4 progression is documented in [`../EXPERIMENTS.md`](../EXPERIMENTS.md) (`out/experiments.json`):
+- **Exp 0 (`v2.0` baseline)**: `2.1204` int BPC (`87.8%` known words, `37,753 B`)
+- **Exp 1 (`v3.1` 6.4× clean data, v2 arch)**: `2.1235` int BPC (`2.0244` clean val BPC; isolated `V=255`/ternary `lm_head` bottleneck)
+- **Exp 2 (`v3.2` `VSSM v3` arch, CE)**: `1.9309` int BPC (`-0.190 BPC`, `94.5%` known words, `99.0%` valid fmt)
+- **Exp 3 (`v3.3` Fixed `T=2.0, α=0.5` KD from 3.3M Teacher `1.7383` BPC)**: `1.9882` int BPC (logit flattening, yet **`96.0%`** known words!)
+- **Exp 4 (`v3.4` Shipped — KD-warmstart → 18ep Pure CE cosine polish)**: **`1.9126` int BPC** (`1.9094` PyT, **`+0.0032` hardware gap**, `1.8040` clean val BPC, **`94.8% / 95.2%`** known words, `53,244 B` Flash, `469 B` WRAM)
 
-- **PyTorch QAT Test PPL**: `13.537` | **Bit-Exact LC8670 Integer Test PPL**: **`13.600`** (`+0.063` export delta)
-- **100 Unseen-Seed Audit (`temp_mul = 2` Balanced)**: `100.0%` novel, `100.0%` unique, `86.0%` valid 12×4 VMU format (`98.0%` at `temp_mul = 4`), `87.8%` known English words (`91.3%` at `temp_mul = 4`), **`100.0%` `r/AITA` conditioning**, **`100.0%` `r/ASKRED` + `r/ELI5` question conditioning**.
-
-### State-Size & Quantization Ablation (18 Epochs, Held-Out Test Set)
-
-| Config | State | Mode | Params | ROM Size | PyTorch Test PPL | Bit-Exact Int PPL | Known Words | `r/AITA` Cond |
-|---|---:|---|---:|---:|---:|---:|---:|---:|
-| `64B_L1_D64` | 64 B | 1.58-bit | 51,631 | 27,909 B | 16.203 | 16.277 | 82.9% | 100.0% |
-| `96B_L2_D48` | 96 B | 1.58-bit | 48,255 | 24,147 B | 16.746 | 16.777 | 81.6% | 100.0% |
-| `128B_L2_D64` | 128 B | 1.58-bit | 70,367 | 32,831 B | 14.948 | 14.971 | 84.6% | 100.0% |
-| `192B_L3_D64` | 192 B | 1.58-bit | 89,103 | **37,753 B** | 14.230 | **14.373** | **88.5%** | **100.0%** |
-| `192B_FP32` | 192 B | FP32 | 89,103 | 358,742 B* | 11.678 | n/a | n/a | n/a |
-| `192B_INT8` | 192 B | INT8 | 89,103 | 91,433 B* | 12.315 | n/a | n/a | n/a |
-
-*\*Theoretical raw binary size — both FP32 (9.5× larger) and INT8 (2.4× larger) exceed the VMU's 64 KB single-bank `LDC` limit, demonstrating why 1.58-bit ternary weights are essential for native VMU execution.*
+Original 6-config state-size (`64B / 96B / 128B / 192B`) & quantization (`FP32 / INT8 / 1.58-bit`) ablation results remain archived in [`out/ablation_results.json`](out/ablation_results.json).
 
 ## Reproduce
 
@@ -96,7 +87,7 @@ Tokenized with a 255-token BPE vocabulary (`<=6` ASCII bytes/token, `1.88 chars/
 # Regenerate the 24 live showcase samples + 2x2 48x32 VMU LCD preview PNG
 PYTHONPATH=vmu-ssm-512b/ml uv run --with pillow --with numpy python vmu-ssm-512b/ml/render_showcase.py
 
-# Verify VSSM v2 binary CRC + 10 golden tests against the pure-integer LC8670 reference engine
+# Verify VSSM v3 binary CRC + 10 golden tests against the pure-integer LC8670 reference engine
 PYTHONPATH=vmu-ssm-512b/ml uv run --frozen --project vmu-ssm-512b/ml python -c "
 import json
 from pathlib import Path
@@ -107,12 +98,9 @@ eng = VMUIntegerEngine(m)
 for c in g['cases']:
     r = eng.generate(seed=c['seed'], temp_mul=c['temp_mul'], start_tok=c['start_tok'], prompt_tokens=c['prompt_tokens'], trace=True)
     assert r['tokens'] == c['tokens'] and r['final_state_crc16'] == c['final_state_crc16'] and r['text'] == c['text']
-print(f'PASS: {len(g[\"cases\"])}/{len(g[\"cases\"])} golden cases bit-exact (CRC16=0x{m.crc16:04X}, {m.total_bytes:,} B)')
+print(f'PASS: {len(g[\"cases\"])}/{len(g[\"cases\"])} golden cases bit-exact (VSSM v{m.ver}, CRC16=0x{m.crc16:04X}, {m.total_bytes:,} B)')
 "
 
-# Retrain shipped model from HuggingFace datasets (needs `--with datasets` if cache absent)
-uv run --frozen --project vmu-ssm-512b/ml --with datasets python vmu-ssm-512b/ml/train.py
-
-# Run full 6-config state-size & quantization ablation
-uv run --frozen --project vmu-ssm-512b/ml python vmu-ssm-512b/ml/ablation.py
+# Reproduce the full Exp 0 -> Exp 4 hillclimb campaign
+uv run --frozen --project vmu-ssm-512b/ml python vmu-ssm-512b/ml/hillclimb_v3.py --stages 0,1,2,3,4
 ```

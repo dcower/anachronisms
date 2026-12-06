@@ -188,12 +188,12 @@ def main() -> None:
             }
         )
 
-    # Render 2x2 authentic 48x32 VMU LCD preview grid (1 per subreddit from the exact samples above)
+    # Render 2x2 authentic 48x32 VMU LCD preview grid (1 per subreddit from the exact v3.4 samples above)
     grid_picks: List[Tuple[str, int, int, int]] = [
-        ("R/ASKRED ^42", ASKRED_ID, 0xDF05, 4),
-        ("R/AITA   ^89", AITA_ID,   0x4C3C, 2),
-        ("R/ELI5   ^64", ELI5_ID,   0x1998, 2),
-        ("R/DADJOK ^74", DADJOK_ID, 0x352F, 2),
+        ("R/ASKRED ^42", ASKRED_ID, 0x295C, 2),
+        ("R/AITA   ^89", AITA_ID,   0xA909, 2),
+        ("R/ELI5   ^64", ELI5_ID,   0x010D, 4),
+        ("R/DADJOK ^74", DADJOK_ID, 0x730D, 2),
     ]
     tiles = []
     for header, sub_id, seed, tm in grid_picks:
