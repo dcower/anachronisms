@@ -1,0 +1,10 @@
+[project]
+name = "vmu-ai-bytecode-ml"
+version = "0.1.0"
+description = "1.58-bit MinGRU Pocket Bytecode Shader & Piezo Bytebeat LLM for the 1998 Sega Dreamcast VMU (512B WRAM)"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.26",
+    "pillow>=10.0",
+]

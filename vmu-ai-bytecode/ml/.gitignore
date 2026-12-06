@@ -1,0 +1,5 @@
+__pycache__/
+.venv/
+*.pyc
+out/ckpt_*.pt
+out/corpus.json

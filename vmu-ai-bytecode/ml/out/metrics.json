@@ -1,0 +1,196 @@
+{
+  "best_epoch": 43,
+  "pure_int_val_nll": 0.785,
+  "pure_int_val_ppl": 2.192,
+  "binary_bytes": 23736,
+  "crc16": "0xB267",
+  "default_temp": 2,
+  "audit_t1": {
+    "temp_mul": 1,
+    "n_samples": 240,
+    "valid_stack_pct": 99.17,
+    "animated_pct": 98.33,
+    "high_quality_pct": 82.5,
+    "novel_pct": 84.58,
+    "unique_pct": 99.58,
+    "by_vibe": {
+      "PLASMA": {
+        "valid_pct": 98.33,
+        "animated_pct": 98.33,
+        "high_quality_pct": 78.33,
+        "novel_pct": 93.33
+      },
+      "RADAR": {
+        "valid_pct": 98.33,
+        "animated_pct": 98.33,
+        "high_quality_pct": 83.33,
+        "novel_pct": 78.33
+      },
+      "WAVES": {
+        "valid_pct": 100.0,
+        "animated_pct": 98.33,
+        "high_quality_pct": 90.0,
+        "novel_pct": 75.0
+      },
+      "MATRIX": {
+        "valid_pct": 100.0,
+        "animated_pct": 98.33,
+        "high_quality_pct": 78.33,
+        "novel_pct": 91.67
+      }
+    }
+  },
+  "audit_t2": {
+    "temp_mul": 2,
+    "n_samples": 240,
+    "valid_stack_pct": 99.58,
+    "animated_pct": 99.17,
+    "high_quality_pct": 88.75,
+    "novel_pct": 85.42,
+    "unique_pct": 99.17,
+    "by_vibe": {
+      "PLASMA": {
+        "valid_pct": 98.33,
+        "animated_pct": 98.33,
+        "high_quality_pct": 76.67,
+        "novel_pct": 96.67
+      },
+      "RADAR": {
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_quality_pct": 95.0,
+        "novel_pct": 85.0
+      },
+      "WAVES": {
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_quality_pct": 93.33,
+        "novel_pct": 76.67
+      },
+      "MATRIX": {
+        "valid_pct": 100.0,
+        "animated_pct": 98.33,
+        "high_quality_pct": 90.0,
+        "novel_pct": 83.33
+      }
+    }
+  },
+  "chosen_audit": {
+    "temp_mul": 2,
+    "n_samples": 240,
+    "valid_stack_pct": 99.58,
+    "animated_pct": 99.17,
+    "high_quality_pct": 88.75,
+    "novel_pct": 85.42,
+    "unique_pct": 99.17,
+    "by_vibe": {
+      "PLASMA": {
+        "valid_pct": 98.33,
+        "animated_pct": 98.33,
+        "high_quality_pct": 76.67,
+        "novel_pct": 96.67
+      },
+      "RADAR": {
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_quality_pct": 95.0,
+        "novel_pct": 85.0
+      },
+      "WAVES": {
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_quality_pct": 93.33,
+        "novel_pct": 76.67
+      },
+      "MATRIX": {
+        "valid_pct": 100.0,
+        "animated_pct": 98.33,
+        "high_quality_pct": 90.0,
+        "novel_pct": 83.33
+      }
+    }
+  },
+  "grid_samples": [
+    {
+      "vibe": "PLASMA",
+      "seed": 257,
+      "asm": "DIST SHR1 T SHR1 ADD SIN X K7 MUL Y SHL2 ADD SIN SUB HALT",
+      "len": 15
+    },
+    {
+      "vibe": "PLASMA",
+      "seed": 514,
+      "asm": "X SHL2 T SHL1 SUB SIN Y K4 MUL SWAP SUB SIN DUP SHL1 ADD HALT",
+      "len": 16
+    },
+    {
+      "vibe": "PLASMA",
+      "seed": 771,
+      "asm": "DIST T SHL1 SUB SIN Y SHL2 SHL1 T SUB SIN SUB SIN HALT",
+      "len": 14
+    },
+    {
+      "vibe": "RADAR",
+      "seed": 257,
+      "asm": "ANG K2 MUL T SHL1 SUB SIN DIST SHR1 T ADD XOR SIN HALT",
+      "len": 14
+    },
+    {
+      "vibe": "RADAR",
+      "seed": 514,
+      "asm": "DIST T SHR1 SUB SIN ANG K2 MUL T SHL1 ADD SIN SUB HALT",
+      "len": 14
+    },
+    {
+      "vibe": "RADAR",
+      "seed": 771,
+      "asm": "ANG SHR1 T SHL1 SUB SIN DIST SHL1 T ADD ADD SIN HALT",
+      "len": 13
+    },
+    {
+      "vibe": "WAVES",
+      "seed": 257,
+      "asm": "Y SHL1 T SHL2 SUB SIN SHR1 X SHL2 SHL1 SUB T SUB SIN HALT",
+      "len": 15
+    },
+    {
+      "vibe": "WAVES",
+      "seed": 514,
+      "asm": "X SHL2 T SHL1 ADD SIN Y K7 MUL SUB SIN HALT",
+      "len": 12
+    },
+    {
+      "vibe": "WAVES",
+      "seed": 771,
+      "asm": "Y SHL2 T K7 MUL SUB SIN X SHL2 SHL1 SUB T ADD SIN HALT",
+      "len": 15
+    },
+    {
+      "vibe": "MATRIX",
+      "seed": 257,
+      "asm": "CX K7 MUL T SHL1 SUB CY SHL2 T SHL2 SUB OR K4 MUL HALT",
+      "len": 15
+    },
+    {
+      "vibe": "MATRIX",
+      "seed": 514,
+      "asm": "X K4 MUL T SHR1 ADD Y SHL1 T SHR1 SUB XOR SHL2 HALT",
+      "len": 14
+    },
+    {
+      "vibe": "MATRIX",
+      "seed": 771,
+      "asm": "CX T SHL2 ADD CY K7 MUL T SHL2 ADD XOR K15 MUL HALT",
+      "len": 14
+    }
+  ],
+  "generalization_audit_400": {
+    "temp_mul": 2,
+    "n_samples": 400,
+    "in_train_pct": 15.75,
+    "in_val_pct": 2.75,
+    "train_to_val_hit_ratio": 5.73,
+    "corpus_train_to_val_ratio": 9.0,
+    "zero_memorization_confirmed": true
+  }
+}
