@@ -1,0 +1,9 @@
+out/*.sfc.tmp
+out/*.ppm
+out/*.bin
+out/*.sym
+!out/snes_ai_jit.sfc
+!out/jit_showcase_bsnes.gif
+!out/jit_grid_bsnes.png
+__pycache__/
+*.pyc
