@@ -1,0 +1,143 @@
+{
+  "best_temp": 0.7,
+  "best_val_loss_qat": 0.7633,
+  "total_bytes": 62184,
+  "crc16": "0x8B0E",
+  "train_seconds": 100.2,
+  "eval": {
+    "n_sampled": 150,
+    "valid_pct": 100.0,
+    "animated_pct": 100.0,
+    "high_aesthetic_pct": 96.0,
+    "novel_pct": 98.67,
+    "unique_pct": 100.0,
+    "forced_halt_pct": 0.0,
+    "avg_len": 19.25,
+    "avg_gsu_bytes": 42.2,
+    "max_gsu_bytes": 56,
+    "per_vibe": {
+      "PLASMA": {
+        "n": 25,
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 96.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 19.12,
+        "avg_gsu_bytes": 38.1
+      },
+      "VORTEX": {
+        "n": 25,
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 18.28,
+        "avg_gsu_bytes": 46.3
+      },
+      "TUNNEL": {
+        "n": 25,
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 16.88,
+        "avg_gsu_bytes": 40.8
+      },
+      "MOIRE": {
+        "n": 25,
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 96.0,
+        "novel_pct": 96.0,
+        "unique_pct": 100.0,
+        "avg_len": 17.8,
+        "avg_gsu_bytes": 34.9
+      },
+      "WARP": {
+        "n": 25,
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 88.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 23.12,
+        "avg_gsu_bytes": 50.3
+      },
+      "NEBULA": {
+        "n": 25,
+        "valid_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 96.0,
+        "novel_pct": 96.0,
+        "unique_pct": 100.0,
+        "avg_len": 20.32,
+        "avg_gsu_bytes": 42.9
+      }
+    }
+  },
+  "seed0_preview": [
+    {
+      "vibe": "PLASMA",
+      "prog_len": 20,
+      "gsu2_len": 39,
+      "gsu2_hex": "211050539e1e593fef2017221050539e1e5a3fef2018271088c05020172110539e1e5a3fef5796",
+      "mnemonics": "LD_X SHL1 ADD_T SIN ST_A LD_Y SHL1 ADD_T COS ST_B LD_A MUL_B HIB SHL1 ST_A LD_X ADD_T COS MIX_A HALT",
+      "aesthetic_ok": false,
+      "novel": true,
+      "fb_t0_sha256": "25f1b4cbc0fab35a429e5f8e905db8d9ecd73f0b61708e0d7f6b479617ec85f8"
+    },
+    {
+      "vibe": "VORTEX",
+      "prog_len": 18,
+      "gsu2_len": 43,
+      "gsu2_hex": "f0001b1e5bef5050632017f000071e5bef50579e1e593fef2018f000071e5bef3e835753539e1e5a3fef58",
+      "mnemonics": "LD_ANG SHL1 SHL1 SUB_T ST_A LD_RAD SHL1 ADD_A SIN ST_B LD_RAD MUL_3 ADD_A ADD_T ADD_T COS ADD_B HALT",
+      "aesthetic_ok": true,
+      "novel": true,
+      "fb_t0_sha256": "8a5bd50c2e28b4a110ce9f8ebbbb5727dfe75281935f074d4127ace47ab4d1ee"
+    },
+    {
+      "vibe": "TUNNEL",
+      "prog_len": 19,
+      "gsu2_len": 42,
+      "gsu2_hex": "f0002f1e5bef3e8353532017f0001b1e5bef50505320182710689e1e593fef2017f0002f1e5bef966758",
+      "mnemonics": "LD_RINV MUL_3 ADD_T ADD_T ST_A LD_ANG SHL1 SHL1 ADD_T ST_B LD_A SUB_B SIN ST_A LD_RINV ASR SUB_A ADD_B HALT",
+      "aesthetic_ok": true,
+      "novel": true,
+      "fb_t0_sha256": "233c77040d172c709992a92ba38dab3682d4d000dd15e8e8e0605376bf50cadc"
+    },
+    {
+      "vibe": "MOIRE",
+      "prog_len": 16,
+      "gsu2_len": 32,
+      "gsu2_hex": "24102017251087969653539e1e593fef2018f0001b1e5bef50539e1e5a3fef68",
+      "mnemonics": "LD_CX ST_A LD_CY MUL_A ASR ASR ADD_T ADD_T SIN ST_B LD_ANG SHL1 ADD_T COS SUB_B HALT",
+      "aesthetic_ok": true,
+      "novel": true,
+      "fb_t0_sha256": "102a5edc233216642e1567970f676b870bcb90cf494e8626a884450819c7e543"
+    },
+    {
+      "vibe": "WARP",
+      "prog_len": 24,
+      "gsu2_len": 51,
+      "gsu2_hex": "21103e83639e1e5a3fef201725105050539e1e593fef2018f000071e5bef5067689e1e593fef201721105067539e1e5a3fef57",
+      "mnemonics": "LD_X MUL_3 SUB_T COS ST_A LD_CY SHL1 SHL1 ADD_T SIN ST_B LD_RAD SHL1 SUB_A SUB_B SIN ST_A LD_X SHL1 SUB_A ADD_T COS ADD_A HALT",
+      "aesthetic_ok": true,
+      "novel": true,
+      "fb_t0_sha256": "88832d8e460ac1b438c10ecc0fbc3f27dac9ff1052c25fe1600537a734ec2017"
+    },
+    {
+      "vibe": "NEBULA",
+      "prog_len": 21,
+      "gsu2_len": 48,
+      "gsu2_hex": "f0001b1e5bef50639e1e593fef2017f000071e5bef50539e1e5a3fef2018271088c05020172510539e1e593fef579658",
+      "mnemonics": "LD_ANG SHL1 SUB_T SIN ST_A LD_RAD SHL1 ADD_T COS ST_B LD_A MUL_B HIB SHL1 ST_A LD_CY ADD_T SIN MIX_A ADD_B HALT",
+      "aesthetic_ok": true,
+      "novel": true,
+      "fb_t0_sha256": "f9ca4fb670fbe1a995cfe376bddabaae3090d7601205f62f0f5a8c9ae6ee3f4f"
+    }
+  ]
+}
