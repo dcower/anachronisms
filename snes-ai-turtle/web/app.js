@@ -1,25 +1,37 @@
 /**
- * Main interactive controller for SNES SuperFX AI Turtle.
+ * Main interactive controller for SNES SuperFX AI Turtle v3 (1,280-Combo Conceptual Fusion).
  *
- * Runs the bit-exact 1.58-bit MinGRU LLM + 50-opcode Q10.6 Turtle VM
+ * Runs the integer 1.58-bit MinGRU fusion LLM + 56-opcode Q10.6 Turtle VM
  * directly on ml/out/turtle_llm.bin with:
- * - Authentic 256x224 SNES Mode 3 + syntax-colored BG2 HUD (or raw 160x128)
- * - Glowing 8-direction pixel-art turtle cursor
- * - Real 21 MHz Pace (live token streaming -> stroke-by-stroke sketch) vs Instant
- * - Full SNES gamepad & keyboard controls (A, B, X, Y, L, R, SELECT, START, D-Pad)
- * - Interactive Bytecode Step Scrubber + clickable opcode chips + 4-deep stack & REP inspector
- * - [ Visual Pipeline | Inside the Assembly ] architecture tabs
+ * - Natural free-text fusion prompt bar + compact 4-slot (Subject, Element, Form, Accent) composer
+ * - Live [OOD] Unseen Fusion badge backed by OOD_MASK + one-tap Try Unseen [OOD] showcase cycler
+ * - Authentic 256x224 SNES Mode 3 + 4-slot fusion BG2 HUD + live 8-color Elemental strip
+ * - Glowing 8-direction pixel-art turtle cursor + MIRROR_X symmetry indicator
+ * - Interactive Bytecode Step Scrubber (all 56 opcodes) + [ Visual Pipeline | Inside the Assembly ]
  */
 
 import {
   CANVAS_W,
   CANVAS_H,
-  PROMPT_META,
-  COLOR_ROLE_LABELS,
+  MAX_VM_STEPS,
+  N_SUBJECTS,
+  N_ELEMENTS,
+  SUBJECT_NAMES,
+  SUBJECT_LABELS,
+  ELEMENT_NAMES,
+  ELEMENT_LABELS,
+  FORM_NAMES,
+  FORM_HUD_NAMES,
+  FORM_LABELS,
+  ACCENT_NAMES,
+  ACCENT_LABELS,
+  ELEMENT_COLOR_ROLES,
   OP_NAMES,
   OP_HUD_NAMES,
   opCategory,
   isVisibleDrawOp,
+  isOodPrompt,
+  parseFreeTextPrompt,
   bgr555ToHex,
   unpackModel,
   createLlmSession,
@@ -74,11 +86,15 @@ const FONT_5X7 = {
   Z: [0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f],
   ":": [0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00],
   ".": [0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x04],
+  "·": [0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00],
   "-": [0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00],
   "+": [0x00, 0x04, 0x04, 0x1f, 0x04, 0x04, 0x00],
   "/": [0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10],
   "[": [0x0e, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0e],
   "]": [0x0e, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0e],
+  "(": [0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02],
+  ")": [0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08],
+  ",": [0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x08],
   "<": [0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02],
   ">": [0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08],
   "!": [0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04],
@@ -109,7 +125,7 @@ function drawPixelText(ctx, text, x, y, color, bg = null) {
   }
 }
 
-// Cute 8-direction pixel-art glowing turtle cursor
+// 8-direction pixel-art glowing turtle cursor
 function drawPixelTurtle(ctx, ox, oy, ang, pulsePhase) {
   const dir8 = Math.round(((ang % 24) / 24) * 8) % 8;
   const dirVecs = [
@@ -119,30 +135,25 @@ function drawPixelTurtle(ctx, ox, oy, ang, pulsePhase) {
   const [hx, hy] = dirVecs[dir8];
   const glow = 0.28 + 0.18 * Math.sin(pulsePhase * 0.008);
 
-  // Soft pulsing cyan/emerald glow halo
   ctx.fillStyle = `rgba(32, 232, 248, ${glow.toFixed(2)})`;
   ctx.fillRect(ox - 5, oy - 4, 11, 9);
   ctx.fillRect(ox - 4, oy - 5, 9, 11);
 
-  // 4 little flippers
   ctx.fillStyle = "#22a06b";
   ctx.fillRect(ox - 4, oy - 3, 2, 2);
   ctx.fillRect(ox + 3, oy - 3, 2, 2);
   ctx.fillRect(ox - 4, oy + 2, 2, 2);
   ctx.fillRect(ox + 3, oy + 2, 2, 2);
 
-  // Emerald shell body
   ctx.fillStyle = "#34d399";
   ctx.fillRect(ox - 3, oy - 2, 7, 5);
   ctx.fillRect(ox - 2, oy - 3, 5, 7);
 
-  // Shell pattern highlight
   ctx.fillStyle = "#a7f3d0";
   ctx.fillRect(ox - 1, oy - 1, 3, 3);
   ctx.fillStyle = "#10b981";
   ctx.fillRect(ox, oy, 1, 1);
 
-  // Directional head + gold eye glint
   const headX = ox + hx * 4;
   const headY = oy + hy * 4;
   ctx.fillStyle = "#f2c14e";
@@ -151,7 +162,15 @@ function drawPixelTurtle(ctx, ox, oy, ang, pulsePhase) {
   ctx.fillRect(headX, headY, 1, 1);
 }
 
-// Mini HUD turtle icon (top-left of 256x224 screen)
+// Subtle mirror echo marker at (160 - px, py) when MIRROR_X is active
+function drawMirrorGhost(ctx, mx, my, pulsePhase) {
+  const alpha = 0.35 + 0.25 * Math.sin(pulsePhase * 0.01);
+  ctx.fillStyle = `rgba(242, 193, 78, ${alpha.toFixed(2)})`;
+  ctx.fillRect(mx - 2, my - 2, 5, 5);
+  ctx.fillStyle = "#fff7d6";
+  ctx.fillRect(mx, my, 1, 1);
+}
+
 function drawMiniTurtleIcon(ctx, x, y) {
   ctx.fillStyle = "#34d399";
   ctx.fillRect(x + 1, y + 2, 5, 4);
@@ -174,7 +193,19 @@ const COMPASS_ARROWS = [
 
 async function main() {
   const dom = {
-    promptBar: document.getElementById("prompt-bar"),
+    // Free-text prompt & 4-slot fusion composer
+    promptForm: document.getElementById("fusion-prompt-form"),
+    promptInput: document.getElementById("fusion-prompt-input"),
+    promptHint: document.getElementById("fusion-prompt-hint"),
+    slotSubj: document.getElementById("slot-subj"),
+    slotElem: document.getElementById("slot-elem"),
+    slotForm: document.getElementById("slot-form"),
+    slotAcc: document.getElementById("slot-acc"),
+    oodBadge: document.getElementById("ood-badge"),
+    oodTag: document.getElementById("ood-tag"),
+    oodNote: document.getElementById("ood-note"),
+    btnTryOod: document.getElementById("btn-try-ood"),
+
     viewportFrame: document.getElementById("viewport-frame"),
     canvas: document.getElementById("turtle-canvas"),
     loading: document.getElementById("loading-overlay"),
@@ -208,10 +239,13 @@ async function main() {
     vmHeading: document.getElementById("vm-heading"),
     vmColorSwatch: document.getElementById("vm-color-swatch"),
     vmColorName: document.getElementById("vm-color-name"),
+    vmMirrorPill: document.getElementById("vm-mirror-pill"),
     vmStackSlots: document.getElementById("vm-stack-slots"),
     vmLoopPill: document.getElementById("vm-loop-pill"),
 
     // Palette Inspector
+    paletteTitle: document.getElementById("palette-title"),
+    paletteSubtitle: document.getElementById("palette-subtitle"),
     themeSwatches: document.getElementById("theme-swatches"),
     paletteReadout: document.getElementById("palette-readout"),
 
@@ -225,7 +259,6 @@ async function main() {
   const ctx = dom.canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
-  // Offscreen 160x128 framebuffer canvas for crisp blitting into 256x224 HUD
   const fbCanvas = document.createElement("canvas");
   fbCanvas.width = CANVAS_W;
   fbCanvas.height = CANVAS_H;
@@ -237,16 +270,21 @@ async function main() {
 
   const st = {
     model: null,
-    promptId: 0, // CASTLE
+    // Default flagship OOD fusion: CAT + ICE · CHIBI · SHARDS (seed 0)
+    subjId: 0,
+    elemId: 1,
+    formId: 1,
+    accId: 2,
     seed: 0,
+    oodCycleIdx: 0,
 
     // Mode toggles
-    realPace: true,     // true = Real 21 MHz Pace, false = Instant
-    hudMode: true,      // true = 256x224 SNES HUD, false = 160x128 raw canvas
+    realPace: true,
+    hudMode: true,
     crtOn: false,
-    showFullCode: true, // X toggles 3-row bytecode vs compact active-op bar
+    showFullCode: true,
 
-    // Runtime phase: "llm" (streaming tokens) | "sketch" (drawing live) | "done" | "scrub"
+    // Runtime phase: "llm" | "sketch" | "done" | "scrub"
     phase: "sketch",
     llmSession: null,
     llmAccumMs: 0,
@@ -262,22 +300,35 @@ async function main() {
     lastTs: 0,
   };
 
-  // Build prompt tabs
-  dom.promptBar.innerHTML = PROMPT_META.map(
-    (p, i) => `
-      <button type="button" class="prompt-btn${i === 0 ? " active" : ""}" data-prompt-id="${p.id}" role="tab" aria-selected="${i === 0}">
-        <span class="prompt-name">${p.name}</span>
-        <span class="prompt-sub">${p.subtitle}</span>
-      </button>`
-  ).join("");
-  const promptBtns = Array.from(dom.promptBar.querySelectorAll("[data-prompt-id]"));
+  // Populate the 4-slot <select> dropdowns
+  function populateSelect(el, labels) {
+    el.innerHTML = labels
+      .map((lbl, idx) => `<option value="${idx}">${lbl}</option>`)
+      .join("");
+  }
+  populateSelect(dom.slotSubj, SUBJECT_LABELS);
+  populateSelect(dom.slotElem, ELEMENT_LABELS);
+  populateSelect(dom.slotForm, FORM_LABELS);
+  populateSelect(dom.slotAcc, ACCENT_LABELS);
 
-  function syncPromptButtons() {
-    promptBtns.forEach((btn) => {
-      const on = Number(btn.dataset.promptId) === st.promptId;
-      btn.classList.toggle("active", on);
-      btn.setAttribute("aria-selected", String(on));
-    });
+  function syncComposerControls() {
+    dom.slotSubj.value = String(st.subjId);
+    dom.slotElem.value = String(st.elemId);
+    dom.slotForm.value = String(st.formId);
+    dom.slotAcc.value = String(st.accId);
+
+    const ood = isOodPrompt(st.model, st.subjId, st.elemId, st.formId, st.accId);
+    dom.oodBadge.classList.toggle("is-ood", ood);
+    dom.oodBadge.classList.toggle("is-seen", !ood);
+    if (ood) {
+      dom.oodTag.textContent = "[OOD] Unseen Fusion";
+      dom.oodNote.textContent = "Held out from training";
+      dom.oodBadge.title = "This subject + element pair was held out from training";
+    } else {
+      dom.oodTag.textContent = "Trained Pair";
+      dom.oodNote.textContent = "Seen during training";
+      dom.oodBadge.title = "This subject + element pair appeared in training";
+    }
   }
 
   function syncModeButtons() {
@@ -300,10 +351,17 @@ async function main() {
 
   function renderPalettePanel() {
     if (!st.model) return;
-    const pal555 = st.model.palettes[st.promptId];
-    const palHex = st.model.palettesHex[st.promptId];
-    const roles = COLOR_ROLE_LABELS[st.promptId];
+    const elemId = st.elemId;
+    const palHex = st.model.palettesHex[elemId];
+    const roles = ELEMENT_COLOR_ROLES[elemId];
     const indices = [7, 8, 9, 10, 11, 12, 13, 14, 15];
+
+    if (dom.paletteTitle) {
+      dom.paletteTitle.textContent = `${ELEMENT_LABELS[elemId]} Palette`;
+    }
+    if (dom.paletteSubtitle) {
+      dom.paletteSubtitle.textContent = `Sky + 8 ${ELEMENT_LABELS[elemId]} Colors`;
+    }
 
     dom.themeSwatches.innerHTML = indices
       .map((idx) => {
@@ -333,9 +391,9 @@ async function main() {
   function updatePaletteReadout() {
     if (!st.model) return;
     const idx = st.selectedSwatch;
-    const bgr = st.model.palettes[st.promptId][idx];
+    const bgr = st.model.palettes[st.elemId][idx];
     const hex = bgr555ToHex(bgr);
-    const roles = COLOR_ROLE_LABELS[st.promptId];
+    const roles = ELEMENT_COLOR_ROLES[st.elemId];
     const roleName = idx === 7 ? "Sky Backdrop" : `COL_${idx - 8} · ${roles[idx - 8]}`;
     dom.paletteReadout.innerHTML = `
       <span class="vm-swatch" style="background:${hex}"></span>
@@ -345,18 +403,35 @@ async function main() {
     `;
   }
 
+  function hidePromptHint() {
+    if (dom.promptHint) {
+      dom.promptHint.hidden = true;
+      dom.promptHint.textContent = "";
+    }
+  }
+
+  function showPromptHint(msg) {
+    if (dom.promptHint) {
+      dom.promptHint.textContent = msg;
+      dom.promptHint.hidden = false;
+    }
+  }
+
   // ---- Start Generation (Streamed or Instant) ----
-  function startProgram(promptId, seed, opts = {}) {
+  function startFusion(subjId, elemId, formId, accId, seed, opts = {}) {
     const { skipLlmStream = false } = opts;
     if (!st.model) return;
 
-    st.promptId = ((promptId % PROMPT_META.length) + PROMPT_META.length) % PROMPT_META.length;
+    st.subjId = ((subjId % N_SUBJECTS) + N_SUBJECTS) % N_SUBJECTS;
+    st.elemId = ((elemId % N_ELEMENTS) + N_ELEMENTS) % N_ELEMENTS;
+    st.formId = ((formId % 4) + 4) % 4;
+    st.accId = ((accId % 4) + 4) % 4;
     st.seed = seed & 0xffff;
-    syncPromptButtons();
-    renderPalettePanel();
-    explainer.setPrompt(st.promptId);
 
-    st.llmSession = createLlmSession(st.model, st.promptId, st.seed);
+    syncComposerControls();
+    renderPalettePanel();
+
+    st.llmSession = createLlmSession(st.model, st.subjId, st.elemId, st.formId, st.accId, st.seed);
     st.llmAccumMs = 0;
     st.llmElapsedMs = 0;
     st.prog = [];
@@ -365,14 +440,13 @@ async function main() {
     st.sketchAccumMs = 0;
 
     if (!st.realPace || skipLlmStream) {
-      // Run full LLM immediately
       while (!st.llmSession.done) {
         stepLlmSession(st.llmSession);
       }
       st.prog = st.llmSession.prog.slice();
-      // Simulated authentic hardware time (~115ms per token on 21.47 MHz GSU-2)
-      st.llmElapsedMs = Math.round(st.prog.length * 115);
-      const full = executeTurtle(st.prog, st.model.dxQ6, st.model.dyQ6, 512, true);
+      // Authentic 21.47 MHz GSU-2 cadence (~132ms/step incl. 3 prefill passes)
+      st.llmElapsedMs = Math.round((st.prog.length + 3) * 132);
+      const full = executeTurtle(st.prog, st.model.dxQ6, st.model.dyQ6, MAX_VM_STEPS, true);
       st.fullTrace = full.trace;
 
       if (!st.realPace) {
@@ -393,7 +467,7 @@ async function main() {
 
   function finishLlmAndStartSketch() {
     st.prog = st.llmSession.prog.slice();
-    const full = executeTurtle(st.prog, st.model.dxQ6, st.model.dyQ6, 512, true);
+    const full = executeTurtle(st.prog, st.model.dxQ6, st.model.dyQ6, MAX_VM_STEPS, true);
     st.fullTrace = full.trace;
     st.vmStep = 0;
     st.sketchAccumMs = 0;
@@ -407,7 +481,7 @@ async function main() {
     if (!st.model) return;
     if (st.phase === "llm") {
       while (!st.llmSession.done) stepLlmSession(st.llmSession);
-      st.llmElapsedMs = Math.round(st.llmSession.prog.length * 115);
+      st.llmElapsedMs = Math.round((st.llmSession.prog.length + 3) * 132);
       finishLlmAndStartSketch();
     }
     st.vmStep = 0;
@@ -430,17 +504,15 @@ async function main() {
       btn.addEventListener("click", () => {
         if (st.phase === "llm") {
           while (!st.llmSession.done) stepLlmSession(st.llmSession);
-          st.llmElapsedMs = Math.round(st.llmSession.prog.length * 115);
+          st.llmElapsedMs = Math.round((st.llmSession.prog.length + 3) * 132);
           finishLlmAndStartSketch();
         }
         const targetPc = Number(btn.dataset.opPc);
-        // Find all execution steps matching this PC (handles REP loops!)
         const matchingSteps = [];
         for (let i = 0; i < st.fullTrace.length; i++) {
           if (st.fullTrace[i].pc === targetPc) matchingSteps.push(i + 1);
         }
         if (matchingSteps.length > 0) {
-          // If already on one of those steps, cycle to next loop occurrence
           const curIdx = matchingSteps.indexOf(st.vmStep);
           st.vmStep = matchingSteps[(curIdx + 1) % matchingSteps.length];
           st.phase = "scrub";
@@ -457,14 +529,23 @@ async function main() {
     const res = executeTurtle(prog, st.model.dxQ6, st.model.dyQ6, st.vmStep, false);
     st.lastResult = res;
 
-    // Sync scrubber slider & play button
     const total = st.fullTrace.length;
     dom.scrubber.max = String(Math.max(1, total));
     dom.scrubber.value = String(Math.min(st.vmStep, total));
     dom.scrubber.disabled = st.phase === "llm";
 
     if (st.phase === "llm") {
-      dom.scrubBadge.textContent = `Writing ${st.llmSession.prog.length} B…`;
+      const ph = st.llmSession.prefillPhase;
+      if (ph < 3) {
+        const slotNames = [
+          SUBJECT_NAMES[st.subjId],
+          ELEMENT_NAMES[st.elemId],
+          FORM_NAMES[st.formId],
+        ];
+        dom.scrubBadge.textContent = `Prefill ${ph + 1}/3 · ${slotNames[ph]}`;
+      } else {
+        dom.scrubBadge.textContent = `Writing ${st.llmSession.prog.length} B…`;
+      }
     } else {
       dom.scrubBadge.textContent = `Step ${st.vmStep} / ${total}`;
     }
@@ -476,7 +557,6 @@ async function main() {
       ? `<span aria-hidden="true">❚❚</span><span>Pause</span>`
       : `<span aria-hidden="true">▶</span><span>Sketch</span>`;
 
-    // Active PC highlight in clickable bytecode chips
     const activePc =
       st.phase === "llm"
         ? st.llmSession.prog.length - 1
@@ -491,18 +571,24 @@ async function main() {
       chip.classList.toggle("is-pending", st.phase !== "llm" && st.vmStep === 0);
     });
 
-    // Update live VM state widgets
     const deg = res.finalAng * 15;
     const arrow = COMPASS_ARROWS[res.finalAng] || "↑";
-    const palHex = st.model.palettesHex[st.promptId];
+    const palHex = st.model.palettesHex[st.elemId];
     const colHex = palHex[8 + res.finalCol];
-    const roleName = COLOR_ROLE_LABELS[st.promptId][res.finalCol];
+    const roleName = ELEMENT_COLOR_ROLES[st.elemId][res.finalCol];
 
     dom.vmPos.textContent = `(${res.px}, ${res.py})`;
     dom.vmHeading.textContent = `${deg}° · ${arrow}`;
     dom.vmColorSwatch.style.background = colHex;
     dom.vmColorName.textContent = roleName;
     dom.vmColorName.parentElement.title = `COL_${res.finalCol} · ${roleName} (${colHex})`;
+
+    // MIRROR_X live indicator
+    if (dom.vmMirrorPill) {
+      const mirOn = res.finalMirrorX === 1;
+      dom.vmMirrorPill.textContent = mirOn ? "ON · 160-x" : "OFF";
+      dom.vmMirrorPill.classList.toggle("is-on", mirOn);
+    }
 
     // 4-Deep Stack visualization
     let slotsHtml = "";
@@ -518,7 +604,6 @@ async function main() {
     }
     dom.vmStackSlots.innerHTML = slotsHtml;
 
-    // REP loop counter pill
     if (res.loopActive) {
       const pass = res.loopTotal - res.loopRem + 1;
       dom.vmLoopPill.textContent = `REP_${res.loopTotal} · pass ${pass}/${res.loopTotal}`;
@@ -529,10 +614,11 @@ async function main() {
     }
   }
 
-  // ---- Authentic 256x224 SNES Mode 3 + BG2 HUD Canvas Renderer ----
+  // ---- Authentic 256x224 SNES Mode 3 + 4-Slot Fusion BG2 HUD Renderer ----
   function renderScreen(nowTs) {
     if (!st.model || !st.lastResult) return;
-    const palRgb = st.model.palettesRgb[st.promptId];
+    const palRgb = st.model.palettesRgb[st.elemId];
+    const palHex = st.model.palettesHex[st.elemId];
     renderFbToImageData(st.lastResult.fb, palRgb, fbImg);
     fbCtx.putImageData(fbImg, 0, 0);
 
@@ -541,28 +627,78 @@ async function main() {
       (st.phase === "scrub" && st.vmStep > 0 && st.vmStep < st.fullTrace.length);
 
     if (!st.hudMode) {
-      // Raw 160x128 Mode 3 framebuffer view
       ctx.drawImage(fbCanvas, 0, 0);
       if (showCursor) {
+        if (st.lastResult.finalMirrorX) {
+          drawMirrorGhost(ctx, CANVAS_W - st.lastResult.px, st.lastResult.py, nowTs);
+        }
         drawPixelTurtle(ctx, st.lastResult.px, st.lastResult.py, st.lastResult.finalAng, nowTs);
       }
       return;
     }
 
-    // 256x224 Full SNES Mode 3 + BG2 HUD
+    // 256x224 Full SNES Mode 3 + BG2 Fusion HUD (matching real v3 ROM layout!)
     ctx.fillStyle = "#080a10";
     ctx.fillRect(0, 0, 256, 224);
 
-    // Top Header
-    drawMiniTurtleIcon(ctx, 5, 3);
-    drawPixelText(ctx, "SUPER FX2 // AI TURTLE", 24, 3, "#f8c848");
+    // Row 0: Title Bar
+    drawMiniTurtleIcon(ctx, 6, 3);
+    drawPixelText(ctx, "SUPER FX2 // AI TURTLE", 42, 3, "#f8c848");
     drawPixelText(ctx, "+", 244, 3, "#f8c848");
 
-    drawPixelText(ctx, "1.58B LLM -> LIVE VECTOR VM", 8, 12, "#707888");
+    // Row 1: 4-Slot Conceptual Fusion Header + [OOD] Badge
+    const subjStr = SUBJECT_NAMES[st.subjId];
+    const elemStr = ELEMENT_NAMES[st.elemId];
+    const formStr = FORM_HUD_NAMES[st.formId];
+    const accStr = ACCENT_NAMES[st.accId];
+    const isOod = isOodPrompt(st.model, st.subjId, st.elemId, st.formId, st.accId);
 
-    const pm = PROMPT_META[st.promptId];
+    let hx = 4;
+    const hy = 15;
+    drawPixelText(ctx, subjStr, hx, hy, "#f8c848", "rgba(248, 200, 72, 0.16)");
+    hx += subjStr.length * 6 + 3;
+    drawPixelText(ctx, "+", hx, hy, "#20e8f8");
+    hx += 8;
+    drawPixelText(ctx, elemStr, hx, hy, "#f8f8f8");
+    hx += elemStr.length * 6 + 3;
+    drawPixelText(ctx, "·", hx, hy, "#707888");
+    hx += 7;
+    drawPixelText(ctx, formStr, hx, hy, "#cbd5e1");
+    hx += formStr.length * 6 + 3;
+    drawPixelText(ctx, "·", hx, hy, "#707888");
+    hx += 7;
+    drawPixelText(ctx, accStr, hx, hy, "#cbd5e1");
+
+    if (isOod) {
+      drawPixelText(ctx, "[OOD]", 222, hy, "#20e8f8", "rgba(32, 232, 248, 0.18)");
+    }
+
+    // Left Margin: VM Step Gauge + SEED + Status
+    drawPixelText(ctx, "VM", 14, 36, "#707888");
+    const totalSteps = Math.max(1, st.fullTrace.length);
+    const fillSegs =
+      st.phase === "llm"
+        ? Math.min(12, Math.round((st.llmSession.prog.length / 64) * 12))
+        : Math.round((st.vmStep / totalSteps) * 12);
+    for (let s = 0; s < 12; s++) {
+      const sy = 48 + (11 - s) * 6;
+      const lit = s < fillSegs;
+      ctx.fillStyle = lit
+        ? st.phase === "llm"
+          ? "#20e8f8"
+          : "#38d058"
+        : "#1e2433";
+      ctx.fillRect(16, sy, 6, 4);
+      if (lit) {
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.fillRect(17, sy + 1, 2, 1);
+      }
+    }
+
     const seedStr = String(st.seed).padStart(4, "0");
-    const paceTag = st.realPace ? "[ANM]" : "[FST]";
+    drawPixelText(ctx, "SEED", 8, 130, "#707888");
+    drawPixelText(ctx, seedStr, 8, 139, "#f8f8f8");
+
     const statusTxt =
       st.phase === "llm"
         ? "CODE"
@@ -579,51 +715,67 @@ async function main() {
         : st.phase === "scrub"
         ? "#f8c848"
         : "#f8f8f8";
+    drawPixelText(ctx, statusTxt, 8, 149, statusCol);
 
-    drawPixelText(ctx, "ART:", 8, 21, "#707888");
-    drawPixelText(ctx, pm.name, 32, 21, "#f8c848");
-    drawPixelText(ctx, "SD:", 94, 21, "#707888");
-    drawPixelText(ctx, seedStr, 112, 21, "#f8f8f8");
-    drawPixelText(ctx, paceTag, 146, 21, "#38d058");
-    drawPixelText(ctx, statusTxt, 220, 21, statusCol);
+    // Right Margin: Live 8-Color Elemental Palette Strip + MODE
+    drawPixelText(ctx, "CL", 226, 36, "#707888");
+    for (let c = 0; c < 8; c++) {
+      const sy = 48 + c * 9;
+      const isPen = st.lastResult.finalCol === c && st.phase !== "llm";
+      if (isPen) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(226, sy - 1, 10, 9);
+      } else {
+        ctx.fillStyle = "#2b3245";
+        ctx.fillRect(227, sy, 8, 7);
+      }
+      ctx.fillStyle = palHex[8 + c];
+      ctx.fillRect(228, sy + 1, 6, 5);
+    }
 
-    // Side Margin Badges
-    drawPixelText(ctx, "GSU2", 6, 52, "#707888");
-    drawPixelText(ctx, "21MH", 6, 70, "#707888");
-    drawPixelText(ctx, "1.58", 6, 112, "#707888");
-    drawPixelText(ctx, "50OP", 6, 130, "#707888");
+    const paceTag = st.realPace ? "[ANM]" : "[FST]";
+    drawPixelText(ctx, "MODE", 220, 130, "#707888");
+    drawPixelText(ctx, paceTag, 218, 140, "#38d058");
 
-    drawPixelText(ctx, "MGRU", 220, 52, "#707888");
-    drawPixelText(ctx, "Q106", 220, 70, "#707888");
-    drawPixelText(ctx, "160P", 220, 112, "#707888");
-    drawPixelText(ctx, "1993", 220, 130, "#707888");
+    // Small live MIRROR_X indicator on right margin if active
+    if (st.lastResult.finalMirrorX) {
+      drawPixelText(ctx, "MIRX", 220, 151, "#f8c848");
+    }
 
-    // Centered 160x128 Canvas Frame at (48, 32)
+    // Centered 160x128 Canvas Frame at (48, 30)
     const fx = 48;
-    const fy = 32;
+    const fy = 30;
     ctx.strokeStyle = "#404050";
     ctx.lineWidth = 1;
     ctx.strokeRect(fx - 1.5, fy - 1.5, CANVAS_W + 3, CANVAS_H + 3);
 
-    // Gold corner brackets matching real SNES ROM
+    // Gold corner brackets
     ctx.fillStyle = "#f8c848";
-    // Top-left
     ctx.fillRect(fx - 3, fy - 3, 5, 1);
     ctx.fillRect(fx - 3, fy - 3, 1, 5);
-    // Top-right
     ctx.fillRect(fx + CANVAS_W - 2, fy - 3, 5, 1);
     ctx.fillRect(fx + CANVAS_W + 2, fy - 3, 1, 5);
-    // Bottom-left
     ctx.fillRect(fx - 3, fy + CANVAS_H + 2, 5, 1);
     ctx.fillRect(fx - 3, fy + CANVAS_H - 2, 1, 5);
-    // Bottom-right
     ctx.fillRect(fx + CANVAS_W - 2, fy + CANVAS_H + 2, 5, 1);
     ctx.fillRect(fx + CANVAS_W + 2, fy + CANVAS_H - 2, 1, 5);
 
     ctx.drawImage(fbCanvas, fx, fy);
 
-    // Live Glowing Turtle Cursor
     if (showCursor) {
+      if (st.lastResult.finalMirrorX) {
+        // Subtle vertical symmetry guide & mirrored ghost cursor
+        ctx.fillStyle = "rgba(242, 193, 78, 0.24)";
+        for (let gy = 0; gy < CANVAS_H; gy += 4) {
+          ctx.fillRect(fx + 80, fy + gy, 1, 2);
+        }
+        drawMirrorGhost(
+          ctx,
+          fx + (CANVAS_W - st.lastResult.px),
+          fy + st.lastResult.py,
+          nowTs
+        );
+      }
       drawPixelTurtle(
         ctx,
         fx + st.lastResult.px,
@@ -642,21 +794,17 @@ async function main() {
         ? st.fullTrace[st.vmStep - 1].pc
         : -1;
 
-    drawMiniTurtleIcon(ctx, 5, 166);
+    drawMiniTurtleIcon(ctx, 5, 165);
     if (st.showFullCode) {
-      // 3-row syntax-colored window keeping activePc visible
-      const maxCols = 39; // chars per row (x=16..250 -> 39*6 = 234px)
-      const rows = ["", "", ""];
-      // Pack tokens into rows with metadata
+      const maxCols = 39;
       const rowTokens = [[], [], []];
-      // If program overflows 3 rows, slide window start near activePc
       let startPc = 0;
-      if (activePc > 18) startPc = Math.max(0, Math.min(activeProg.length - 15, activePc - 10));
+      if (activePc > 16) startPc = Math.max(0, Math.min(activeProg.length - 14, activePc - 9));
 
       let r = 0;
       let col = 0;
       for (let pc = startPc; pc < activeProg.length && r < 3; pc++) {
-        const txt = OP_HUD_NAMES[activeProg[pc]];
+        const txt = OP_HUD_NAMES[activeProg[pc]] || "NOP";
         const need = txt.length + (col > 0 ? 1 : 0);
         if (col + need > maxCols) {
           r++;
@@ -669,14 +817,14 @@ async function main() {
       }
 
       for (let rowIdx = 0; rowIdx < 3; rowIdx++) {
-        const y = 166 + rowIdx * 10;
+        const y = 165 + rowIdx * 10;
         for (const t of rowTokens[rowIdx]) {
           const isAct = t.pc === activePc;
           const cat = opCategory(t.op);
           let colHex = "#f8f8f8";
           if (isAct) colHex = "#20e8f8";
           else if (cat === "color") colHex = "#38d058";
-          else if (cat === "loop") colHex = "#f8c848";
+          else if (cat === "loop" || cat === "mirror" || t.op === 48) colHex = "#f8c848";
           else if (cat === "stack") colHex = "#a5b4fc";
           drawPixelText(
             ctx,
@@ -688,33 +836,42 @@ async function main() {
           );
         }
       }
-      void rows;
     } else {
-      // Compact active-opcode status bar
-      const opName = activePc >= 0 && activeProg[activePc] !== undefined ? OP_NAMES[activeProg[activePc]] : "READY";
-      drawPixelText(ctx, `PC:${String(Math.max(0, activePc)).padStart(2, "0")}`, 16, 174, "#707888");
-      drawPixelText(ctx, opName, 56, 174, "#20e8f8", "rgba(32, 232, 248, 0.2)");
+      const opName =
+        activePc >= 0 && activeProg[activePc] !== undefined
+          ? OP_NAMES[activeProg[activePc]]
+          : "READY";
+      drawPixelText(ctx, `PC:${String(Math.max(0, activePc)).padStart(2, "0")}`, 16, 173, "#707888");
+      drawPixelText(ctx, opName, 54, 173, "#20e8f8", "rgba(32, 232, 248, 0.2)");
       drawPixelText(
         ctx,
         `XY:(${String(st.lastResult.px).padStart(3, " ")},${String(st.lastResult.py).padStart(3, " ")})`,
-        118,
-        174,
+        122,
+        173,
         "#f8c848"
       );
-      drawPixelText(ctx, `SP:${st.lastResult.finalSp}`, 214, 174, "#a5b4fc");
+      drawPixelText(
+        ctx,
+        st.lastResult.finalMirrorX ? "MX:1" : "MX:0",
+        216,
+        173,
+        st.lastResult.finalMirrorX ? "#f8c848" : "#707888"
+      );
     }
 
     // Telemetry Row
     const llmSec = (st.llmElapsedMs / 1000).toFixed(2);
     const opLen = String(activeProg.length).padStart(2, "0");
     const stepStr = String(st.vmStep).padStart(3, "0");
-    drawPixelText(ctx, `LLM:${llmSec}S`, 8, 200, "#98a2b3");
-    drawPixelText(ctx, `OP:${opLen}`, 76, 200, "#f8f8f8");
-    drawPixelText(ctx, `ST:${stepStr}`, 116, 200, "#f8f8f8");
+    drawPixelText(ctx, `LLM:${llmSec}S`, 8, 199, "#98a2b3");
+    drawPixelText(ctx, `OP:${opLen}`, 76, 199, "#f8f8f8");
+    drawPixelText(ctx, `ST:${stepStr}`, 116, 199, "#f8f8f8");
 
     const badgeText =
       st.phase === "llm"
-        ? "WRITING"
+        ? st.llmSession.prefillPhase < 3
+          ? "PREFILL"
+          : "WRITING"
         : st.phase === "sketch"
         ? "SKETCH!"
         : st.phase === "scrub"
@@ -722,10 +879,10 @@ async function main() {
         : "READY!";
     const badgeColor =
       st.phase === "llm" ? "#20e8f8" : st.phase === "scrub" ? "#f8c848" : "#38d058";
-    drawPixelText(ctx, badgeText, 196, 200, badgeColor);
+    drawPixelText(ctx, badgeText, 196, 199, badgeColor);
 
     // Controls Hint Row
-    drawPixelText(ctx, "A:NEW L/R:ART <>:SD X:ASM Y:REP", 8, 212, "#6b768b");
+    drawPixelText(ctx, "A:GO L/R:SUBJ <>:SD SL:OOD X:ASM", 8, 211, "#6b768b");
   }
 
   // ---- Main Animation Loop ----
@@ -738,11 +895,13 @@ async function main() {
     if (st.model && st.phase === "llm") {
       st.llmAccumMs += dt;
       st.llmElapsedMs += dt;
-      // ~95ms per token matches authentic 21.47 MHz GSU-2 token streaming cadence
-      while (st.llmAccumMs >= 95 && !st.llmSession.done) {
-        st.llmAccumMs -= 95;
-        stepLlmSession(st.llmSession);
-        rebuildBytecodeChips();
+      // ~90ms per step matches authentic 21.47 MHz GSU-2 token streaming cadence
+      while (st.llmAccumMs >= 90 && !st.llmSession.done) {
+        st.llmAccumMs -= 90;
+        const tok = stepLlmSession(st.llmSession);
+        if (tok !== null) {
+          rebuildBytecodeChips();
+        }
         dirty = true;
       }
       if (st.llmSession.done) {
@@ -753,8 +912,7 @@ async function main() {
       }
     } else if (st.model && st.phase === "sketch") {
       st.sketchAccumMs += dt;
-      // Advance until next visible draw stroke (~90ms per stroke, brisk for loops)
-      const strokeDelay = st.fullTrace.length > 90 ? 38 : 90;
+      const strokeDelay = st.fullTrace.length > 90 ? 38 : 85;
       if (st.sketchAccumMs >= strokeDelay) {
         st.sketchAccumMs = 0;
         let stepped = 0;
@@ -770,7 +928,6 @@ async function main() {
         evaluateCurrentStep();
         dirty = true;
       } else {
-        // Keep turtle cursor pulsing smoothly
         dirty = true;
       }
     } else if (st.model && st.phase === "scrub") {
@@ -784,7 +941,6 @@ async function main() {
     requestAnimationFrame(tick);
   }
 
-  // ---- Tactile Button Flash Helper ----
   function flashBtn(el) {
     if (!el) return;
     el.classList.add("pressed");
@@ -794,29 +950,46 @@ async function main() {
   // ---- Control Actions ----
   function actionNewArt() {
     flashBtn(dom.padA);
-    startProgram(st.promptId, (st.seed + 257) & 0xffff);
+    hidePromptHint();
+    startFusion(st.subjId, st.elemId, st.formId, st.accId, (st.seed + 1) & 0xffff);
   }
 
-  function actionPrevPrompt() {
-    flashBtn(dom.padL);
-    const next = (st.promptId + PROMPT_META.length - 1) % PROMPT_META.length;
-    startProgram(next, PROMPT_META[next].defaultSeed);
-  }
-
-  function actionNextPrompt(btnEl = dom.padR) {
+  function actionCycleOod(btnEl = dom.btnTryOod) {
+    if (!st.model || !st.model.oodShowcase.length) return;
     flashBtn(btnEl);
-    const next = (st.promptId + 1) % PROMPT_META.length;
-    startProgram(next, PROMPT_META[next].defaultSeed);
+    hidePromptHint();
+    if (dom.promptInput) dom.promptInput.value = "";
+    st.oodCycleIdx = (st.oodCycleIdx + 1) % st.model.oodShowcase.length;
+    const item = st.model.oodShowcase[st.oodCycleIdx];
+    startFusion(item.subjId, item.elemId, item.formId, item.accId, item.seed, {
+      skipLlmStream: !st.realPace,
+    });
+  }
+
+  function actionSubjDelta(delta, btnEl) {
+    flashBtn(btnEl);
+    hidePromptHint();
+    if (dom.promptInput) dom.promptInput.value = "";
+    startFusion(st.subjId + delta, st.elemId, st.formId, st.accId, 0);
+  }
+
+  function actionElemDelta(delta, btnEl) {
+    flashBtn(btnEl);
+    hidePromptHint();
+    if (dom.promptInput) dom.promptInput.value = "";
+    startFusion(st.subjId, st.elemId + delta, st.formId, st.accId, 0);
   }
 
   function actionSeedDelta(delta, btnEl) {
     flashBtn(btnEl);
-    startProgram(st.promptId, (st.seed + delta) & 0xffff);
+    hidePromptHint();
+    startFusion(st.subjId, st.elemId, st.formId, st.accId, (st.seed + delta) & 0xffff);
   }
 
   function actionResetSeed() {
     flashBtn(dom.padB);
-    startProgram(st.promptId, PROMPT_META[st.promptId].defaultSeed);
+    hidePromptHint();
+    startFusion(st.subjId, st.elemId, st.formId, st.accId, 0);
   }
 
   function actionToggleCodeHud() {
@@ -838,7 +1011,7 @@ async function main() {
     if (!st.realPace) {
       if (st.phase === "llm") {
         while (!st.llmSession.done) stepLlmSession(st.llmSession);
-        st.llmElapsedMs = Math.round(st.llmSession.prog.length * 115);
+        st.llmElapsedMs = Math.round((st.llmSession.prog.length + 3) * 132);
         finishLlmAndStartSketch();
       } else if (st.phase === "sketch") {
         st.vmStep = st.fullTrace.length;
@@ -849,29 +1022,66 @@ async function main() {
     renderScreen(performance.now());
   }
 
-  // Bind Prompt Bar
-  promptBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = Number(btn.dataset.promptId);
-      startProgram(id, PROMPT_META[id].defaultSeed);
+  // ---- Free-Text Fusion Prompt Bar ----
+  dom.promptForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!st.model) return;
+    const raw = dom.promptInput.value.trim();
+    if (!raw) {
+      actionCycleOod(dom.btnTryOod);
+      return;
+    }
+    const parsed = parseFreeTextPrompt(
+      raw,
+      { subjId: st.subjId, elemId: st.elemId, formId: st.formId, accId: st.accId },
+      st.model
+    );
+    if (!parsed.matched) {
+      showPromptHint('Try phrases like "icy cat", "volcanic castle", "floral rocket", "cyber tree", or "cosmic owl".');
+      return;
+    }
+    hidePromptHint();
+    // Skip slow prefill stream on prompt submit so the user sees strokes right away!
+    startFusion(parsed.subjId, parsed.elemId, parsed.formId, parsed.accId, parsed.seed ?? 0, {
+      skipLlmStream: true,
     });
   });
 
-  // Bind SNES Controller
+  // ---- 4-Slot Composer Dropdowns ----
+  function onSlotChange() {
+    hidePromptHint();
+    if (dom.promptInput) dom.promptInput.value = "";
+    startFusion(
+      Number(dom.slotSubj.value),
+      Number(dom.slotElem.value),
+      Number(dom.slotForm.value),
+      Number(dom.slotAcc.value),
+      0
+    );
+  }
+  dom.slotSubj.addEventListener("change", onSlotChange);
+  dom.slotElem.addEventListener("change", onSlotChange);
+  dom.slotForm.addEventListener("change", onSlotChange);
+  dom.slotAcc.addEventListener("change", onSlotChange);
+
+  // ---- One-tap Try Unseen [OOD] ----
+  dom.btnTryOod.addEventListener("click", () => actionCycleOod(dom.btnTryOod));
+
+  // ---- Bind SNES Controller ----
   dom.padA.addEventListener("click", actionNewArt);
   dom.padB.addEventListener("click", actionResetSeed);
   dom.padX.addEventListener("click", actionToggleCodeHud);
   dom.padY.addEventListener("click", actionReplay);
-  dom.padL.addEventListener("click", actionPrevPrompt);
-  dom.padR.addEventListener("click", () => actionNextPrompt(dom.padR));
-  dom.padSelect.addEventListener("click", () => actionNextPrompt(dom.padSelect));
+  dom.padL.addEventListener("click", () => actionSubjDelta(-1, dom.padL));
+  dom.padR.addEventListener("click", () => actionSubjDelta(1, dom.padR));
+  dom.padSelect.addEventListener("click", () => actionCycleOod(dom.padSelect));
   dom.padStart.addEventListener("click", () => actionTogglePace());
   dom.padLeft.addEventListener("click", () => actionSeedDelta(-1, dom.padLeft));
   dom.padRight.addEventListener("click", () => actionSeedDelta(1, dom.padRight));
-  dom.padUp.addEventListener("click", () => actionSeedDelta(16, dom.padUp));
-  dom.padDown.addEventListener("click", () => actionSeedDelta(-16, dom.padDown));
+  dom.padUp.addEventListener("click", () => actionElemDelta(-1, dom.padUp));
+  dom.padDown.addEventListener("click", () => actionElemDelta(1, dom.padDown));
 
-  // Display Bar
+  // ---- Display Bar ----
   dom.btnPaceReal.addEventListener("click", () => actionTogglePace(true));
   dom.btnPaceInstant.addEventListener("click", () => actionTogglePace(false));
   dom.btnViewHud.addEventListener("click", () => {
@@ -889,7 +1099,7 @@ async function main() {
     syncModeButtons();
   });
 
-  // Scrubber Controls
+  // ---- Scrubber Controls ----
   dom.scrubber.addEventListener("input", () => {
     if (st.phase === "llm") return;
     st.vmStep = Number(dom.scrubber.value);
@@ -913,13 +1123,23 @@ async function main() {
     }
   });
 
-  // Keyboard shortcuts
+  // ---- Keyboard Shortcuts ----
   window.addEventListener("keydown", (e) => {
-    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (
+      e.target &&
+      (e.target.tagName === "INPUT" ||
+        e.target.tagName === "TEXTAREA" ||
+        e.target.tagName === "SELECT")
+    ) {
+      return;
+    }
     const k = e.key.toLowerCase();
-    if (k === "a" || e.key === "Enter") {
+    if (k === "a") {
       e.preventDefault();
       actionNewArt();
+    } else if (k === "o") {
+      e.preventDefault();
+      actionCycleOod(dom.btnTryOod);
     } else if (k === "y" || k === "r") {
       e.preventDefault();
       actionReplay();
@@ -931,10 +1151,10 @@ async function main() {
       actionResetSeed();
     } else if (k === "q") {
       e.preventDefault();
-      actionPrevPrompt();
+      actionSubjDelta(-1, dom.padL);
     } else if (k === "e") {
       e.preventDefault();
-      actionNextPrompt(dom.padR);
+      actionSubjDelta(1, dom.padR);
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
       actionSeedDelta(-1, dom.padLeft);
@@ -943,20 +1163,17 @@ async function main() {
       actionSeedDelta(1, dom.padRight);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      actionSeedDelta(16, dom.padUp);
+      actionElemDelta(-1, dom.padUp);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      actionSeedDelta(-16, dom.padDown);
+      actionElemDelta(1, dom.padDown);
     } else if (e.key === " ") {
       e.preventDefault();
       actionTogglePace();
-    } else if (k >= "1" && k <= "6") {
-      const idx = Number(k) - 1;
-      startProgram(idx, PROMPT_META[idx].defaultSeed);
     }
   });
 
-  // Architecture Tabs [ Visual Pipeline | Inside the Assembly ]
+  // ---- Architecture Tabs [ Visual Pipeline | Inside the Assembly ] ----
   function setArchTab(tabName) {
     const isVisual = tabName === "visual";
     dom.archTabs.forEach((btn) => {
@@ -976,7 +1193,7 @@ async function main() {
 
   syncModeButtons();
 
-  // Load real trained weights directly in the browser
+  // ---- Load v3 weights directly in the browser ----
   try {
     const resp = await fetch("./ml/out/turtle_llm.bin");
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -987,8 +1204,18 @@ async function main() {
     explainer.setModel(st.model);
     codeTour.setModel(st.model);
 
-    // Boot straight into Castle sketching stroke-by-stroke so the screen is immediately alive!
-    startProgram(0, 0, { skipLlmStream: true });
+    // Boot straight into showcase #0 (CAT + ICE · CHIBI · SHARDS) sketching live!
+    const first = st.model.oodShowcase[0] || {
+      subjId: 0,
+      elemId: 1,
+      formId: 1,
+      accId: 2,
+      seed: 0,
+    };
+    st.oodCycleIdx = 0;
+    startFusion(first.subjId, first.elemId, first.formId, first.accId, first.seed, {
+      skipLlmStream: true,
+    });
     requestAnimationFrame(tick);
   } catch (err) {
     dom.loading.textContent = `Could not load turtle_llm.bin (${err.message})`;

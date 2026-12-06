@@ -1,16 +1,21 @@
 /**
- * Visual Pipeline & Interactive Loop/Branch Expansion Explorer
- * for SNES SuperFX AI Turtle.
+ * Visual Pipeline & Interactive Mirror/Branch/Loop Explorer
+ * for SNES SuperFX AI Turtle v3 (4-Slot Conceptual Fusion + MIRROR_X).
  */
 
 import {
   CANVAS_W,
   CANVAS_H,
-  PROMPT_META,
+  MAX_VM_STEPS,
+  SUBJECT_NAMES,
+  SUBJECT_LABELS,
+  ELEMENT_NAMES,
+  ELEMENT_LABELS,
+  FORM_HUD_NAMES,
+  ACCENT_NAMES,
   OP_NAMES,
   OP_HUD_NAMES,
   opCategory,
-  generateProgram,
   executeTurtle,
   renderFbToImageData,
   createLlmSession,
@@ -53,7 +58,6 @@ export function createTurtleExplainer() {
   const meta2 = document.getElementById("pipe-meta-2");
   const meta3 = document.getElementById("pipe-meta-3");
 
-  // Loop & Branch Expansion Explorer elements
   const expPresetWrap = document.getElementById("exp-preset-pills");
   const expRatioSummary = document.getElementById("exp-ratio-summary");
   const expRatioMult = document.getElementById("exp-ratio-mult");
@@ -66,87 +70,109 @@ export function createTurtleExplainer() {
   const expReadout = document.getElementById("exp-readout");
 
   if (!pipePillsEl || !c0 || !c2 || !c3 || !expCanvas) {
-    return { setModel() {}, setPrompt() {}, setVisible() {} };
+    return { setModel() {}, setVisible() {} };
   }
 
   const st = {
     model: null,
     visible: true,
-    pipePrompt: 0,
-    expPrompt: 5, // Mandala default (30 -> 142!)
+    pipeIdx: 0, // index into model.oodShowcase[0..5]
+    expIdx: 2,  // default: ROCKET+FLORAL (53B -> 102 steps with REP_8 + MIRROR_X!)
     expProg: [],
     expTrace: [],
+    expElemId: 4,
     expStep: 0,
     expPlaying: true,
     expAccumMs: 0,
     lastTs: 0,
     rafId: 0,
     cache: new Map(),
+    pipeBtns: [],
   };
 
-  // Build pipeline subject pills
-  pipePillsEl.innerHTML = PROMPT_META.map(
-    (p, i) =>
-      `<button type="button" class="seg-btn${i === 0 ? " active" : ""}" data-pipe-p="${p.id}">${p.label}</button>`
-  ).join("");
+  function buildPipePills() {
+    if (!st.model || !st.model.oodShowcase.length) return;
+    const headline = st.model.oodShowcase.slice(0, 6);
+    pipePillsEl.innerHTML = headline
+      .map(
+        (item, i) =>
+          `<button type="button" class="seg-btn${i === st.pipeIdx ? " active" : ""}" data-pipe-idx="${i}">${SUBJECT_LABELS[item.subjId]}+${ELEMENT_LABELS[item.elemId]}</button>`
+      )
+      .join("");
 
-  const pipeBtns = Array.from(pipePillsEl.querySelectorAll("[data-pipe-p]"));
-  pipeBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      st.pipePrompt = Number(btn.dataset.pipeP);
-      syncPipePills();
-      renderPipeline();
-    });
-  });
-
-  function syncPipePills() {
-    pipeBtns.forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.pipeP) === st.pipePrompt);
+    st.pipeBtns = Array.from(pipePillsEl.querySelectorAll("[data-pipe-idx]"));
+    st.pipeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        st.pipeIdx = Number(btn.dataset.pipeIdx);
+        syncPipePills();
+        renderPipeline();
+      });
     });
   }
 
-  function getCachedPromptData(promptId) {
-    if (st.cache.has(promptId)) return st.cache.get(promptId);
-    const seed = PROMPT_META[promptId].defaultSeed;
-    const session = createLlmSession(st.model, promptId, seed);
+  function syncPipePills() {
+    st.pipeBtns.forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.pipeIdx) === st.pipeIdx);
+    });
+  }
+
+  function getCachedShowcaseData(idx) {
+    if (st.cache.has(idx)) return st.cache.get(idx);
+    const item = st.model.oodShowcase[idx] || st.model.oodShowcase[0];
+    const session = createLlmSession(
+      st.model,
+      item.subjId,
+      item.elemId,
+      item.formId,
+      item.accId,
+      item.seed
+    );
     while (!session.done) {
       stepLlmSession(session);
     }
     const prog = session.prog;
-    const vm = executeTurtle(prog, st.model.dxQ6, st.model.dyQ6, 512, true);
+    const vm = executeTurtle(prog, st.model.dxQ6, st.model.dyQ6, MAX_VM_STEPS, true);
     const data = {
-      promptId,
-      seed,
+      item,
       prog,
       vm,
       h: session.h.map((arr) => new Int8Array(arr)),
     };
-    st.cache.set(promptId, data);
+    st.cache.set(idx, data);
     return data;
   }
 
   function renderPipeline() {
-    if (!st.model) return;
-    const data = getCachedPromptData(st.pipePrompt);
-    const pm = PROMPT_META[st.pipePrompt];
-    const palHex = st.model.palettesHex[st.pipePrompt];
-    const palRgb = st.model.palettesRgb[st.pipePrompt];
+    if (!st.model || !st.model.oodShowcase.length) return;
+    const data = getCachedShowcaseData(st.pipeIdx);
+    const { item } = data;
+    const palHex = st.model.palettesHex[item.elemId];
+    const palRgb = st.model.palettesRgb[item.elemId];
 
-    // Stage 01: Prompt Embedding + 3-Layer MinGRU Hidden State Heatmap
-    meta0.textContent = `<${pm.name}> · 288 B`;
+    // Stage 01: 4-Token Prompt Prefill + 3-Layer MinGRU Hidden State Heatmap
+    meta0.textContent = "4 tokens · 288 B";
     const ctx0 = c0.getContext("2d");
     ctx0.fillStyle = "#080b12";
     ctx0.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    // Header badge
     ctx0.fillStyle = "#f2c14e";
-    ctx0.font = "bold 9px ui-monospace, monospace";
-    ctx0.fillText(`PROMPT: <${pm.name}>`, 8, 15);
-    ctx0.fillStyle = "#6b768b";
-    ctx0.font = "8px ui-monospace, monospace";
-    ctx0.fillText("3-layer MinGRU SRAM state", 8, 26);
+    ctx0.font = "bold 8px ui-monospace, monospace";
+    ctx0.fillText(
+      `${SUBJECT_NAMES[item.subjId]}+${ELEMENT_NAMES[item.elemId]}`,
+      7,
+      13
+    );
+    ctx0.fillStyle = "#20e8f8";
+    ctx0.fillText("[OOD]", 126, 13);
 
-    // Draw 3 layers of 96 int8 neurons (each 24×4 grid strip)
+    ctx0.fillStyle = "#98a2b3";
+    ctx0.font = "7.5px ui-monospace, monospace";
+    ctx0.fillText(
+      `→ ${FORM_HUD_NAMES[item.formId]} → ${ACCENT_NAMES[item.accId]} (4-tok)`,
+      7,
+      24
+    );
+
     for (let l = 0; l < 3; l++) {
       const yBase = 34 + l * 30;
       ctx0.fillStyle = "#98a2b3";
@@ -171,21 +197,21 @@ export function createTurtleExplainer() {
       }
     }
 
-    // Stage 02: Compact Bytecode Program
+    // Stage 02: Compact 56-Opcode Bytecode Program
     meta1.textContent = `${data.prog.length} bytes`;
     codeBox1.innerHTML = data.prog
       .map((op) => {
         const cat = opCategory(op);
         let cls = "";
         if (cat === "color") cls = "stage-tok-col";
-        else if (cat === "loop") cls = "stage-tok-loop";
+        else if (cat === "loop" || cat === "mirror") cls = "stage-tok-loop";
         else if (cat === "stack") cls = "stage-tok-stack";
         else if (cat === "shape") cls = "stage-tok-shape";
         return `<span class="${cls}">${OP_HUD_NAMES[op]}</span>`;
       })
       .join("");
 
-    // Stage 03: Q10.6 Turtle Vector Paths (wireframe lines, dashed JMPs, indigo PUSH nodes)
+    // Stage 03: Q10.6 Turtle Vector Paths + x=80 Mirror Axis
     meta2.textContent = `${data.vm.vmSteps} VM steps`;
     const ctx2 = c2.getContext("2d");
     ctx2.fillStyle = "#080b12";
@@ -205,22 +231,35 @@ export function createTurtleExplainer() {
     }
     ctx2.stroke();
 
+    // Dashed vertical MIRROR_X axis at x=80
+    ctx2.strokeStyle = "rgba(242, 193, 78, 0.35)";
+    ctx2.setLineDash([3, 3]);
+    ctx2.beginPath();
+    ctx2.moveTo(80.5, 0);
+    ctx2.lineTo(80.5, CANVAS_H);
+    ctx2.stroke();
+    ctx2.setLineDash([]);
+
     let prevX = 80;
     let prevY = 64;
     for (const step of data.vm.trace) {
       const op = step.op;
       if (op <= 4) {
-        // FWD line
         ctx2.strokeStyle = "#20e8f8";
         ctx2.lineWidth = 1.2;
-        ctx2.setLineDash([]);
         ctx2.beginPath();
         ctx2.moveTo(prevX + 0.5, prevY + 0.5);
         ctx2.lineTo(step.px + 0.5, step.py + 0.5);
         ctx2.stroke();
+        if (step.mirrorX) {
+          ctx2.strokeStyle = "rgba(242, 193, 78, 0.65)";
+          ctx2.beginPath();
+          ctx2.moveTo(CANVAS_W - prevX + 0.5, prevY + 0.5);
+          ctx2.lineTo(CANVAS_W - step.px + 0.5, step.py + 0.5);
+          ctx2.stroke();
+        }
       } else if (op <= 8) {
-        // Pen-up JMP dashed vector
-        ctx2.strokeStyle = "rgba(242, 193, 78, 0.45)";
+        ctx2.strokeStyle = "rgba(242, 193, 78, 0.35)";
         ctx2.lineWidth = 1;
         ctx2.setLineDash([2, 2]);
         ctx2.beginPath();
@@ -229,24 +268,28 @@ export function createTurtleExplainer() {
         ctx2.stroke();
         ctx2.setLineDash([]);
       } else if (op === 22) {
-        // PUSH anchor dot
         ctx2.fillStyle = "#8b80f9";
         ctx2.beginPath();
-        ctx2.arc(step.px + 0.5, step.py + 0.5, 2.5, 0, Math.PI * 2);
+        ctx2.arc(step.px + 0.5, step.py + 0.5, 2.3, 0, Math.PI * 2);
         ctx2.fill();
-      } else if (op >= 24 && op <= 34) {
-        // Shape anchor ring
+      } else if ((op >= 24 && op <= 34) || (op >= 50 && op <= 53) || op === 55) {
         ctx2.strokeStyle = palHex[8 + step.colIdx];
         ctx2.lineWidth = 1;
         ctx2.beginPath();
-        ctx2.arc(step.px + 0.5, step.py + 0.5, 3.2, 0, Math.PI * 2);
+        ctx2.arc(step.px + 0.5, step.py + 0.5, 3.0, 0, Math.PI * 2);
         ctx2.stroke();
+        if (step.mirrorX) {
+          ctx2.beginPath();
+          ctx2.arc(CANVAS_W - step.px + 0.5, step.py + 0.5, 3.0, 0, Math.PI * 2);
+          ctx2.stroke();
+        }
       }
       prevX = step.px;
       prevY = step.py;
     }
+
     // Home crosshair
-    ctx2.strokeStyle = "rgba(52, 211, 153, 0.65)";
+    ctx2.strokeStyle = "rgba(52, 211, 153, 0.7)";
     ctx2.beginPath();
     ctx2.moveTo(76, 64.5);
     ctx2.lineTo(85, 64.5);
@@ -262,33 +305,38 @@ export function createTurtleExplainer() {
     ctx3.putImageData(img3, 0, 0);
   }
 
-  // ---- Interactive Loop & Branch Expansion Explorer ----
-  const expPresetBtns = Array.from(expPresetWrap.querySelectorAll("[data-exp-prompt]"));
+  // ---- Interactive Mirror, Branch & Loop Explorer ----
+  const expPresetBtns = Array.from(expPresetWrap.querySelectorAll("[data-exp-idx]"));
   expPresetBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      st.expPrompt = Number(btn.dataset.expPrompt);
+      st.expIdx = Number(btn.dataset.expIdx);
       expPresetBtns.forEach((b) =>
-        b.classList.toggle("active", Number(b.dataset.expPrompt) === st.expPrompt)
+        b.classList.toggle("active", Number(b.dataset.expIdx) === st.expIdx)
       );
       loadExpProgram();
     });
   });
 
   function loadExpProgram() {
-    if (!st.model) return;
-    const data = getCachedPromptData(st.expPrompt);
+    if (!st.model || !st.model.oodShowcase.length) return;
+    const data = getCachedShowcaseData(st.expIdx);
     st.expProg = data.prog;
     st.expTrace = data.vm.trace;
-    st.expStep = Math.min(Math.round(st.expTrace.length * 0.55), st.expTrace.length);
+    st.expElemId = data.item.elemId;
+    st.expStep = Math.min(Math.round(st.expTrace.length * 0.58), st.expTrace.length);
     expRange.max = String(st.expTrace.length);
     expRange.value = String(st.expStep);
 
+    const mirrorSteps = st.expTrace.filter((t) => t.mirrorX === 1).length;
     const ratio = (st.expTrace.length / Math.max(1, st.expProg.length)).toFixed(1);
     expRatioSummary.textContent = `${st.expProg.length} bytecode bytes → ${st.expTrace.length} executed steps`;
-    expRatioMult.textContent = `${ratio}× expansion`;
+    expRatioMult.textContent =
+      st.expTrace.length > st.expProg.length
+        ? `${ratio}× loop expansion`
+        : `${mirrorSteps} mirrored steps`;
 
-    // Classify which source PCs belong inside REP loops or PUSH/POP branches
     let inLoop = false;
+    let inMirror = false;
     let pushDepth = 0;
     expSourceTokens.innerHTML = st.expProg
       .map((op, pc) => {
@@ -296,11 +344,13 @@ export function createTurtleExplainer() {
         const isRepEnd = op === 39;
         const isPush = op === 22;
         const isPop = op === 23;
+        const isMirror = op === 54;
         if (isRepStart) inLoop = true;
         if (isPush) pushDepth++;
+        if (isMirror) inMirror = !inMirror;
 
         const cls = ["exp-tok"];
-        if (inLoop) cls.push("in-loop");
+        if (inLoop || isMirror || inMirror) cls.push("in-loop");
         else if (pushDepth > 0 || isPop) cls.push("in-branch");
 
         const html = `<span class="${cls.join(" ")}" data-exp-pc="${pc}">${OP_NAMES[op]}</span>`;
@@ -321,7 +371,7 @@ export function createTurtleExplainer() {
     expStepCount.textContent = `${stepIdx} / ${st.expTrace.length}`;
 
     const vm = executeTurtle(st.expProg, st.model.dxQ6, st.model.dyQ6, stepIdx, false);
-    const palRgb = st.model.palettesRgb[st.expPrompt];
+    const palRgb = st.model.palettesRgb[st.expElemId];
 
     const ctx = expCanvas.getContext("2d");
     const img = ctx.createImageData(CANVAS_W, CANVAS_H);
@@ -329,19 +379,24 @@ export function createTurtleExplainer() {
     ctx.putImageData(img, 0, 0);
 
     if (stepIdx > 0 && stepIdx < st.expTrace.length) {
+      if (vm.finalMirrorX) {
+        ctx.fillStyle = "rgba(242, 193, 78, 0.32)";
+        for (let gy = 0; gy < CANVAS_H; gy += 4) {
+          ctx.fillRect(80, gy, 1, 2);
+        }
+      }
       drawTurtleMarker(ctx, vm.px, vm.py, vm.finalAng);
     }
 
     const activeEntry = stepIdx > 0 ? st.expTrace[stepIdx - 1] : null;
     const activePc = activeEntry ? activeEntry.pc : -1;
 
-    // Highlight active source PC
     const tokEls = expSourceTokens.querySelectorAll("[data-exp-pc]");
     tokEls.forEach((el) => {
       el.classList.toggle("is-pc", Number(el.dataset.expPc) === activePc);
     });
 
-    // Draw unrolled execution timeline bar
+    // Unrolled timeline bar
     const tCtx = expTimelineCanvas.getContext("2d");
     const tw = expTimelineCanvas.width;
     const th = expTimelineCanvas.height;
@@ -354,7 +409,7 @@ export function createTurtleExplainer() {
       const tr = st.expTrace[i];
       const past = i < stepIdx;
       let fill = past ? "rgba(52, 211, 153, 0.72)" : "rgba(152, 162, 179, 0.22)";
-      if (tr.loopActive) {
+      if (tr.loopActive || tr.mirrorX) {
         fill = past ? "rgba(242, 193, 78, 0.9)" : "rgba(242, 193, 78, 0.28)";
       } else if (tr.stack.length > 0) {
         fill = past ? "rgba(139, 128, 249, 0.88)" : "rgba(139, 128, 249, 0.28)";
@@ -363,27 +418,23 @@ export function createTurtleExplainer() {
       tCtx.fillStyle = fill;
       tCtx.fillRect(i * barW, th - h - 2, Math.max(1, barW - 0.6), h);
     }
-    // Current playhead
     const headX = (stepIdx / n) * tw;
     tCtx.fillStyle = "#20e8f8";
     tCtx.fillRect(Math.max(0, headX - 1), 0, 2, th);
 
-    // Readout
     if (activeEntry) {
-      const loopTxt = activeEntry.loopActive
-        ? `Pass ${activeEntry.loopTotal - activeEntry.loopRem + 1} / ${activeEntry.loopTotal}`
-        : "Idle";
+      const mirTxt = activeEntry.mirrorX ? "ON" : "OFF";
       expReadout.innerHTML = `
         <span>PC: <strong class="cyan">#${String(activeEntry.pc).padStart(2, "0")}</strong></span>
         <span>Op: <strong>${OP_NAMES[activeEntry.op]}</strong></span>
-        <span>Loop: <strong class="gold">${loopTxt}</strong></span>
+        <span>Mirror: <strong class="${activeEntry.mirrorX ? "gold" : ""}">${mirTxt}</strong></span>
         <span>Stack: <strong>${activeEntry.stack.length} / 4</strong></span>
       `;
     } else {
       expReadout.innerHTML = `
         <span>PC: <strong class="cyan">#00</strong></span>
         <span>Op: <strong>Ready</strong></span>
-        <span>Loop: <strong class="gold">Idle</strong></span>
+        <span>Mirror: <strong>OFF</strong></span>
         <span>Stack: <strong>0 / 4</strong></span>
       `;
     }
@@ -411,7 +462,7 @@ export function createTurtleExplainer() {
 
     if (st.expPlaying && st.expTrace.length > 0) {
       st.expAccumMs += dt;
-      const stepDelay = st.expStep >= st.expTrace.length ? 900 : 75;
+      const stepDelay = st.expStep >= st.expTrace.length ? 900 : 80;
       if (st.expAccumMs >= stepDelay) {
         st.expAccumMs = 0;
         st.expStep = st.expStep >= st.expTrace.length ? 0 : st.expStep + 1;
@@ -425,17 +476,13 @@ export function createTurtleExplainer() {
     setModel(model) {
       st.model = model;
       st.cache.clear();
+      buildPipePills();
       renderPipeline();
       loadExpProgram();
       if (st.visible && !st.rafId) {
         st.lastTs = 0;
         st.rafId = requestAnimationFrame(tick);
       }
-    },
-    setPrompt(promptId) {
-      st.pipePrompt = promptId;
-      syncPipePills();
-      renderPipeline();
     },
     setVisible(vis) {
       st.visible = Boolean(vis);
