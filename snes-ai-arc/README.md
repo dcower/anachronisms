@@ -46,6 +46,13 @@ On-chip execution-guided test-time search recovers **141 held-out puzzles** that
 - **REPL execution feedback + zero-division math**: After every generated instruction, the SuperFX applies the op to both examples in cart SRAM and re-encodes the updated intermediate grids so the neural network sees the exact effect of its own code before picking the next instruction. Every feature, ternary dot product (`FMULT; ROL`), MinGRU gate (`UMULT` + `HIB`), and Top-8 Galois LFSR sample runs in pure integer arithmetic with zero floating-point ops and zero division.
 - **16-bit Mode 1 multi-grid UI on the 65C816**: The 3.58 MHz Ricoh 5A22 renders all six beveled `6×6` 4bpp tile grids (`EX1`, `EX2`, and `TEST → AI OUT`), live `PASS`/`FAIL` badges, score progress bar, live candidate bytecode pipeline, multi-try history strip, animated OAM edit cursor and search sparks, and pixel-art SNES button keycaps.
 
+## Interactive Browser Demo
+
+Open [`index.html`](index.html) over any local static server (for example `python3 -m http.server` from the repo root, then visit `/snes-ai-arc/`) to run the exact `ml/out/arc_llm.bin` synthesizer and 28-opcode Grid-DSL VM directly in your browser:
+
+- **Live `6×6` Grid Editor & Best-of-12 Search Trace**: Cycle all 12 built-in held-out compositions, click any Demo or Test Input cell to paint your own custom puzzle, and press **Solve (`A`)** to watch every candidate attempt (`pass@1` vs `pass@k` rescue) verify on-chip in real time.
+- **Visual Pipeline & Assembly Walkthrough**: Explore the 45.7% → 73.7% (`+28.0%`) test-time search lift, experiment with all 28 Grid-DSL opcodes in a live `6×6` sandbox, and step through verbatim SuperFX GSU-2 assembly from [`rom/src/gsu_arc.asm`](rom/src/gsu_arc.asm).
+
 ## Building & Running
 
 Requires [`asar`](https://github.com/RPGHacker/asar) and [`uv`](https://docs.astral.sh/uv/).

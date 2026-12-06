@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Execution-Verified Mini-ARC Program Synthesis on a 1993 SNES</title>
+  <meta name="description" content="A 1993 SNES SuperFX cartridge running a 1.58-bit neural program synthesizer with on-chip Best-of-12 execution-verified test-time search on unseen Mini-ARC grid puzzles." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1122' stroke='%2328dcff' stroke-width='2'/%3E%3Crect x='6' y='6' width='8' height='8' rx='1.5' fill='%2328dcff'/%3E%3Crect x='18' y='6' width='8' height='8' rx='1.5' fill='%23f8cc28'/%3E%3Crect x='6' y='18' width='8' height='8' rx='1.5' fill='%23f8486c'/%3E%3Crect x='18' y='18' width='8' height='8' rx='1.5' fill='%2334d399'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">FX</span>
+        <span>SNES AI ARC</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#viewport">Live Demo</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#cartridge">Real Hardware</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link hide-sm-pill" href="../snes-ai-turtle/">
+          <span>SNES AI Turtle</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link" href="../hub/">
+          <span>All Demos</span>
+        </a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Live Mini-ARC Handheld Deck + Best-of-12 Search Trace -->
+    <section class="hero" id="viewport">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">SuperFX GSU-2 · 1993 · Best-of-12 Test-Time Search</div>
+            <h1>Execution-Verified ARC Solver on a 1993 SNES</h1>
+            <p class="hero-sub">
+              Inside a 128&nbsp;KB SuperFX cartridge sits a 57.6&nbsp;KB 1.58-bit neural program synthesizer
+              with zero stored answers. Given two <code>6&times;6</code> Input &rarr; Output examples, it
+              writes 28-opcode Grid-DSL bytecode one step at a time, executes every candidate live on-chip,
+              rejects anything under <strong>72/72</strong> exact cell match, and applies the first verified
+              program to the unseen Test Input. Click any cell to paint your own puzzle and press <strong>Solve (A)</strong>.
+            </p>
+          </div>
+
+          <!-- Cohesive Handheld Console Unit: Puzzle Selector + Interactive 6x6 Multi-Grid Screen + Docked SNES Pad -->
+          <div class="handheld">
+            <div class="puzzle-toolbar">
+              <label class="puzzle-select-wrap">
+                <span class="slot-lbl">Held-Out Puzzle</span>
+                <select class="puzzle-select" id="puzzle-select" aria-label="Select Mini-ARC puzzle"></select>
+              </label>
+              <div class="puzzle-actions">
+                <button type="button" class="toolbar-btn" id="btn-edit-mode" aria-pressed="false" title="Toggle live 6×6 grid editor (B)">
+                  <span>Edit (B)</span>
+                </button>
+                <button type="button" class="toolbar-btn toolbar-btn-primary" id="btn-solve-now" title="Run on-chip Best-of-12 search (A)">
+                  <span>Solve (A)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Compact 4-Color ARC Brush Bar (always one click away for direct grid painting) -->
+            <div class="editor-bar" id="editor-bar" aria-label="6×6 Grid paint palette">
+              <div class="brush-group" role="group" aria-label="ARC paint color">
+                <span class="brush-lbl" id="editor-hint-lbl">Click any grid cell to paint:</span>
+                <button type="button" class="brush-btn" data-color="0" aria-pressed="false" title="Empty (0)">
+                  <span class="brush-dot c0"></span><span>0</span>
+                </button>
+                <button type="button" class="brush-btn active" data-color="1" aria-pressed="true" title="Cyan (1)">
+                  <span class="brush-dot c1"></span><span>1</span>
+                </button>
+                <button type="button" class="brush-btn" data-color="2" aria-pressed="false" title="Gold (2)">
+                  <span class="brush-dot c2"></span><span>2</span>
+                </button>
+                <button type="button" class="brush-btn" data-color="3" aria-pressed="false" title="Coral (3)">
+                  <span class="brush-dot c3"></span><span>3</span>
+                </button>
+              </div>
+              <div class="editor-tools">
+                <button type="button" class="mini-tool-btn" id="btn-custom-tmpl" title="Load a fresh custom starter puzzle">Custom Preset</button>
+                <button type="button" class="mini-tool-btn" id="btn-clear-grid" title="Clear active 6×6 grid (START in Edit Mode)">Clear Grid</button>
+              </div>
+            </div>
+
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="arc-screen" id="arc-screen">
+                  <!-- Top Cyberdeck Status Bar -->
+                  <div class="arc-hud-top">
+                    <div class="arc-hud-id">
+                      <span class="arc-chip-tag">SUPERFX2</span>
+                      <span class="arc-puz-name" id="hud-puz-name">OOD-3OP#01</span>
+                    </div>
+                    <div class="arc-hud-status is-idle" id="hud-status-badge">LOADING…</div>
+                  </div>
+
+                  <!-- 3 Pairs of Interactive Beveled 6x6 Grids -->
+                  <div class="arc-pairs-grid">
+                    <!-- Demo 1 -->
+                    <div class="arc-pair-card" id="pair-card-ex1">
+                      <div class="arc-pair-head">
+                        <span class="arc-pair-title">DEMO 1</span>
+                        <span class="arc-pair-score" id="score-ex1">— / 36</span>
+                      </div>
+                      <div class="arc-pair-body">
+                        <div class="arc-grid-col" data-grid-key="ex1In">
+                          <div class="arc-grid-lbl">IN</div>
+                          <div class="arc-grid" id="grid-ex1In" data-grid-key="ex1In" role="grid" aria-label="Demo 1 Input 6 by 6 grid"></div>
+                        </div>
+                        <div class="arc-arrow" aria-hidden="true">→</div>
+                        <div class="arc-grid-col" data-grid-key="ex1Out">
+                          <div class="arc-grid-lbl">OUT</div>
+                          <div class="arc-grid" id="grid-ex1Out" data-grid-key="ex1Out" role="grid" aria-label="Demo 1 Output 6 by 6 grid"></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Demo 2 -->
+                    <div class="arc-pair-card" id="pair-card-ex2">
+                      <div class="arc-pair-head">
+                        <span class="arc-pair-title">DEMO 2</span>
+                        <span class="arc-pair-score" id="score-ex2">— / 36</span>
+                      </div>
+                      <div class="arc-pair-body">
+                        <div class="arc-grid-col" data-grid-key="ex2In">
+                          <div class="arc-grid-lbl">IN</div>
+                          <div class="arc-grid" id="grid-ex2In" data-grid-key="ex2In" role="grid" aria-label="Demo 2 Input 6 by 6 grid"></div>
+                        </div>
+                        <div class="arc-arrow" aria-hidden="true">→</div>
+                        <div class="arc-grid-col" data-grid-key="ex2Out">
+                          <div class="arc-grid-lbl">OUT</div>
+                          <div class="arc-grid" id="grid-ex2Out" data-grid-key="ex2Out" role="grid" aria-label="Demo 2 Output 6 by 6 grid"></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Unseen Test Pair -->
+                    <div class="arc-pair-card is-test" id="pair-card-test">
+                      <div class="arc-pair-head">
+                        <span class="arc-pair-title">TEST PAIR</span>
+                        <span class="arc-pair-score cyan" id="score-test">AI OUT</span>
+                      </div>
+                      <div class="arc-pair-body">
+                        <div class="arc-grid-col" data-grid-key="testIn">
+                          <div class="arc-grid-lbl">TEST IN</div>
+                          <div class="arc-grid" id="grid-testIn" data-grid-key="testIn" role="grid" aria-label="Test Input 6 by 6 grid"></div>
+                        </div>
+                        <div class="arc-arrow cyan" aria-hidden="true">⇒</div>
+                        <div class="arc-grid-col is-readonly">
+                          <div class="arc-grid-lbl cyan" id="lbl-testOut">AI OUT</div>
+                          <div class="arc-grid is-output" id="grid-testOut" role="grid" aria-label="AI Predicted Test Output 6 by 6 grid"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Live Synthesized Bytecode Bar inside Screen -->
+                  <div class="arc-hud-code" id="arc-hud-code">
+                    <span class="arc-code-prefix" id="hud-code-prefix">CODE</span>
+                    <div class="arc-code-ops" id="hud-code-ops"></div>
+                  </div>
+
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="loading-overlay" id="loading-overlay">Loading arc_llm.bin (57.6 KB)…</div>
+                </div>
+              </div>
+
+              <!-- Docked SNES Controller (exact symmetric 108×108 / 96×96 layout) -->
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Previous Puzzle (L) / Previous Grid in Edit Mode">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl" id="lbl-pad-l">Prev Puz</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Next Puzzle (R) / Next Grid in Edit Mode">
+                    <span class="bumper-lbl" id="lbl-pad-r">Next Puz</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad grid edit cursor">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" aria-label="Cursor up" title="Cursor Up (↑)">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" aria-label="Cursor left" title="Cursor Left (←)">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" aria-label="Cursor right" title="Cursor Right (→)">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" aria-label="Cursor down" title="Cursor Down (↓)">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Next Built-In Puzzle (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl" id="pad-start" title="New LFSR Seed & Re-Search (START) / Clear Grid in Edit Mode">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="Face buttons">
+                    <button type="button" class="face-btn face-x" id="pad-x" title="Step / Toggle Bytecode Execution Trace (X)">X</button>
+                    <button type="button" class="face-btn face-y" id="pad-y" title="Step Candidate Search Trace (Y) / Paint Cell in Edit Mode">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Run Best-of-12 Execution-Verified Search (A)">A</button>
+                    <button type="button" class="face-btn face-b" id="pad-b" title="Toggle Live 6×6 Grid Editor (B)">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend" id="pad-legend">
+                  <span><strong>A</strong> Solve</span>
+                  <span><strong>Y</strong> Step Try</span>
+                  <span><strong>B</strong> Edit</span>
+                  <span><strong>X</strong> Step Code</span>
+                  <span><strong>L/R</strong> Puzzle</span>
+                  <span><strong>STA</strong> Seed+1</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <div class="segmented" role="group" aria-label="Search animation pace">
+                <button type="button" class="seg-btn active" id="btn-pace-anim">Live Search</button>
+                <button type="button" class="seg-btn" id="btn-pace-instant">Instant</button>
+              </div>
+
+              <button type="button" class="toggle-chip" id="btn-seed-bump" title="Advance LFSR seed and re-run search (START)">
+                <span>Seed</span>
+                <strong class="mono" id="hud-seed-val">0xB7B3</strong>
+              </button>
+
+              <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                <span class="toggle-dot"></span>
+                <span>Scanlines</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Left Meta Column: Live Best-of-12 Search Trace Panel + Bytecode Stepper -->
+          <div class="hero-meta">
+            <div class="panel trace-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Best-of-12 Search Trace</h2>
+                <span class="rescue-pill" id="trace-rescue-pill">pass@k</span>
+              </div>
+
+              <div class="trace-summary-bar" id="trace-summary-bar">
+                <span id="trace-summary-text">Waiting for model…</span>
+                <span class="mono" id="trace-try-count">0 / 12</span>
+              </div>
+
+              <div class="trace-list" id="trace-list" role="listbox" aria-label="Candidate programs proposed by the 1.58-bit MinGRU"></div>
+
+              <div class="trace-foot-note" id="trace-foot-note">
+                Click any candidate row or press <kbd>Y</kbd> to compare its Demo&nbsp;1 / Demo&nbsp;2 outputs and cell mismatches on screen.
+              </div>
+            </div>
+
+            <div class="panel step-panel" id="step-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Bytecode Execution on Test Input</h2>
+                <button type="button" class="mini-tool-btn" id="btn-step-next" title="Advance one opcode on TEST IN (X)">Step (X)</button>
+              </div>
+              <div class="step-strip" id="step-strip" aria-label="Step-by-step execution on unseen Test Input"></div>
+            </div>
+
+            <p class="key-hints">
+              Click cells to edit · <kbd>A</kbd> Solve · <kbd>Y</kbd> Step Try · <kbd>B</kbd> Edit Mode ·
+              <kbd>X</kbd> Step Code · <kbd>L</kbd>/<kbd>R</kbd> Puzzle · <kbd>Arrows</kbd> Cursor · <kbd>S</kbd> New Seed
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works: [ Visual Pipeline | Inside the Assembly ] -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Under the Hood</div>
+          <h2>How is this even possible?</h2>
+          <p class="section-desc">
+            A 57.6&nbsp;KB neural network cannot memorize every multi-step grid puzzle, and its first greedy
+            guess is wrong on more than half of unseen compositions. Instead of trusting Try&nbsp;#1, the
+            SuperFX chip runs an <strong>on-chip execution loop</strong>: after every generated opcode it
+            transforms both Demo grids in cart SRAM, re-encodes what remains to be done, checks for a
+            <strong>72/72</strong> pixel match, and keeps sampling up to 12 candidates until one passes verification.
+          </p>
+        </div>
+
+        <div class="arch-tabs-bar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+            <button type="button" class="arch-tab active" id="tab-arch-visual" data-arch-tab="visual" role="tab" aria-selected="true" aria-controls="arch-panel-visual">
+              Visual Pipeline
+            </button>
+            <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
+              Inside the Assembly
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Visual Pipeline -->
+        <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+          <!-- Stock SNES vs SuperFX GSU-2 -->
+          <div class="sfx-vs-grid" aria-label="Stock SNES CPU versus SuperFX GSU-2 cartridge chip">
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag">Stock 1990 SNES</span>
+                <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
+              </div>
+              <p>
+                An 8/16-bit console CPU with no fast signed multiply and 128&nbsp;KB of slow Work RAM.
+                Here the 5A22 focuses on what it does best: 60&nbsp;Hz joypad latching, interactive grid
+                editing, and Mode&nbsp;1 beveled tile rendering while handing neural search off to the cartridge.
+              </p>
+            </div>
+            <div class="sfx-vs-card sfx-vs-highlight">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag gold">1993 SuperFX Cartridge Chip</span>
+                <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
+              </div>
+              <p>
+                <strong>6&times; the clock</strong> with hardware <code>FMULT</code> / <code>UMULT</code>,
+                linear ROM streaming from a single 64&nbsp;KB bank (<code>$41</code>), and 64&nbsp;KB of cart
+                SRAM. All 13 routines—feature extractor, 1.58-bit MinGRU, Top-8 LFSR sampler, and 28-opcode
+                Grid-DSL VM—stay inside the chip's <strong>512-byte instruction cache</strong>.
+              </p>
+            </div>
+          </div>
+
+          <!-- Test-Time Compute Lift Panel (45.7% -> 73.7%, +28% lift) -->
+          <div class="panel lift-panel" id="lift-panel">
+            <div class="pipeline-header">
+              <div>
+                <div class="rot-kicker">Test-Time Compute on 1993 Silicon</div>
+                <h3 class="panel-title-lg">Why on-chip verification lifts accuracy from 45.7% to 73.7% (+28.0%)</h3>
+                <p class="pipeline-sub">
+                  Evaluated on <strong>460 held-out unseen compositions</strong> (120 ordered 2-op pairs and 110
+                  3-op triples excluded from training with zero leakage).
+                </p>
+              </div>
+              <div class="segmented" id="lift-split-tabs" role="tablist" aria-label="Benchmark split">
+                <button type="button" class="seg-btn active" data-split="combined" role="tab" aria-selected="true">Combined (460)</button>
+                <button type="button" class="seg-btn" data-split="ood2" role="tab" aria-selected="false">2-Op Unseen</button>
+                <button type="button" class="seg-btn" data-split="ood3" role="tab" aria-selected="false">3-Op Unseen</button>
+                <button type="button" class="seg-btn" data-split="id1" role="tab" aria-selected="false">1-Op Seen</button>
+              </div>
+            </div>
+
+            <div class="lift-grid">
+              <div class="lift-bars" id="lift-bars" aria-live="polite"></div>
+              <div class="lift-callout" id="lift-callout"></div>
+            </div>
+          </div>
+
+          <!-- Interactive 28-Opcode 6x6 Grid-DSL Sandbox -->
+          <div class="panel sandbox-panel" id="dsl-sandbox">
+            <div class="pipeline-header">
+              <div>
+                <div class="rot-kicker">Engine B · On-Chip Bytecode VM</div>
+                <h3 class="panel-title-lg">Interactive 28-Opcode <code>6&times;6</code> Grid-DSL Sandbox</h3>
+                <p class="pipeline-sub">
+                  Click any opcode below to run the exact SuperFX Grid-DSL instruction on the live <code>6&times;6</code> grid.
+                  Click cells directly to paint custom shapes, then chain ops to see how complex puzzles compose.
+                </p>
+              </div>
+              <div class="segmented" id="sandbox-presets" role="group" aria-label="Sandbox starter shapes">
+                <button type="button" class="seg-btn active" data-sb-preset="0">Sprite</button>
+                <button type="button" class="seg-btn" data-sb-preset="1">3×3 Block</button>
+                <button type="button" class="seg-btn" data-sb-preset="2">Quadrant</button>
+              </div>
+            </div>
+
+            <div class="sandbox-grid">
+              <div class="sandbox-left">
+                <div class="sandbox-board-wrap">
+                  <div class="sandbox-board" id="sandbox-board" role="grid" aria-label="Interactive 6 by 6 DSL sandbox grid"></div>
+                </div>
+                <div class="sandbox-meta-bar">
+                  <div class="sandbox-actions">
+                    <button type="button" class="mini-tool-btn" id="sb-undo">Undo</button>
+                    <button type="button" class="mini-tool-btn" id="sb-reset">Reset</button>
+                    <button type="button" class="mini-tool-btn" id="sb-clear">Clear</button>
+                  </div>
+                  <span class="mono sandbox-changed" id="sb-changed-badge">Ready</span>
+                </div>
+                <div class="sandbox-chain" id="sb-chain"></div>
+                <div class="sandbox-op-detail" id="sb-op-detail">
+                  Click any opcode on the right to inspect its integer rule and SuperFX cache block.
+                </div>
+              </div>
+
+              <div class="sandbox-right" id="sb-op-palette" aria-label="28 Grid-DSL opcodes"></div>
+            </div>
+          </div>
+
+          <!-- Live 4-Stage Pipeline Strip -->
+          <div class="panel pipeline-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Live 4-Stage Synthesis &amp; Verification Loop</h3>
+                <p class="pipeline-sub">Follow one held-out composition from raw <code>6&times;6</code> grids through REPL re-encoding and candidate rejection to unseen test execution.</p>
+              </div>
+              <div class="segmented" id="pipe-puz-pills" role="group" aria-label="Select held-out puzzle for pipeline"></div>
+            </div>
+
+            <div class="pipeline-grid">
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">01</span>
+                  <span class="stage-meta" id="pipe-meta-0">352 int8 dims</span>
+                </div>
+                <h4 class="stage-title">Zero-Division Features</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-0" width="220" height="148" aria-label="Stage 1: 352-dim integer feature map"></canvas>
+                </div>
+                <p>
+                  Extracts one-hots, a <code>4&times;4</code> color confusion table, bounding boxes, row/column
+                  densities, and LR/TB symmetry—zero floats, zero divides.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">02</span>
+                  <span class="stage-meta" id="pipe-meta-1">3-layer MinGRU</span>
+                </div>
+                <h4 class="stage-title">REPL Re-Encoding</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-1" width="220" height="148" aria-label="Stage 2: 1.58-bit MinGRU REPL state and Top-8 logits"></canvas>
+                </div>
+                <p>
+                  After each emitted op, the SuperFX runs it on both demos and re-encodes the updated grids so
+                  the 1.58-bit MinGRU sees what still needs fixing.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">03</span>
+                  <span class="stage-meta" id="pipe-meta-2">Up to 12 tries</span>
+                </div>
+                <h4 class="stage-title">On-Chip Verifier</h4>
+                <div class="stage-code-box" id="pipe-stage-2" aria-label="Stage 3: Candidate rejection and pass@k verification"></div>
+                <p>
+                  Try&nbsp;#1 runs greedy decoding; Tries&nbsp;#2–12 sample Top-8 via a 16-bit Galois LFSR.
+                  Any mismatch under <code>72/72</code> is rejected immediately.
+                </p>
+              </article>
+
+              <article class="stage-card stage-final">
+                <div class="stage-top">
+                  <span class="stage-num">04</span>
+                  <span class="stage-meta" id="pipe-meta-3">Verified VM</span>
+                </div>
+                <h4 class="stage-title">Unseen Test Execution</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-3" width="220" height="148" aria-label="Stage 4: Verified bytecode applied to unseen Test Input"></canvas>
+                </div>
+                <p>
+                  The first <code>72/72</code> program executes directly on the unseen Test Input—even when it
+                  discovers an algebraically equivalent op order.
+                </p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Hardware Architecture Diagram -->
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 -4 980 284" role="img" aria-label="SNES 65C816, 128 KB LoROM, SuperFX GSU-2, 64 KB SRAM, and PPU Mode 1 architecture">
+              <defs>
+                <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--gold)" />
+                </marker>
+                <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--emerald)" />
+                </marker>
+                <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--cyan)" />
+                </marker>
+              </defs>
+
+              <rect x="275" y="18" width="435" height="252" rx="12" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke-soft)" stroke-dasharray="5 5" />
+              <text x="292" y="36" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (128 KB LoROM + 64 KB SRAM)</text>
+
+              <!-- 65C816 -->
+              <rect x="14" y="48" width="212" height="196" rx="10" fill="var(--svg-panel)" stroke="var(--svg-indigo-stroke)" stroke-width="1.3" />
+              <text x="30" y="74" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">RICOH 5A22 (65C816)</text>
+              <text x="30" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">3.58 MHz · Console CPU</text>
+              <line x1="30" y1="103" x2="210" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="30" y="124" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• Best-of-12 Search Loop</text>
+              <text x="30" y="144" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• 60 Hz WRAM Joypad Latch</text>
+              <text x="30" y="164" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• Live (B) 6×6 Grid Editor</text>
+              <text x="30" y="184" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• (X) Bytecode Step Mode</text>
+              <text x="30" y="204" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• Mode 1 Multi-Grid HUD</text>
+              <text x="30" y="226" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="9.5">Dispatches CMD 0..3 via $70:0000</text>
+
+              <!-- LoROM -->
+              <rect x="292" y="48" width="186" height="94" rx="8" fill="var(--svg-panel)" stroke="var(--svg-border)" />
+              <text x="306" y="70" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">128 KB LoROM</text>
+              <text x="306" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.7">$00: 65C816 UI + Search</text>
+              <text x="306" y="103" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.7">$01: 13 GSU I-Cache Blocks</text>
+              <text x="306" y="118" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.7">$41: Model + LUTs (57.6 KB)</text>
+              <text x="306" y="133" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.5">Single bank · Zero crossings</text>
+
+              <!-- GSU-2 -->
+              <rect x="292" y="158" width="186" height="96" rx="8" fill="var(--svg-card)" stroke="var(--svg-gold-stroke-strong)" stroke-width="1.4" />
+              <text x="306" y="180" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SUPERFX GSU-2</text>
+              <text x="306" y="196" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.7">21.47 MHz · 16-bit RISC</text>
+              <text x="306" y="213" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.7">• 352-Dim Int8 Features</text>
+              <text x="306" y="228" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.7">• 1.58b Encoder + MinGRU</text>
+              <text x="306" y="243" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.7">• 28-Op 6×6 Grid-DSL VM</text>
+
+              <!-- Cart SRAM -->
+              <rect x="506" y="48" width="188" height="206" rx="8" fill="var(--svg-panel)" stroke="var(--svg-emerald-stroke)" stroke-width="1.3" />
+              <text x="520" y="72" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">64 KB CART SRAM</text>
+              <text x="520" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.7">Bank $70:0000..$70:FFFF</text>
+              <line x1="520" y1="99" x2="680" y2="99" stroke="var(--svg-border-soft)" />
+              <rect x="520" y="108" width="160" height="24" rx="4" fill="var(--svg-bg)" stroke="var(--svg-cyan-stroke-soft)" />
+              <text x="528" y="124" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.2">$0100 5×Grids + DoubleBuf</text>
+              <rect x="520" y="138" width="160" height="24" rx="4" fill="var(--svg-bg)" stroke="var(--svg-indigo-stroke-soft)" />
+              <text x="528" y="154" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="9.2">$0280 Try + Best + History</text>
+              <rect x="520" y="168" width="160" height="26" rx="4" fill="var(--svg-bg)" stroke="var(--svg-emerald-stroke-soft)" />
+              <text x="528" y="185" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.2">$0400 Features (352 B)</text>
+              <rect x="520" y="200" width="160" height="38" rx="4" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke)" />
+              <text x="528" y="216" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.2">$06A0 CTX0 + MinGRU State</text>
+              <text x="528" y="230" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.6">288 B h[3][96] · Zero KV Cache</text>
+
+              <!-- SNES PPU -->
+              <rect x="752" y="48" width="214" height="196" rx="10" fill="var(--svg-panel)" stroke="var(--svg-border)" stroke-width="1.2" />
+              <text x="768" y="74" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SNES PPU (MODE 1)</text>
+              <text x="768" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">256×224 · 4bpp Tiles</text>
+              <line x1="768" y1="103" x2="950" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="768" y="124" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.1">BG1 · Cyberdeck Backdrop</text>
+              <text x="768" y="140" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.4">  Circuit traces &amp; sockets</text>
+              <text x="768" y="164" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="10.1">BG2 · 6× Beveled Grids</text>
+              <text x="768" y="180" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.4">  PASS/FAIL + Try history</text>
+              <text x="768" y="204" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="10.1">OBJ · Cursor &amp; Sparks</text>
+              <text x="768" y="220" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.4">  Edit reticle + step arrow</text>
+
+              <!-- Connectors -->
+              <path d="M226 196 L288 196" stroke="var(--cyan)" stroke-width="1.8" marker-end="url(#arr-cyan)" />
+              <text x="256" y="189" text-anchor="middle" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="8.8">CMD</text>
+              <path d="M385 142 L385 154" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" />
+              <path d="M478 206 L502 206" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+              <path d="M694 176 L748 176" stroke="var(--emerald)" stroke-width="1.8" marker-end="url(#arr-em)" />
+              <text x="721" y="168" text-anchor="middle" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="8.8">DMA</text>
+              <text x="721" y="190" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.2">Tilemap</text>
+              <path d="M226 108 L254 108 L254 11 L600 11 L600 45" fill="none" stroke="var(--cyan)" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arr-cyan)" />
+              <text x="425" y="9" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.6">ENCODE / TRY_ONE / RUN_VM / LOAD_PUZZLE → $70:0000</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- TAB 2: Inside the Assembly -->
+        <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+          <div id="code-tour-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Hardware Captures & Bootable Cartridge -->
+    <section class="section" id="cartridge">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Cartridge</div>
+          <h2>Running on <code>bsnes</code></h2>
+          <p class="section-desc">
+            Captured straight from unmodified <code>snes_ai_arc.sfc</code> running on cycle-accurate
+            <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX speed—no host-side inference, no pre-stored solutions.
+          </p>
+        </div>
+
+        <div class="hardware-grid">
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img src="./rom/out/arc_showcase_bsnes.gif" alt="Live bsnes capture of SNES SuperFX ARC Solver running Best-of-12 execution-guided search" loading="lazy" />
+            </div>
+            <figcaption class="capture-cap">
+              Live on-chip Best-of-12 search on <code>bsnes</code>: Candidate&nbsp;#1 misses at <code>53/72 FAIL</code>,
+              Candidate&nbsp;#2 hits <code>54/72 FAIL</code>, and Candidate&nbsp;#3 solves <code>72/72 PASS</code> and runs on the unseen Test Input.
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img src="./rom/out/arc_grid_bsnes.png" alt="Six held-out 3-op Mini-ARC compositions solved 72/72 natively on bsnes" loading="lazy" />
+            </div>
+            <figcaption class="capture-cap">
+              Six strictly held-out 3-op Mini-ARC compositions solved <code>72/72</code> natively on the cartridge,
+              including equivalent factorizations discovered at test time.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_ai_arc.sfc</code> — Bootable 128&nbsp;KB SuperFX Cartridge</h3>
+            <p>
+              Runs in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, or on original
+              SNES hardware via FXPAK Pro. Press <code>L</code>/<code>R</code> to cycle held-out compositions,
+              <code>B</code> to paint your own <code>6&times;6</code> puzzle on the D-pad, <code>A</code> to search, and <code>X</code> to step bytecode.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_ai_arc.sfc" download="snes_ai_arc.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (128 KB)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SUPER FX2 // ARC SOLVER</div>
+        <div class="footer-links">
+          <a href="./README.md">README</a>
+          <a href="./rom/src/gsu_arc.asm">GSU-2 Assembly</a>
+          <a href="../snes-ai-turtle/">SNES AI Turtle →</a>
+          <a href="../hub/">All Demos</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent, non-commercial hobbyist research project. Not affiliated with, endorsed by, or sponsored by
+        Nintendo Co., Ltd. Super Nintendo Entertainment System, SNES, and SuperFX are trademarks or registered
+        trademarks of Nintendo Co., Ltd.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function syncLabel(theme) {
+        if (!btn) return;
+        btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      }
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try { localStorage.setItem('anach-theme', theme); } catch (e) {}
+        }
+        syncLabel(theme);
+        window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme: theme } }));
+      }
+      syncLabel(document.documentElement.dataset.theme || 'dark');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+          applyTheme(current === 'dark' ? 'light' : 'dark', true);
+        });
+      }
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          var stored = null;
+          try { stored = localStorage.getItem('anach-theme'); } catch (err) {}
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'dark' : 'light', false);
+          }
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
