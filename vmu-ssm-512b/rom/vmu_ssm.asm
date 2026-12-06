@@ -661,7 +661,9 @@ run_generation:
     mov #$01, CUR_ROW           ; Title streams on Rows 1..4 (48 chars)!
 
 .gen_loop:
-    ; Draw solid blinking cursor at (CUR_COL, CUR_ROW) + FLASH icon ON while streaming
+    ; Draw solid blinking cursor at (CUR_COL, CUR_ROW) if on-screen + FLASH icon ON
+    ld CUR_ROW
+    be #$05, .skip_cur_on
     ld CUR_COL
     be #12, .skip_cur_on
     mov #$0F, HDR_INV
@@ -680,6 +682,8 @@ run_generation:
     mov #$02, XBNK
     mov #$00, $184
     mov #$00, XBNK
+    ld CUR_ROW
+    be #$05, .skip_cur_off
     ld CUR_COL
     be #12, .skip_cur_off
     mov #$20, ACC
@@ -695,13 +699,11 @@ run_generation:
     ; Render token's 1..6 ASCII characters onto Rows 1..4 + soft piezo clicks
     callf render_token
 
-    ; Stop if Rows 1..4 full (CUR_ROW >= 5 or CHAR_COUNT >= 48 or GEN_STEP >= 60)
-    ld CUR_ROW
-    be #$05, .gen_done
+    ; Stop strictly matching ref_infer.py: CHAR_COUNT >= 48 or GEN_STEP >= 48
     ld CHAR_COUNT
     be #48, .gen_done
     ld GEN_STEP
-    be #60, .gen_done
+    be #48, .gen_done
     jmpf .gen_loop
 
 .gen_done:
@@ -1932,6 +1934,8 @@ render_token:
     mov #$00, ROW_IDX
 
 .tok_char_loop:
+    ld CHAR_COUNT
+    be #48, .tok_done
     ld CUR_PTR_L
     st TRL
     ld CUR_PTR_H
@@ -1945,12 +1949,12 @@ render_token:
     ld CUR_COL
     bne #12, .col_ok
     mov #$00, CUR_COL
+    ld CUR_ROW
+    be #$05, .col_ok
     inc CUR_ROW
 .col_ok:
     ld CUR_ROW
-    be #$05, .tok_done
-    ld CHAR_COUNT
-    be #48, .tok_done
+    be #$05, .skip_offscreen
 
     ld ROW_IDX
     ldc
@@ -1965,14 +1969,16 @@ render_token:
     callf piezo_blip
 .no_space_blip:
     inc CUR_COL
+.skip_offscreen:
     inc CHAR_COUNT
     br .tok_next
 
 .do_newline:
+    inc CHAR_COUNT
     mov #$00, CUR_COL
-    inc CUR_ROW
     ld CUR_ROW
-    be #$05, .tok_done
+    be #$05, .tok_next
+    inc CUR_ROW
 
 .tok_next:
     inc ROW_IDX

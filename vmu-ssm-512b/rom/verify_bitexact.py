@@ -107,7 +107,7 @@ class RefSSM:
         return w_off, b_off, scale_u8, shift_u8, next_off
 
     def generate(
-        self, seed: int, temp_mul: int = 2, start_tok: int = 4, max_steps: int = 60, max_chars: int = 48
+        self, seed: int, temp_mul: int = 2, start_tok: int = 4, max_steps: int = 48, max_chars: int = 48
     ) -> Dict[str, object]:
         rng = seed & 0xFFFF
         if rng == 0:
@@ -200,22 +200,11 @@ class RefSSM:
 
             piece = self.vocab[tok]
             for ch in piece:
-                if ch == "\n":
-                    col = 0
-                    row += 1
-                    text += "\n"
-                    if row >= 5:
-                        break
-                else:
-                    if col >= 12:
-                        col = 0
-                        row += 1
-                    if row >= 5 or chars >= max_chars:
-                        break
-                    text += ch
-                    col += 1
-                    chars += 1
-            if row >= 5 or chars >= max_chars:
+                if chars >= max_chars:
+                    break
+                text += ch
+                chars += 1
+            if chars >= max_chars:
                 break
 
         return {
