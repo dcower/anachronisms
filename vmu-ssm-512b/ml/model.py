@@ -24,10 +24,12 @@ LOGIT_SCALE = 16.0    # Q3.4 logits in [-127, 127] -> [-7.94, +7.94]
 
 @dataclass
 class SSMConfig:
-    n_layers: int = 2
-    d_model: int = 48
+    n_layers: int = 3
+    d_model: int = 64
     d_ff: int = 48
-    vocab_size: int = 128
+    vocab_size: int = 255
+    tok_bytes: int = 6
+    top_k: int = 12
     quant_mode: str = "ternary"  # "fp32", "int8", "ternary"
 
     @property
@@ -36,8 +38,9 @@ class SSMConfig:
 
     @property
     def bank1_bytes(self) -> int:
-        # 16B hot regs + L*D hidden state + D x + D_ff tmp
-        return 16 + (self.n_layers + 1) * self.d_model + self.d_ff
+        # Bank 1 holds 16B hot regs + up to 2*D hidden state + D x + D_ff tmp (h[2] lives in Bank 0)
+        b1_layers = min(2, self.n_layers)
+        return 16 + (b1_layers + 1) * self.d_model + self.d_ff
 
 
 def _ste_round(x: torch.Tensor) -> torch.Tensor:

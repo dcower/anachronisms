@@ -1,486 +1,459 @@
 {
   "device": "mps",
   "config": {
-    "n_layers": 2,
+    "ver": 2,
+    "n_layers": 3,
     "d_model": 64,
     "d_ff": 48,
-    "vocab_size": 128,
+    "vocab_size": 255,
+    "tok_bytes": 6,
+    "top_k": 12,
     "quant_mode": "ternary",
-    "state_bytes": 128,
+    "state_bytes": 192,
     "bank1_bytes": 256
   },
   "params": {
-    "embedding_params": 8192,
-    "ternary_weights": 45056,
-    "biases": 736,
-    "total_params": 53984
+    "embedding_params": 16320,
+    "ternary_weights": 71616,
+    "biases": 1167,
+    "total_params": 89103
   },
-  "train_seconds": 303.28,
+  "train_seconds": 585.56,
   "val_pytorch": {
-    "nll": 1.2377034837510381,
-    "ppl": 3.447686697749146,
-    "tokens": 14449
+    "nll": 2.5842437665147755,
+    "ppl": 13.253262738243281,
+    "tokens": 23180
   },
   "test_pytorch": {
-    "nll": 1.226408163629935,
-    "ppl": 3.408963082346343,
-    "tokens": 14539
+    "nll": 2.6054521097353307,
+    "ppl": 13.537344284559369,
+    "tokens": 23416
   },
   "history": [
     {
       "epoch": 1,
       "mode": "ternary",
-      "train_ppl": 24.08216788813169,
-      "val_ppl": 12.008443347276968
+      "train_ppl": 34.4819538743522,
+      "val_ppl": 22.382063815879697
     },
     {
       "epoch": 2,
       "mode": "ternary",
-      "train_ppl": 8.684871689693734,
-      "val_ppl": 7.39467452092307
+      "train_ppl": 20.724247939934067,
+      "val_ppl": 18.78322149716178
     },
     {
       "epoch": 3,
       "mode": "ternary",
-      "train_ppl": 6.428426561664334,
-      "val_ppl": 6.176756711818678
+      "train_ppl": 18.443919607057524,
+      "val_ppl": 17.769150205490543
     },
     {
       "epoch": 4,
       "mode": "ternary",
-      "train_ppl": 5.539314774314946,
-      "val_ppl": 5.428326778335717
+      "train_ppl": 17.35648991948219,
+      "val_ppl": 16.802715893369072
     },
     {
       "epoch": 5,
       "mode": "ternary",
-      "train_ppl": 5.050669479878309,
-      "val_ppl": 5.426475799607823
+      "train_ppl": 16.563053378672542,
+      "val_ppl": 16.377896423074112
     },
     {
       "epoch": 6,
       "mode": "ternary",
-      "train_ppl": 4.766992760310012,
-      "val_ppl": 4.930312950610922
+      "train_ppl": 16.034171538971318,
+      "val_ppl": 16.08906333715232
     },
     {
       "epoch": 7,
       "mode": "ternary",
-      "train_ppl": 4.704287457956314,
-      "val_ppl": 4.715389642165812
+      "train_ppl": 15.726553527697513,
+      "val_ppl": 15.609388232337254
     },
     {
       "epoch": 8,
       "mode": "ternary",
-      "train_ppl": 4.458355556598225,
-      "val_ppl": 4.759587740841088
+      "train_ppl": 15.384928092243689,
+      "val_ppl": 15.33541321859725
     },
     {
       "epoch": 9,
       "mode": "ternary",
-      "train_ppl": 4.4064610955035395,
-      "val_ppl": 4.468404377942442
+      "train_ppl": 15.125537704673032,
+      "val_ppl": 15.385433534977972
     },
     {
       "epoch": 10,
       "mode": "ternary",
-      "train_ppl": 4.239700671712126,
-      "val_ppl": 4.461106418776343
+      "train_ppl": 14.998883040964605,
+      "val_ppl": 15.053987659248882
     },
     {
       "epoch": 11,
       "mode": "ternary",
-      "train_ppl": 4.2376590011952535,
-      "val_ppl": 4.449542085121992
+      "train_ppl": 14.764673918955062,
+      "val_ppl": 15.017320711247654
     },
     {
       "epoch": 12,
       "mode": "ternary",
-      "train_ppl": 4.1985804732962375,
-      "val_ppl": 4.260654892950717
+      "train_ppl": 14.666827124770732,
+      "val_ppl": 14.872533167811568
     },
     {
       "epoch": 13,
       "mode": "ternary",
-      "train_ppl": 4.070615738143733,
-      "val_ppl": 4.276635777860576
+      "train_ppl": 14.521041689536487,
+      "val_ppl": 14.948252355999774
     },
     {
       "epoch": 14,
       "mode": "ternary",
-      "train_ppl": 3.9957642197475836,
-      "val_ppl": 4.250714964363965
+      "train_ppl": 14.427716993398349,
+      "val_ppl": 14.781164918642697
     },
     {
       "epoch": 15,
       "mode": "ternary",
-      "train_ppl": 3.9969147304918975,
-      "val_ppl": 4.078634189763062
+      "train_ppl": 14.307036421756065,
+      "val_ppl": 14.558211005868982
     },
     {
       "epoch": 16,
       "mode": "ternary",
-      "train_ppl": 3.8984091211442364,
-      "val_ppl": 4.108857635089079
+      "train_ppl": 14.243088083052076,
+      "val_ppl": 14.378048657558978
     },
     {
       "epoch": 17,
       "mode": "ternary",
-      "train_ppl": 3.9489037703447987,
-      "val_ppl": 4.0074279692519434
+      "train_ppl": 14.125677556876752,
+      "val_ppl": 14.360344082297514
     },
     {
       "epoch": 18,
       "mode": "ternary",
-      "train_ppl": 3.885491285070084,
-      "val_ppl": 4.234539793879371
+      "train_ppl": 14.105613477248323,
+      "val_ppl": 14.339118425899597
     },
     {
       "epoch": 19,
       "mode": "ternary",
-      "train_ppl": 3.864205947577373,
-      "val_ppl": 4.0496626018899216
+      "train_ppl": 13.984838027221931,
+      "val_ppl": 14.21705029197234
     },
     {
       "epoch": 20,
       "mode": "ternary",
-      "train_ppl": 3.8432546996424017,
-      "val_ppl": 4.057232862162886
+      "train_ppl": 13.979208118830662,
+      "val_ppl": 14.370518248015827
     },
     {
       "epoch": 21,
       "mode": "ternary",
-      "train_ppl": 3.832392555045284,
-      "val_ppl": 3.9527877982065904
+      "train_ppl": 13.936102026318952,
+      "val_ppl": 14.327246730818771
     },
     {
       "epoch": 22,
       "mode": "ternary",
-      "train_ppl": 3.802364365509236,
-      "val_ppl": 3.9965860674679856
+      "train_ppl": 13.862635041431265,
+      "val_ppl": 14.075081392479852
     },
     {
       "epoch": 23,
       "mode": "ternary",
-      "train_ppl": 3.80524865496715,
-      "val_ppl": 3.979995389098772
+      "train_ppl": 13.817157078050244,
+      "val_ppl": 14.196703300773233
     },
     {
       "epoch": 24,
       "mode": "ternary",
-      "train_ppl": 3.730602062840038,
-      "val_ppl": 3.967364017830181
+      "train_ppl": 13.744867326101971,
+      "val_ppl": 14.186751408814391
     },
     {
       "epoch": 25,
       "mode": "ternary",
-      "train_ppl": 3.7268100159545083,
-      "val_ppl": 3.911980556028643
+      "train_ppl": 13.68833420157511,
+      "val_ppl": 14.091516431086669
     },
     {
       "epoch": 26,
       "mode": "ternary",
-      "train_ppl": 3.747114274442084,
-      "val_ppl": 3.870748253004722
+      "train_ppl": 13.692142519068447,
+      "val_ppl": 14.055361552643218
     },
     {
       "epoch": 27,
       "mode": "ternary",
-      "train_ppl": 3.72278599606513,
-      "val_ppl": 3.822039590023022
+      "train_ppl": 13.648457874319147,
+      "val_ppl": 14.182884341134969
     },
     {
       "epoch": 28,
       "mode": "ternary",
-      "train_ppl": 3.6804147586692415,
-      "val_ppl": 3.9335066713829754
+      "train_ppl": 13.610609659104817,
+      "val_ppl": 13.91467016800677
     },
     {
       "epoch": 29,
       "mode": "ternary",
-      "train_ppl": 3.710889871350582,
-      "val_ppl": 3.9057995115604784
+      "train_ppl": 13.571234621214758,
+      "val_ppl": 14.290651997612185
     },
     {
       "epoch": 30,
       "mode": "ternary",
-      "train_ppl": 3.689433590307609,
-      "val_ppl": 4.027098318512858
+      "train_ppl": 13.556743096621387,
+      "val_ppl": 14.09348695613204
     },
     {
       "epoch": 31,
       "mode": "ternary",
-      "train_ppl": 3.655910192378887,
-      "val_ppl": 3.82895556729159
+      "train_ppl": 13.519291054175758,
+      "val_ppl": 13.951606905840247
     },
     {
       "epoch": 32,
       "mode": "ternary",
-      "train_ppl": 3.6485643483422683,
-      "val_ppl": 3.959823139690992
+      "train_ppl": 13.497177541905913,
+      "val_ppl": 13.753798718865465
     },
     {
       "epoch": 33,
       "mode": "ternary",
-      "train_ppl": 3.6551433626116627,
-      "val_ppl": 3.912811582579774
+      "train_ppl": 13.506161917276039,
+      "val_ppl": 13.879735024520572
     },
     {
       "epoch": 34,
       "mode": "ternary",
-      "train_ppl": 3.6349304735339496,
-      "val_ppl": 3.693711595331096
+      "train_ppl": 13.447610694519101,
+      "val_ppl": 14.01170603796034
     },
     {
       "epoch": 35,
       "mode": "ternary",
-      "train_ppl": 3.6149606294892496,
-      "val_ppl": 3.6985136035851633
+      "train_ppl": 13.390631661733046,
+      "val_ppl": 13.876729167213039
     },
     {
       "epoch": 36,
       "mode": "ternary",
-      "train_ppl": 3.6015212419985594,
-      "val_ppl": 3.695942734292709
+      "train_ppl": 13.343989339386171,
+      "val_ppl": 13.934940526436295
     },
     {
       "epoch": 37,
       "mode": "ternary",
-      "train_ppl": 3.583951203180539,
-      "val_ppl": 3.7765402137273223
+      "train_ppl": 13.336020758752397,
+      "val_ppl": 13.770781023585773
     },
     {
       "epoch": 38,
       "mode": "ternary",
-      "train_ppl": 3.5596816524418364,
-      "val_ppl": 3.7212655971108144
+      "train_ppl": 13.267521821887144,
+      "val_ppl": 13.8269191156227
     },
     {
       "epoch": 39,
       "mode": "ternary",
-      "train_ppl": 3.5736084690978562,
-      "val_ppl": 3.826839532737923
+      "train_ppl": 13.25055768265056,
+      "val_ppl": 13.93627089620372
     },
     {
       "epoch": 40,
       "mode": "ternary",
-      "train_ppl": 3.544964340805341,
-      "val_ppl": 3.808607635767402
+      "train_ppl": 13.226263189225357,
+      "val_ppl": 13.811789410455166
     },
     {
       "epoch": 41,
       "mode": "ternary",
-      "train_ppl": 3.5483210229417255,
-      "val_ppl": 3.762743096126217
+      "train_ppl": 13.227359079266373,
+      "val_ppl": 13.85166169621307
     },
     {
       "epoch": 42,
       "mode": "ternary",
-      "train_ppl": 3.52300053033327,
-      "val_ppl": 3.7281694923211774
+      "train_ppl": 13.18098043201766,
+      "val_ppl": 13.70000920315749
     },
     {
       "epoch": 43,
       "mode": "ternary",
-      "train_ppl": 3.5353566477237997,
-      "val_ppl": 3.81983475768095
+      "train_ppl": 13.141819585869257,
+      "val_ppl": 13.666452436563079
     },
     {
       "epoch": 44,
       "mode": "ternary",
-      "train_ppl": 3.4984414299056277,
-      "val_ppl": 3.6878078755989288
+      "train_ppl": 13.105316400908878,
+      "val_ppl": 13.724519480934406
     },
     {
       "epoch": 45,
       "mode": "ternary",
-      "train_ppl": 3.4849147831556695,
-      "val_ppl": 3.7144078755204935
+      "train_ppl": 13.079963795852978,
+      "val_ppl": 13.572647528019857
     },
     {
       "epoch": 46,
       "mode": "ternary",
-      "train_ppl": 3.492013489264865,
-      "val_ppl": 3.690645962700921
+      "train_ppl": 13.076491632717541,
+      "val_ppl": 13.820936748284334
     },
     {
       "epoch": 47,
       "mode": "ternary",
-      "train_ppl": 3.488487637970129,
-      "val_ppl": 3.671238793496629
+      "train_ppl": 13.059378933250247,
+      "val_ppl": 13.771523643965976
     },
     {
       "epoch": 48,
       "mode": "ternary",
-      "train_ppl": 3.4992520723387193,
-      "val_ppl": 3.7083146154276285
+      "train_ppl": 12.966269766471937,
+      "val_ppl": 13.619121801197208
     },
     {
       "epoch": 49,
       "mode": "ternary",
-      "train_ppl": 3.4684566652338225,
-      "val_ppl": 3.7922353689713795
+      "train_ppl": 13.010319735646807,
+      "val_ppl": 13.645268767721424
     },
     {
       "epoch": 50,
       "mode": "ternary",
-      "train_ppl": 3.4839261836435536,
-      "val_ppl": 3.691075022997627
+      "train_ppl": 12.966056838123142,
+      "val_ppl": 13.606061093646861
     },
     {
       "epoch": 51,
       "mode": "ternary",
-      "train_ppl": 3.453426010053215,
-      "val_ppl": 3.6289657373043087
+      "train_ppl": 12.927266463796293,
+      "val_ppl": 13.565190897094999
     },
     {
       "epoch": 52,
       "mode": "ternary",
-      "train_ppl": 3.458459577896422,
-      "val_ppl": 3.6982390832208867
+      "train_ppl": 12.910678028453017,
+      "val_ppl": 13.38370036886218
     },
     {
       "epoch": 53,
       "mode": "ternary",
-      "train_ppl": 3.437051035421915,
-      "val_ppl": 3.6375013585545544
+      "train_ppl": 12.845940033026963,
+      "val_ppl": 13.532383380635162
     },
     {
       "epoch": 54,
       "mode": "ternary",
-      "train_ppl": 3.4499325027149728,
-      "val_ppl": 3.5384936228575166
+      "train_ppl": 12.828133865182814,
+      "val_ppl": 13.411174443809468
     },
     {
       "epoch": 55,
       "mode": "ternary",
-      "train_ppl": 3.4237731521405594,
-      "val_ppl": 3.5548289539378577
+      "train_ppl": 12.789235322045183,
+      "val_ppl": 13.432283861336586
     },
     {
       "epoch": 56,
       "mode": "ternary",
-      "train_ppl": 3.436799136623399,
-      "val_ppl": 3.5859022193479615
+      "train_ppl": 12.772856555561441,
+      "val_ppl": 13.315589898609256
     },
     {
       "epoch": 57,
       "mode": "ternary",
-      "train_ppl": 3.400433266803997,
-      "val_ppl": 3.564568827002034
+      "train_ppl": 12.713558997988338,
+      "val_ppl": 13.3643855756085
     },
     {
       "epoch": 58,
       "mode": "ternary",
-      "train_ppl": 3.4010197756763163,
-      "val_ppl": 3.6038114417161116
+      "train_ppl": 12.669572893941593,
+      "val_ppl": 13.501504859481926
     },
     {
       "epoch": 59,
       "mode": "ternary",
-      "train_ppl": 3.4090899016434677,
-      "val_ppl": 3.658119350075854
+      "train_ppl": 12.61006042752596,
+      "val_ppl": 13.258149792521891
     },
     {
       "epoch": 60,
       "mode": "ternary",
-      "train_ppl": 3.3975534805804033,
-      "val_ppl": 3.5437626734542564
-    },
-    {
-      "epoch": 61,
-      "mode": "ternary",
-      "train_ppl": 3.4106451382523555,
-      "val_ppl": 3.546515732664944
-    },
-    {
-      "epoch": 62,
-      "mode": "ternary",
-      "train_ppl": 3.379583535911971,
-      "val_ppl": 3.631922203865045
-    },
-    {
-      "epoch": 63,
-      "mode": "ternary",
-      "train_ppl": 3.3467104049846834,
-      "val_ppl": 3.5349529619815447
-    },
-    {
-      "epoch": 64,
-      "mode": "ternary",
-      "train_ppl": 3.3465451144443303,
-      "val_ppl": 3.4636028803841166
-    },
-    {
-      "epoch": 65,
-      "mode": "ternary",
-      "train_ppl": 3.3164645022622334,
-      "val_ppl": 3.573280932727372
-    },
-    {
-      "epoch": 66,
-      "mode": "ternary",
-      "train_ppl": 3.3220988106236824,
-      "val_ppl": 3.476396690344135
-    },
-    {
-      "epoch": 67,
-      "mode": "ternary",
-      "train_ppl": 3.3133152546841047,
-      "val_ppl": 3.501199886176701
-    },
-    {
-      "epoch": 68,
-      "mode": "ternary",
-      "train_ppl": 3.27911217980227,
-      "val_ppl": 3.5006463812829036
-    },
-    {
-      "epoch": 69,
-      "mode": "ternary",
-      "train_ppl": 3.290433351222001,
-      "val_ppl": 3.5564030034693017
-    },
-    {
-      "epoch": 70,
-      "mode": "ternary",
-      "train_ppl": 3.285031697850165,
-      "val_ppl": 3.447686697749146
+      "train_ppl": 12.600805798053118,
+      "val_ppl": 13.253262738243281
     }
   ],
+  "corpus": {
+    "type": "real_human_reddit_titles_huggingface",
+    "sources": [
+      "derek-thomas/dataset-creator-askreddit",
+      "OsamaBsher/AITA-Reddit-Dataset",
+      "sentence-transformers/eli5",
+      "shuttie/reddit-dadjokes"
+    ],
+    "train_count": 21598,
+    "val_count": 1199,
+    "test_count": 1199
+  },
   "binary": {
     "path": "vmu-ssm-512b/ml/out/ssm_weights.bin",
-    "total_bytes": 21526,
-    "crc16": "0xAD34",
-    "ternary_weights": 45056,
-    "ternary_zero_sparsity": 0.3705
+    "ver": 2,
+    "total_bytes": 37753,
+    "crc16": "0x3A71",
+    "ternary_weights": 71616,
+    "ternary_zero_sparsity": 0.3784
   },
   "test_integer_exact": {
-    "nll": 1.2360421133894963,
-    "ppl": 3.441963568688514,
-    "tokens": 14539
+    "nll": 2.610074136582321,
+    "ppl": 13.600059076356589,
+    "tokens": 23416
   },
   "generation_audit": {
     "n_samples": 100,
     "temp_mul": 2,
     "novel_rate": 1.0,
-    "unique_rate": 0.96,
-    "valid_vmu_format_rate": 0.91,
-    "known_word_rate": 0.9507959479015919,
-    "theme_coherence_rate": 0.78,
-    "sample_outputs": [
-      "HEAR SAND?\nON THE LCD\nSTAY ROOTED",
-      "SUMMER:\nFRESTS SHADE\nFROM WITHIN",
-      "WILD HOPS\nIN THE SUN\nGARDEN PEACE",
-      "SHARE RINGS\nON THE LCD\nBE GLIFS",
-      "CRANE GLEAMS\nBY THE ROOT\nGOLDEN SEA",
-      "HEAR SAND?\nIN THE DARK\nSTAY ROOTED",
-      "CHAO HOPS\nIN THE DARK\nSTAY REW",
-      "HEAR SAND?\nON THE PATH\nWALE HOPEN",
-      "CRANES GLOW\nIN THE SUN\nBRIGHT HALO",
-      "HEAR SAND?\nON THE PINE\nWALE HOPENS",
-      "SHARE RINGS\nIN SILENCE\nGOLDEN SEA",
-      "HEAR SAND?\nON THE PATH\nWOODS HUSH"
-    ]
+    "unique_rate": 1.0,
+    "valid_vmu_format_rate": 0.86,
+    "known_word_rate": 0.877914951989026,
+    "aita_conditioning_rate": 1.0,
+    "ask_eli5_question_rate": 1.0,
+    "samples_by_subreddit": {
+      "r/ASKRED": [
+        "WHAT IS YOUR\nFAVORITE\nPROVIE?",
+        "WHAT IS YOUR\nWIFE BEST\nMADE OF\nSUNNCHEZE?",
+        "WHAT IS\nREDDIT IS\nNOTHER SO\nFOOD?",
+        "WHAT DO YOU\nWOULD YOU\nDO ABOUT A\nPRANK?",
+        "WHAT IS YOUR\nFAVORITE\nSO MAD?"
+      ],
+      "r/AITA": [
+        "AITA FOR\nTELLING MY\nMOM WEDDING\nA MONG?",
+        "AITA FOR\nBREAKING UP\nWITH MY\nCOWORKERS?",
+        "AITA FOR NOT\nWANTING TO\nLEAVE MY\nFAMILY?",
+        "AITA FOR\nKNOW THIS\nTEGS OF\nMY FAMILY",
+        "AITA FOR\nTELLING AT\nMY FRIENDS\nGIRLFRIEND?"
+      ],
+      "r/ELI5": [
+        "HOW DO THE\nSCARED IN\nDADS WORK?",
+        "WHY IS\nSUNCIES AT\nTHE MAD?",
+        "WHY DO DINS\nSO MADE\nSO MAD?",
+        "WHY IS IT\nSTOPER\nBLINDER",
+        "WHY IS\nGIVE SAY TO\nHIS THERE?"
+      ],
+      "r/DADJOK": [
+        "WHY DID THE\nCOW SAY TO\nTHE WATER\nDRUNK?",
+        "I HAVE A\nCRETUT OF\nDADS LINK?",
+        "WHAT DO YOU\nCALL A\nGOTELY",
+        "WHY DOES A\nCLOGE TURN\nTO PAY TO\nPROVIE?",
+        "WHAT DO YOU\nCALL A PA\nDUBLINES\nTEACH DAD?"
+      ]
+    }
   }
 }

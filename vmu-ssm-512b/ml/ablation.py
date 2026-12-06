@@ -1,4 +1,6 @@
-"""State-size (32B/64B/96B/128B) and quantization (FP32/INT8/1.58-bit) ablation."""
+"""State-size (64B/96B/128B/192B) and quantization (FP32/INT8/1.58-bit) ablation
+on the real human-written HuggingFace Reddit titles corpus (`r/VMU` VSSM v2).
+"""
 
 from __future__ import annotations
 
@@ -7,35 +9,34 @@ import time
 from pathlib import Path
 from typing import Dict, List
 
-from corpus import TinyBPETokenizer, build_corpus
+from corpus import TinyBPETokenizer, build_reddit_corpus
 from model import SSMConfig
 from ref_infer import eval_integer_perplexity, export_pytorch_model
-from train import audit_generations, encode_dataset, train_model
+from train import audit_generations, encode_items, train_model
 
 OUT_DIR = Path(__file__).resolve().parent / "out"
 
 
-def run_ablation(epochs: int = 35, warmup: int = 0, n_examples: int = 12000, seed: int = 1998) -> Dict[str, object]:
+def run_ablation(epochs: int = 20, seed: int = 1998) -> Dict[str, object]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    train_texts, val_texts, test_texts = build_corpus(n_examples=n_examples, seed=seed)
-    train_set = set(train_texts)
-    tok = TinyBPETokenizer.train(train_texts)
-    tr_seqs = encode_dataset(train_texts, tok)
-    va_seqs = encode_dataset(val_texts, tok)
-    te_seqs = encode_dataset(test_texts, tok)
+    train_items, val_items, test_items = build_reddit_corpus(seed=seed)
+    tok = TinyBPETokenizer.train([x.text for x in train_items])
+    tr_seqs = encode_items(train_items, tok)
+    va_seqs = encode_items(val_items, tok)
+    te_seqs = encode_items(test_items, tok)
 
-    # 1. State-size ablation (all 1.58-bit Ternary QAT + bit-exact integer eval)
+    # 1. State-size ablation across 64B -> 96B -> 128B -> 192B (all 1.58-bit Ternary QAT)
     state_configs = [
-        ("32B_L1_D32", SSMConfig(n_layers=1, d_model=32, d_ff=32, vocab_size=128, quant_mode="ternary")),
-        ("64B_L2_D32", SSMConfig(n_layers=2, d_model=32, d_ff=32, vocab_size=128, quant_mode="ternary")),
-        ("96B_L2_D48", SSMConfig(n_layers=2, d_model=48, d_ff=48, vocab_size=128, quant_mode="ternary")),
-        ("128B_L2_D64", SSMConfig(n_layers=2, d_model=64, d_ff=48, vocab_size=128, quant_mode="ternary")),
+        ("64B_L1_D64", SSMConfig(n_layers=1, d_model=64, d_ff=48, vocab_size=255, tok_bytes=6, top_k=12, quant_mode="ternary")),
+        ("96B_L2_D48", SSMConfig(n_layers=2, d_model=48, d_ff=48, vocab_size=255, tok_bytes=6, top_k=12, quant_mode="ternary")),
+        ("128B_L2_D64", SSMConfig(n_layers=2, d_model=64, d_ff=48, vocab_size=255, tok_bytes=6, top_k=12, quant_mode="ternary")),
+        ("192B_L3_D64", SSMConfig(n_layers=3, d_model=64, d_ff=48, vocab_size=255, tok_bytes=6, top_k=12, quant_mode="ternary")),
     ]
 
-    # 2. Quantization ablation at 96B hidden state (L=2, D=48, D_ff=48)
+    # 2. Quantization ablation at 192B hidden state (L=3, D=64, D_ff=48)
     quant_configs = [
-        ("96B_FP32", SSMConfig(n_layers=2, d_model=48, d_ff=48, vocab_size=128, quant_mode="fp32")),
-        ("96B_INT8", SSMConfig(n_layers=2, d_model=48, d_ff=48, vocab_size=128, quant_mode="int8")),
+        ("192B_FP32", SSMConfig(n_layers=3, d_model=64, d_ff=48, vocab_size=255, tok_bytes=6, top_k=12, quant_mode="fp32")),
+        ("192B_INT8", SSMConfig(n_layers=3, d_model=64, d_ff=48, vocab_size=255, tok_bytes=6, top_k=12, quant_mode="int8")),
     ]
 
     results: List[Dict[str, object]] = []
@@ -50,7 +51,7 @@ def run_ablation(epochs: int = 35, warmup: int = 0, n_examples: int = 12000, see
             va_seqs,
             te_seqs,
             epochs=epochs,
-            fp32_warmup_epochs=0 if cfg.quant_mode == "fp32" else warmup,
+            fp32_warmup_epochs=0,
             batch_size=256,
             lr=run_lr,
             seed=seed,
@@ -75,33 +76,34 @@ def run_ablation(epochs: int = 35, warmup: int = 0, n_examples: int = 12000, see
         if cfg.quant_mode == "ternary":
             vssm = export_pytorch_model(model, tok)
             int_eval = eval_integer_perplexity(vssm, te_seqs)
-            audit = audit_generations(vssm, train_set, n_samples=60, temp_mul=2)
+            audit = audit_generations(vssm, train_items, n_per_sub=15, temp_mul=2)
             row["rom_bytes"] = vssm.total_bytes
             row["test_ppl_integer_exact"] = round(int_eval["ppl"], 4)
             row["novel_rate"] = round(audit["novel_rate"], 4)
             row["unique_rate"] = round(audit["unique_rate"], 4)
             row["valid_vmu_format_rate"] = round(audit["valid_vmu_format_rate"], 4)
             row["known_word_rate"] = round(audit["known_word_rate"], 4)
-            row["theme_coherence_rate"] = round(audit["theme_coherence_rate"], 4)
-            row["sample_outputs"] = audit["sample_outputs"][:4]
+            row["aita_conditioning_rate"] = round(audit["aita_conditioning_rate"], 4)
+            row["ask_eli5_question_rate"] = round(audit["ask_eli5_question_rate"], 4)
             print(
                 f"  -> Integer exact test PPL={int_eval['ppl']:.3f}, ROM={vssm.total_bytes:,}B, "
                 f"novel={audit['novel_rate']*100:.1f}%, valid_fmt={audit['valid_vmu_format_rate']*100:.1f}%, "
-                f"known_words={audit['known_word_rate']*100:.1f}%, theme_coh={audit['theme_coherence_rate']*100:.1f}%"
+                f"known_words={audit['known_word_rate']*100:.1f}%, aita_cond={audit['aita_conditioning_rate']*100:.1f}%"
             )
         else:
-            # Theoretical ROM size for FP32 / INT8 comparison
             p = info["params"]
             b_per_w = 4 if cfg.quant_mode == "fp32" else 1
-            row["theoretical_rom_bytes"] = p["total_params"] * b_per_w + 1312
+            row["theoretical_rom_bytes"] = p["total_params"] * b_per_w + 2330
             row["test_ppl_integer_exact"] = None
 
         results.append(row)
 
     payload = {
-        "corpus_examples": n_examples,
+        "corpus": "real_human_reddit_titles_huggingface",
+        "train_examples": len(train_items),
+        "val_examples": len(val_items),
+        "test_examples": len(test_items),
         "epochs": epochs,
-        "warmup_epochs": warmup,
         "total_seconds": round(time.time() - t_start, 2),
         "runs": results,
     }
@@ -109,15 +111,15 @@ def run_ablation(epochs: int = 35, warmup: int = 0, n_examples: int = 12000, see
     out_path.write_text(json.dumps(payload, indent=2))
     print(f"\nSaved ablation results to {out_path}")
     print("\nSummary Table:")
-    print(f"{'Label':<14} {'State':>6} {'Bank1':>6} {'Mode':<8} {'Params':>7} {'ROM B':>8} {'PyT PPL':>8} {'Int PPL':>8} {'Fmt%':>6} {'Coh%':>6}")
+    print(f"{'Label':<14} {'State':>6} {'Mode':<8} {'Params':>7} {'ROM B':>8} {'PyT PPL':>8} {'Int PPL':>8} {'Words%':>7} {'AITA%':>6}")
     for r in results:
         rom_b = r.get("rom_bytes") or r.get("theoretical_rom_bytes")
         int_p = f"{r['test_ppl_integer_exact']:.3f}" if r["test_ppl_integer_exact"] is not None else "   n/a"
-        fmt_p = f"{r['valid_vmu_format_rate']*100:5.1f}" if "valid_vmu_format_rate" in r else "  n/a"
-        coh_p = f"{r['theme_coherence_rate']*100:5.1f}" if "theme_coherence_rate" in r else "  n/a"
+        w_p = f"{r['known_word_rate']*100:6.1f}" if "known_word_rate" in r else "   n/a"
+        a_p = f"{r['aita_conditioning_rate']*100:5.1f}" if "aita_conditioning_rate" in r else "  n/a"
         print(
-            f"{r['label']:<14} {r['state_bytes']:>5}B {r['bank1_bytes']:>5}B {r['quant_mode']:<8} "
-            f"{r['total_params']:>7,} {rom_b:>8,} {r['test_ppl_pytorch']:>8.3f} {int_p:>8} {fmt_p:>6} {coh_p:>6}"
+            f"{r['label']:<14} {r['state_bytes']:>5}B {r['quant_mode']:<8} "
+            f"{r['total_params']:>7,} {rom_b:>8,} {r['test_ppl_pytorch']:>8.3f} {int_p:>8} {w_p:>7} {a_p:>6}"
         )
     return payload
 

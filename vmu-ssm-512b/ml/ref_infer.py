@@ -1,7 +1,9 @@
-"""Bit-exact pure-integer Sanyo LC8670 reference engine & VSSM v1 serializer.
+"""Bit-exact pure-integer Sanyo LC8670 reference engine & VSSM v2 serializer.
 
 ZERO floating-point operations occur inside the inference step, matching the
 Dreamcast VMU LC8670 assembly kernel instruction-for-instruction (see SPEC.md).
+Supports VSSM v2 (L<=3, D=64, D_ff=48, V<=255, tok_bytes=6, top_k=12) and
+remains backward-compatible with VSSM v1 headers.
 """
 
 from __future__ import annotations
@@ -17,8 +19,8 @@ import numpy as np
 from corpus import BOS_ID, EOS_ID, MAX_TOK_BYTES, TinyBPETokenizer
 
 MAGIC = b"VSSM"
-VERSION = 1
-HEADER_FMT = "<4sBBBBBBHHHHHHH8s"
+VERSION = 2
+HEADER_FMT = "<4sBBBBBBHHHHHHHB7s"
 HEADER_SIZE = struct.calcsize(HEADER_FMT)
 assert HEADER_SIZE == 32
 
@@ -49,19 +51,27 @@ def crc16_ccitt(data: bytes) -> int:
     return crc
 
 
-def build_luts() -> Tuple[bytes, bytes, bytes]:
-    """Generate the three 256-byte LUTs embedded in ssm_weights.bin."""
+def build_luts(top_k: int = 12) -> Tuple[bytes, bytes, bytes]:
+    """Generate the three 256-byte LUTs embedded in ssm_weights.bin.
+
+    For VSSM v2 (top_k=12): EXP_LUT[d] = round(21 * exp(-d / 16.0)) (0..21 -> sum <= 252).
+    For VSSM v1 (top_k=4):  EXP_LUT[d] = round(255 * exp(-d / 16.0)) >> 2 (0..63 -> sum <= 252).
+    """
     sig = bytearray(256)
     tan = bytearray(256)
     exp = bytearray(256)
+    max_w = 252 // max(1, top_k)  # 21 for top_k=12, 31 for top_k=8, 63 for top_k=4
     for u in range(256):
         x = (u - 128) / 32.0
         s = int(round(255.0 / (1.0 + math.exp(-x))))
         sig[u] = max(0, min(255, s))
         t = int(round(127.0 * math.tanh(x)))
         tan[u] = clamp_i8(t) & 0xFF
-        e = int(round(255.0 * math.exp(-u / 16.0))) >> 2
-        exp[u] = max(0, min(63, e))
+        if top_k == 4:
+            e = int(round(255.0 * math.exp(-u / 16.0))) >> 2
+        else:
+            e = int(round(float(max_w) * math.exp(-u / 16.0)))
+        exp[u] = max(0, min(max_w, e))
     return bytes(sig), bytes(tan), bytes(exp)
 
 
@@ -111,10 +121,10 @@ class TernaryMatrix:
     M: int
     K: int
     packed: bytes
-    rows: List[List[int]]  # unpacked {-1, 0, +1} for fast Python integer dot
-    bias: List[int]        # int8[-127..127]
-    scale_u8: int          # 1..255
-    shift_u8: int          # 8..15
+    rows: List[List[int]]
+    bias: List[int]
+    scale_u8: int
+    shift_u8: int
 
     def to_bytes(self) -> bytes:
         bias_bytes = bytes((b & 0xFF) for b in self.bias)
@@ -182,25 +192,33 @@ class VSSMModel:
     D: int
     D_ff: int
     V: int
-    vocab_bytes: bytes         # V * 4 bytes
+    vocab_bytes: bytes         # V * tok_bytes bytes
     sigmoid_lut: List[int]     # 256 uint8 (0..255)
     tanh_lut: List[int]        # 256 int8 (-127..127)
-    exp_lut: List[int]         # 256 uint8 (0..63)
+    exp_lut: List[int]         # 256 uint8
     emb: List[List[int]]       # V x D int8 (-127..127)
     layers: List[LayerBlock]
     lm_head: TernaryMatrix
+    tok_bytes: int = MAX_TOK_BYTES
+    top_k: int = 12
+    ver: int = VERSION
     total_bytes: int = 0
     crc16: int = 0
 
     def token_str(self, tok: int) -> str:
-        if tok < 2 or tok >= self.V:
+        if tok < 0 or tok >= self.V:
             return ""
-        chunk = self.vocab_bytes[tok * MAX_TOK_BYTES : (tok + 1) * MAX_TOK_BYTES]
+        chunk = self.vocab_bytes[tok * self.tok_bytes : (tok + 1) * self.tok_bytes]
+        if not chunk or chunk[0] == 0:
+            return ""
         return chunk.split(b"\x00", 1)[0].decode("ascii")
 
     def to_bytes(self) -> bytes:
-        assert self.L <= 2 and self.D % 4 == 0 and self.D_ff % 4 == 0 and self.V <= 128
-        assert (self.L + 1) * self.D + self.D_ff <= 240, "Exceeds Bank 1 240B limit!"
+        assert 1 <= self.L <= 3 and self.D % 4 == 0 and self.D_ff % 4 == 0 and self.V <= 255
+        b1_layers = min(2, self.L)
+        assert (b1_layers + 1) * self.D + self.D_ff <= 240, "Exceeds Bank 1 240B vector limit!"
+        if self.L == 3:
+            assert self.D <= 64, "Layer 2 h[2] exceeds Bank 0 64B slot!"
 
         sig_b = bytes(self.sigmoid_lut)
         tan_b = bytes((v & 0xFF) for v in self.tanh_lut)
@@ -229,12 +247,12 @@ class VSSMModel:
         header_zero_crc = struct.pack(
             HEADER_FMT,
             MAGIC,
-            VERSION,
+            self.ver,
             self.L,
             self.D,
             self.D_ff,
             self.V,
-            0,
+            self.tok_bytes,
             off_vocab,
             off_luts,
             off_emb,
@@ -242,19 +260,20 @@ class VSSMModel:
             off_lm_head,
             total_bytes,
             0,
-            b"\x00" * 8,
+            self.top_k,
+            b"\x00" * 7,
         )
         body = self.vocab_bytes + luts_b + bytes(emb_b) + layers_b + lm_b
         crc = crc16_ccitt(header_zero_crc + body)
         header = struct.pack(
             HEADER_FMT,
             MAGIC,
-            VERSION,
+            self.ver,
             self.L,
             self.D,
             self.D_ff,
             self.V,
-            0,
+            self.tok_bytes,
             off_vocab,
             off_luts,
             off_emb,
@@ -262,7 +281,8 @@ class VSSMModel:
             off_lm_head,
             total_bytes,
             crc,
-            b"\x00" * 8,
+            self.top_k,
+            b"\x00" * 7,
         )
         self.total_bytes = total_bytes
         self.crc16 = crc
@@ -278,7 +298,7 @@ class VSSMModel:
             D,
             D_ff,
             V,
-            flags,
+            tok_bytes_hdr,
             off_vocab,
             off_luts,
             off_emb,
@@ -286,22 +306,23 @@ class VSSMModel:
             off_lm_head,
             total_bytes,
             crc,
+            top_k_hdr,
             _reserved,
         ) = struct.unpack(HEADER_FMT, data[:HEADER_SIZE])
 
         assert magic == MAGIC, f"Bad magic: {magic!r}"
-        assert ver == VERSION, f"Bad version: {ver}"
-        assert flags == 0
+        assert ver in (1, 2), f"Bad version: {ver}"
+        tok_bytes = tok_bytes_hdr if tok_bytes_hdr != 0 else 4
+        top_k = top_k_hdr if top_k_hdr != 0 else 4
         assert len(data) == total_bytes, f"Length mismatch: {len(data)} != {total_bytes}"
 
-        # Verify CRC-16 with crc field zeroed
         check_buf = bytearray(data)
         check_buf[0x16] = 0
         check_buf[0x17] = 0
         calc_crc = crc16_ccitt(bytes(check_buf))
         assert calc_crc == crc, f"CRC mismatch: calc=0x{calc_crc:04X} vs hdr=0x{crc:04X}"
 
-        vocab_bytes = data[off_vocab : off_vocab + V * MAX_TOK_BYTES]
+        vocab_bytes = data[off_vocab : off_vocab + V * tok_bytes]
         sig_lut = list(data[off_luts : off_luts + 256])
         tan_lut = [to_i8(b) for b in data[off_luts + 256 : off_luts + 512]]
         exp_lut = list(data[off_luts + 512 : off_luts + 768])
@@ -338,6 +359,9 @@ class VSSMModel:
             emb=emb,
             layers=layers,
             lm_head=lm_head,
+            tok_bytes=tok_bytes,
+            top_k=top_k,
+            ver=ver,
             total_bytes=total_bytes,
             crc16=crc,
         )
@@ -348,7 +372,7 @@ class VSSMModel:
 
 
 class VMUIntegerEngine:
-    """Pure-integer bit-exact LC8670 state-space inference engine."""
+    """Pure-integer bit-exact LC8670 state-space inference engine (VSSM v1 & v2)."""
 
     def __init__(self, model: VSSMModel):
         self.m = model
@@ -374,8 +398,8 @@ class VMUIntegerEngine:
     def forward_logits(self, tok: int) -> List[int]:
         """Run one pure-integer SSM token step and return all V int8 logits."""
         m = self.m
-        x = list(m.emb[tok])  # Bank 1 x[0..D-1]
-        tmp = [0] * m.D_ff    # Bank 1 tmp[0..D_ff-1]
+        x = list(m.emb[tok])
+        tmp = [0] * m.D_ff
 
         for l in range(m.L):
             lb = m.layers[l]
@@ -423,31 +447,32 @@ class VMUIntegerEngine:
         return logits
 
     def sample_from_logits(self, logits: Sequence[int], temp_mul: int) -> Tuple[int, List[Tuple[int, int]]]:
-        """Streaming Top-4 selection + exact 16-bit Galois LFSR sampling."""
-        top_tok = [0, 0, 0, 0]
-        top_val = [-128, -128, -128, -128]
+        """Streaming Top-K selection + exact 16-bit Galois LFSR sampling."""
+        K = self.m.top_k
+        top_tok = [0] * K
+        top_val = [-128] * K
         for v, logit in enumerate(logits):
-            if logit > top_val[3]:
-                for k in range(4):
+            if logit > top_val[K - 1]:
+                for k in range(K):
                     if logit > top_val[k]:
-                        for s in range(3, k, -1):
+                        for s in range(K - 1, k, -1):
                             top_tok[s] = top_tok[s - 1]
                             top_val[s] = top_val[s - 1]
                         top_tok[k] = v
                         top_val[k] = logit
                         break
 
-        top4 = list(zip(top_tok, top_val))
+        topk = list(zip(top_tok, top_val))
         if temp_mul == 0:
-            return top_tok[0], top4
+            return top_tok[0], topk
 
         if self.rng == 0:
             self.rng = 0xACE1
         self.rng = ((self.rng >> 1) ^ (0xB400 if (self.rng & 1) else 0)) & 0xFFFF
 
-        w = [0, 0, 0, 0]
+        w = [0] * K
         total = 0
-        for k in range(4):
+        for k in range(K):
             diff = (top_val[0] - top_val[k]) * temp_mul
             if diff > 255:
                 diff = 255
@@ -458,12 +483,12 @@ class VMUIntegerEngine:
         thresh = ((self.rng & 0xFF) * total) >> 8
         cum = 0
         chosen = top_tok[0]
-        for k in range(4):
+        for k in range(K):
             cum += w[k]
             if cum > thresh:
                 chosen = top_tok[k]
                 break
-        return chosen, top4
+        return chosen, topk
 
     def step(self, tok: int, temp_mul: int = 2) -> Tuple[int, List[Tuple[int, int]]]:
         logits = self.forward_logits(tok)
@@ -473,19 +498,19 @@ class VMUIntegerEngine:
         self,
         seed: int = 0xACE1,
         temp_mul: int = 2,
-        max_chars: int = 60,
-        max_steps: int = 60,
+        start_tok: int = BOS_ID,
+        max_chars: int = 48,
+        max_steps: int = 48,
         prompt_tokens: Sequence[int] = (),
         trace: bool = False,
     ) -> Dict[str, object]:
-        """Generate a VMU text slip from seed (and optional prompt tokens)."""
+        """Generate a VMU text slip from start_tok + seed (and optional prompt tokens)."""
         self.reset(seed)
-        tok = BOS_ID
+        tok = start_tok
         out_tokens: List[int] = []
         out_chars: List[str] = []
         step_trace: List[Dict[str, object]] = []
 
-        # Feed optional prompt tokens first (updating hidden state)
         for ptok in prompt_tokens:
             _ = self.forward_logits(tok)
             tok = ptok
@@ -496,7 +521,7 @@ class VMUIntegerEngine:
             out_tokens.append(tok)
 
         for step_idx in range(max_steps):
-            next_tok, top4 = self.step(tok, temp_mul)
+            next_tok, topk = self.step(tok, temp_mul)
             if trace:
                 step_trace.append(
                     {
@@ -505,7 +530,8 @@ class VMUIntegerEngine:
                         "out_tok": next_tok,
                         "rng_after": self.rng,
                         "state_crc16": self.state_crc16(),
-                        "top4": [[t, v] for t, v in top4],
+                        "top4": [[t, v] for t, v in topk[:4]],
+                        "topk": [[t, v] for t, v in topk],
                     }
                 )
             if next_tok == EOS_ID:
@@ -521,6 +547,7 @@ class VMUIntegerEngine:
             tok = next_tok
 
         return {
+            "start_tok": start_tok,
             "seed": seed,
             "temp_mul": temp_mul,
             "tokens": out_tokens,
@@ -532,9 +559,9 @@ class VMUIntegerEngine:
 
 
 def export_pytorch_model(py_model, tokenizer: TinyBPETokenizer) -> VSSMModel:
-    """Convert trained PyTorch VMUMinGRULM into bit-exact VSSMModel."""
+    """Convert trained PyTorch VMUMinGRULM into bit-exact VSSMModel (v2)."""
     cfg = py_model.cfg
-    sig_b, tan_b, exp_b = build_luts()
+    sig_b, tan_b, exp_b = build_luts(top_k=cfg.top_k)
 
     emb_w = py_model.emb.weight.detach().cpu().numpy()
     emb_i8 = np.clip(np.round(emb_w * 127.0), -127, 127).astype(np.int8)
@@ -581,15 +608,17 @@ def export_pytorch_model(py_model, tokenizer: TinyBPETokenizer) -> VSSMModel:
         emb=emb_list,
         layers=layers,
         lm_head=lm_head,
+        tok_bytes=cfg.tok_bytes,
+        top_k=cfg.top_k,
+        ver=VERSION,
     )
-    # Populate total_bytes & crc16
     _ = vssm.to_bytes()
     return vssm
 
 
 def _np_scaled_matvec(W: np.ndarray, b: np.ndarray, scale_u8: int, shift_u8: int, vec: np.ndarray) -> np.ndarray:
     """Bit-exact NumPy int32 vectorized equivalent of scaled_dot_row."""
-    acc = W @ vec  # int32
+    acc = W @ vec
     neg = acc < 0
     mag = np.where(neg, -acc, acc)
     q = (mag * scale_u8) >> shift_u8
@@ -598,11 +627,7 @@ def _np_scaled_matvec(W: np.ndarray, b: np.ndarray, scale_u8: int, shift_u8: int
 
 
 def eval_integer_perplexity(vssm: VSSMModel, token_seqs: Sequence[Sequence[int]]) -> Dict[str, float]:
-    """Evaluate exact bit-exact integer engine NLL & perplexity on held-out sequences.
-
-    Uses bit-exact NumPy int32 arithmetic (cross-checked against scalar VMUIntegerEngine)
-    so full 600-sequence test evaluation runs in <1s while matching LC8670 bit-for-bit.
-    """
+    """Evaluate exact bit-exact integer engine NLL & perplexity on held-out sequences."""
     sig_lut = np.array(vssm.sigmoid_lut, dtype=np.int32)
     tan_lut = np.array(vssm.tanh_lut, dtype=np.int32)
     emb = np.array(vssm.emb, dtype=np.int32)
@@ -645,7 +670,6 @@ def eval_integer_perplexity(vssm: VSSMModel, token_seqs: Sequence[Sequence[int]]
             x = np.clip(x + delta_ff, -127, 127)
         return _np_scaled_matvec(*lm_np, x)
 
-    # Assert bit-exact equivalence against scalar VMUIntegerEngine on first sequence
     if token_seqs:
         scalar_eng = VMUIntegerEngine(vssm)
         scalar_eng.reset(0xACE1)
@@ -675,14 +699,13 @@ def eval_integer_perplexity(vssm: VSSMModel, token_seqs: Sequence[Sequence[int]]
 
 
 if __name__ == "__main__":
-    # Quick round-trip & PyTorch parity sanity check
     import torch
-    from corpus import build_corpus
+    from corpus import AITA_ID, build_reddit_corpus
     from model import SSMConfig, VMUMinGRULM
 
-    train, _, _ = build_corpus(n_examples=200)
-    tok = TinyBPETokenizer.train(train[:200])
-    cfg = SSMConfig(n_layers=2, d_model=48, d_ff=48, vocab_size=128, quant_mode="ternary")
+    tr, _, _ = build_reddit_corpus()
+    tok = TinyBPETokenizer.train([x.text for x in tr[:500]])
+    cfg = SSMConfig(n_layers=3, d_model=64, d_ff=48, vocab_size=255, tok_bytes=6, top_k=12, quant_mode="ternary")
     torch.manual_seed(42)
     py_m = VMUMinGRULM(cfg)
     vssm = export_pytorch_model(py_m, tok)
@@ -691,12 +714,12 @@ if __name__ == "__main__":
     assert vssm2.to_bytes() == raw
 
     eng = VMUIntegerEngine(vssm2)
-    logits_int = eng.forward_logits(BOS_ID)
+    logits_int = eng.forward_logits(AITA_ID)
     with torch.no_grad():
-        logits_py, _ = py_m(torch.tensor([[BOS_ID]]))
+        logits_py, _ = py_m(torch.tensor([[AITA_ID]]))
     logits_py_i8 = torch.round(torch.clamp(logits_py[0, 0] * 16.0, -127, 127)).to(torch.int32).tolist()
     diffs = [abs(a - b) for a, b in zip(logits_int, logits_py_i8)]
-    print(f"VSSM binary size: {len(raw):,} bytes, CRC16=0x{vssm.crc16:04X}")
+    print(f"VSSM v2 binary size: {len(raw):,} bytes, CRC16=0x{vssm.crc16:04X}")
     print(f"PyTorch QAT vs Pure-Integer LC8670 logit MAE: {sum(diffs)/len(diffs):.3f} (max={max(diffs)} i8 units)")
-    gen = eng.generate(seed=0x1998, temp_mul=2, max_chars=48, trace=True)
-    print(f"Random-weight smoke test generated {len(gen['tokens'])} toks, final_crc=0x{gen['final_state_crc16']:04X}")
+    gen = eng.generate(seed=0x1998, temp_mul=2, start_tok=AITA_ID, max_chars=48, trace=True)
+    print(f"Smoke test generated {len(gen['tokens'])} toks, final_crc=0x{gen['final_state_crc16']:04X}")
