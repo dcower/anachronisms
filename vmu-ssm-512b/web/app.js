@@ -21,6 +21,7 @@ import { VMUPiezoAudio } from './audio.js';
 import { WramXrayView } from './wram_xray.js';
 import { initExperimentExplorer, renderArchitectureDiagram } from './charts.js';
 import { initVisualExplainer } from './explainer.js';
+import { createVmuCodeTour } from './code_tour.js';
 
 // Curated sample seeds that showcase each subreddit and temperature setting
 const SAMPLE_SEEDS = [
@@ -176,8 +177,35 @@ class VMULiveApp {
     this._bindControls();
     this._renderSampleSeeds();
     this.explainer = initVisualExplainer(document.getElementById('visual-explainer'));
+    this.codeTour = createVmuCodeTour(document.getElementById('code-tour-root'));
+    this._bindArchTabs();
     renderArchitectureDiagram(document.getElementById('arch-diagram-wrap'));
     initExperimentExplorer(document.getElementById('experiment-explorer'));
+  }
+
+  _bindArchTabs() {
+    const tabs = Array.from(document.querySelectorAll('[data-arch-tab]'));
+    const panelVisual = document.getElementById('arch-panel-visual');
+    const panelAsm = document.getElementById('arch-panel-assembly');
+    if (!tabs.length || !panelVisual || !panelAsm) return;
+
+    const activate = (which) => {
+      const isAsm = which === 'assembly';
+      tabs.forEach((btn) => {
+        const on = btn.dataset.archTab === which;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-selected', String(on));
+      });
+      panelVisual.hidden = isAsm;
+      panelVisual.classList.toggle('is-active', !isAsm);
+      panelAsm.hidden = !isAsm;
+      panelAsm.classList.toggle('is-active', isAsm);
+      this.codeTour?.setVisible(isAsm);
+    };
+
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => activate(btn.dataset.archTab));
+    });
   }
 
   _initLcdCanvas() {
@@ -207,6 +235,7 @@ class VMULiveApp {
 
       const meta = this.emu.weightsMeta;
       this.explainer?.attachRom(this.romBytes, meta);
+      this.codeTour?.attachRom(this.romBytes);
       if (this.romMetaEl && meta) {
         this.romMetaEl.innerHTML =
           `<code>vmu_ssm.vms</code> &middot; 59 KB &middot; ${meta.L}-layer MinGRU &middot; ${meta.V}-token vocab`;
