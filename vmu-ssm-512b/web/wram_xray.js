@@ -1,25 +1,21 @@
 /**
- * Live 512-Byte WRAM X-Ray Inspector & Top-12 Logit Monitor.
+ * Live 512-Byte RAM X-Ray Inspector & Next-Token Monitor.
  *
- * Maps every single byte of Sanyo LC8670 WRAM (Bank 0: $00..$FF, Bank 1: $00..$FF)
- * directly against `vmu-ssm-512b/rom/WRAM_MAP.md` and renders:
- *   1. Two crisp 16×16 live memory heatmaps (Bank 0 & Bank 1) with activation
- *      intensity + real-time write flashes + hover byte inspection.
- *   2. Live Top-12 candidate probability bar read directly out of Bank 0 WRAM
- *      (`TOP_TOK0` $40..$4B, `TOP_TOK_H0` $A8..$B3, `TOP_LOG0` $4C..$57).
- *   3. Hardware telemetry (Cycles, MUL, LDC, WRAM touched, Stack SP, VTRBF=0).
+ * Renders two 16×16 live heatmaps for LC8670 WRAM Bank 0 and Bank 1,
+ * lets you hover or tap any byte to inspect its symbol and value,
+ * and shows the live Top-12 candidate tokens read directly from Bank 0.
  */
 
 import { toSigned8 } from './lc8670.js';
 
 export const WRAM_REGIONS = {
-  state:  { id: 'state',  label: 'SSM State h[0..2]', size: '192 B', color: '#E85D22', bg: '#FCE6DC' },
-  act:    { id: 'act',    label: 'Activation x[64]',  size: '64 B',  color: '#2B6CB0', bg: '#DCEAF8' },
-  ffn:    { id: 'ffn',    label: 'Dual-Tile FFN tmp', size: '48 B',  color: '#0D9488', bg: '#D6F3EF' },
-  topk:   { id: 'topk',   label: 'Top-12 Table',      size: '36 B',  color: '#B45309', bg: '#FBECC8' },
-  stack:  { id: 'stack',  label: 'Hardware Stack',    size: '32 B',  color: '#7C3AED', bg: '#ECE4FC' },
-  ctrl:   { id: 'ctrl',   label: 'Control / UI / Dot',size: '122 B', color: '#475569', bg: '#E5E7EB' },
-  spare:  { id: 'spare',  label: 'Unused Headroom',   size: '18 B',  color: '#94A3B8', bg: '#F3F2EE' },
+  state:  { id: 'state',  label: 'Hidden state h[0..2]', size: '192 B', color: '#E85D22', bg: '#FCE6DC' },
+  act:    { id: 'act',    label: 'Activation x[64]',     size: '64 B',  color: '#2B6CB0', bg: '#DCEAF8' },
+  ffn:    { id: 'ffn',    label: 'FFN scratch tmp',      size: '48 B',  color: '#0D9488', bg: '#D6F3EF' },
+  topk:   { id: 'topk',   label: 'Top-12 table',         size: '36 B',  color: '#B45309', bg: '#FBECC8' },
+  stack:  { id: 'stack',  label: 'Hardware stack',       size: '32 B',  color: '#7C3AED', bg: '#ECE4FC' },
+  ctrl:   { id: 'ctrl',   label: 'Control / UI / Dot',   size: '122 B', color: '#475569', bg: '#E5E7EB' },
+  spare:  { id: 'spare',  label: 'Free headroom',        size: '18 B',  color: '#94A3B8', bg: '#F3F2EE' },
 };
 
 const BANK0_SYMBOLS = {
@@ -35,7 +31,7 @@ const BANK0_SYMBOLS = {
   0x60: 'TEMP_MUL', 0x61: 'SUB_IDX', 0x62: 'CUR_TOK (lo)', 0x63: 'GEN_STEP',
   0x64: 'CHAR_COUNT', 0x65: 'CUR_COL', 0x66: 'CUR_ROW', 0x67: 'PREV_P3',
   0x68: 'ROM_STATUS', 0x69: 'BUZZ_PITCH', 0x74: 'KARMA_VAL', 0x7E: 'UPV_FLASH', 0x7F: 'CFG_VER',
-  0xA0: 'CFG_V_H (vocab hi)', 0xA1: 'CFG_NFFN (2 tiles)', 0xA2: 'CFG_FLAGS ($03)', 0xA3: 'FFN_IDX (0..1)',
+  0xA0: 'CFG_V_H (vocab hi)', 0xA1: 'CFG_NFFN (2 tiles)', 0xA2: 'CFG_FLAGS', 0xA3: 'FFN_IDX (0..1)',
   0xA4: 'CUR_TOK_H', 0xA5: 'CAND_TOK_H', 0xA6: 'ROW_IDX_H', 0xA7: 'CFG_D2 (D/2=32)',
 };
 
@@ -51,7 +47,7 @@ export function classifyWramByte(bank, addr) {
       return { region: WRAM_REGIONS.state, symbol: `h[2][${addr - 0xC0}]`, signedVec: true };
     }
     if (addr >= 0xB4 && addr <= 0xBF) {
-      return { region: WRAM_REGIONS.spare, symbol: 'Spare Bank 0 headroom', signedVec: false };
+      return { region: WRAM_REGIONS.spare, symbol: 'Free Bank 0 byte', signedVec: false };
     }
     if (addr >= 0xA8 && addr <= 0xB3) {
       return { region: WRAM_REGIONS.topk, symbol: `TOP_TOK_H[${addr - 0xA8}]`, signedVec: false };
@@ -88,9 +84,9 @@ export function classifyWramByte(bank, addr) {
     return { region: WRAM_REGIONS.ffn, symbol: `tmp[${addr - 0xD0}] (ReLU FFN)`, signedVec: true };
   }
   if (addr >= 0x0A && addr <= 0x0F) {
-    return { region: WRAM_REGIONS.spare, symbol: 'Reserved Bank 1 scratch', signedVec: false };
+    return { region: WRAM_REGIONS.spare, symbol: 'Free Bank 1 byte', signedVec: false };
   }
-  return { region: WRAM_REGIONS.ctrl, symbol: BANK1_SYMBOLS[addr] || 'Hot Dot Reg', signedVec: false };
+  return { region: WRAM_REGIONS.ctrl, symbol: BANK1_SYMBOLS[addr] || 'Dot Register', signedVec: false };
 }
 
 function hex2(n) {
@@ -136,7 +132,6 @@ export class WramXrayView {
       c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    // Precompute metadata and RGB tuples for all 512 bytes
     this.meta = new Array(512);
     for (let bank = 0; bank < 2; bank++) {
       for (let addr = 0; addr < 256; addr++) {
@@ -152,24 +147,42 @@ export class WramXrayView {
     }
 
     this.hoverCell = null; // { bank, addr }
+    this.pinnedCell = null; // tap-to-inspect on touch devices
     this.lastEmu = null;
-    this._bindHover(this.canvasB0, 0);
-    this._bindHover(this.canvasB1, 1);
+    this._bindInspect(this.canvasB0, 0);
+    this._bindInspect(this.canvasB1, 1);
   }
 
-  _bindHover(canvas, bank) {
+  _cellFromEvent(canvas, bank, e) {
     const step = this.cellSize + this.gap;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * this.gridPx;
+    const y = ((e.clientY - rect.top) / rect.height) * this.gridPx;
+    const col = Math.max(0, Math.min(15, Math.floor(x / step)));
+    const row = Math.max(0, Math.min(15, Math.floor(y / step)));
+    return { bank, addr: (row << 4) | col };
+  }
+
+  _bindInspect(canvas, bank) {
     canvas.addEventListener('mousemove', (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * this.gridPx;
-      const y = ((e.clientY - rect.top) / rect.height) * this.gridPx;
-      const col = Math.max(0, Math.min(15, Math.floor(x / step)));
-      const row = Math.max(0, Math.min(15, Math.floor(y / step)));
-      this.hoverCell = { bank, addr: (row << 4) | col };
+      this.hoverCell = this._cellFromEvent(canvas, bank, e);
       if (this.lastEmu) this._updateInspectBar(this.lastEmu);
     });
     canvas.addEventListener('mouseleave', () => {
       this.hoverCell = null;
+      if (this.lastEmu) this._updateInspectBar(this.lastEmu);
+    });
+    canvas.addEventListener('pointerdown', (e) => {
+      const cell = this._cellFromEvent(canvas, bank, e);
+      if (
+        this.pinnedCell &&
+        this.pinnedCell.bank === cell.bank &&
+        this.pinnedCell.addr === cell.addr
+      ) {
+        this.pinnedCell = null;
+      } else {
+        this.pinnedCell = cell;
+      }
       if (this.lastEmu) this._updateInspectBar(this.lastEmu);
     });
   }
@@ -191,6 +204,7 @@ export class WramXrayView {
     const touched = emu.ramTouched;
     const sp = emu.sfr[0x06];
     const bankOff = bank << 8;
+    const focusCell = this.hoverCell || this.pinnedCell;
 
     ctx.fillStyle = '#E6E2D8';
     ctx.fillRect(0, 0, this.gridPx, this.gridPx);
@@ -211,7 +225,6 @@ export class WramXrayView {
       let fill;
       if (m.signedVec) {
         const mag = Math.min(1, Math.abs(toSigned8(val)) / 108);
-        // Stronger saturation as neural state activates
         const t = Math.min(1, 0.12 + mag * 0.78);
         fill = mixRgb(m.baseRgb, m.accentRgb, t);
       } else if (m.region.id === 'spare') {
@@ -244,8 +257,8 @@ export class WramXrayView {
         ctx.strokeRect(x + 0.75, y + 0.75, cs - 1.5, cs - 1.5);
       }
 
-      // Highlight hovered cell
-      if (this.hoverCell && this.hoverCell.bank === bank && this.hoverCell.addr === addr) {
+      // Highlight hovered or tapped cell
+      if (focusCell && focusCell.bank === bank && focusCell.addr === addr) {
         ctx.strokeStyle = inkDark;
         ctx.lineWidth = 1.75;
         ctx.strokeRect(x + 0.75, y + 0.75, cs - 1.5, cs - 1.5);
@@ -255,20 +268,21 @@ export class WramXrayView {
 
   _updateInspectBar(emu) {
     if (!this.inspectEl) return;
-    if (!this.hoverCell) {
+    const activeCell = this.hoverCell || this.pinnedCell;
+    if (!activeCell) {
       const rr = emu.ramUsageReport();
       this.inspectEl.innerHTML =
-        `<span class="xray-hint">Hover any cell to inspect exact byte address, symbol &amp; int8 value</span>` +
-        `<span class="xray-pill">B0: ${rr.bank0Touched}/256 B &middot; B1: ${rr.bank1Touched}/256 B &middot; SP max: ${rr.stackDepthBytes} B</span>`;
+        `<span class="xray-hint">Hover or tap any byte to inspect its address and value</span>` +
+        `<span class="xray-pill">B0: ${rr.bank0Touched}/256 B &middot; B1: ${rr.bank1Touched}/256 B</span>`;
       return;
     }
-    const { bank, addr } = this.hoverCell;
+    const { bank, addr } = activeCell;
     const idx = (bank << 8) | addr;
     const m = this.meta[idx];
     const u8 = emu.ram[idx];
     const s8 = toSigned8(u8);
     const rw = emu.ramTouched[idx];
-    const rwStr = rw === 3 ? 'R/W' : rw === 2 ? 'W' : rw === 1 ? 'R' : 'untouched';
+    const rwStr = rw === 3 ? 'R/W' : rw === 2 ? 'W' : rw === 1 ? 'R' : 'unused';
     this.inspectEl.innerHTML =
       `<span class="xray-addr">Bank ${bank} $${hex2(addr)}</span>` +
       `<span class="xray-sym" style="color:${m.region.color}">${m.symbol}</span>` +
@@ -280,7 +294,7 @@ export class WramXrayView {
     const app = emu.readAppState();
     const topk = emu.readTopK();
     if (app.romStatus === 0 && app.genStep === 0) {
-      this.topkEl.innerHTML = `<div class="topk-empty">Press <strong>A</strong> or pick a Sample Seed below to watch the live Top-12 INT4 <code>lm_head</code> probabilities stream straight out of Bank 0 WRAM (<code>$40..$57</code>).</div>`;
+      this.topkEl.innerHTML = `<div class="topk-empty">Press <strong>A</strong> on the VMU (or tap a seed below) to watch the model pick its next token live.</div>`;
       return;
     }
 
@@ -317,13 +331,11 @@ export class WramXrayView {
     if (t.mul) t.mul.textContent = emu.mulCount.toLocaleString();
     if (t.ldc) t.ldc.textContent = emu.ldcCount.toLocaleString();
     if (t.wram) t.wram.textContent = `${rr.totalTouched} / 512 B`;
-    if (t.sp) t.sp.textContent = `$${hex2(app.sp)} (max ${rr.stackDepthBytes} B)`;
     if (t.pc) t.pc.textContent = `$${hex4(app.pc)}`;
     if (t.layer) {
       t.layer.textContent = app.romStatus === 1
-        ? `L${app.curLayer} · FFN ${app.ffnIdx + 1}/2`
+        ? `Layer ${app.curLayer + 1} · FFN ${app.ffnIdx + 1}/2`
         : (app.romStatus === 0 ? 'Splash' : `Idle (${app.genStep} tok)`);
     }
-    if (t.vtrbf) t.vtrbf.textContent = rr.vtrbfUsed ? 'USED!' : '0 B ✓';
   }
 }

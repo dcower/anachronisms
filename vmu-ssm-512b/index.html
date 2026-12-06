@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>r/VMU — A State-Space Language Model in 512 Bytes of Dreamcast VMU RAM</title>
-  <meta name="description" content="A 3-layer MinGRU language model running natively on an emulated 1998 Sega Dreamcast VMU (Sanyo LC8670, 512B WRAM, 59KB Flash ROM)." />
+  <title>r/VMU — A Language Model in 512 Bytes of Dreamcast VMU RAM</title>
+  <meta name="description" content="A 3-layer MinGRU language model running natively on an emulated 1998 Sega Dreamcast VMU in 512 bytes of RAM." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M14.2 14.4c0-1.6 1.4-2.8 3-2.5 2.4.4 3.7 3 3.1 5.4-.9 3.6-4.9 5.5-8.5 4.3-4.9-1.6-7.2-7.1-5.4-11.9C8.6 3.9 15.4 1.3 21.1 3.7c3.6 1.5 5.9 5 6.2 8.9' fill='none' stroke='%23E85D22' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./web/styles.css" />
 </head>
 <body>
@@ -19,9 +20,9 @@
         <span class="brand-sub">512-Byte Dreamcast Language Model</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#samples">Samples</a>
-        <a href="#architecture">Architecture</a>
-        <a href="#experiments">Experiments</a>
+        <a href="#samples">Seeds</a>
+        <a href="#architecture">How It Fits</a>
+        <a href="#experiments">Training</a>
         <a href="#downloads">ROM</a>
         <a class="nav-pill" href="https://github.com/dcower/vmu-smol-language-model" target="_blank" rel="noopener">GitHub &nearr;</a>
       </nav>
@@ -31,19 +32,19 @@
   <main>
     <!-- Hero Intro -->
     <section class="wrap hero-intro">
-      <div class="eyebrow">1998 Sega Dreamcast VMU &times; 2024 MinGRU</div>
+      <div class="eyebrow">1998 Sega Dreamcast VMU</div>
       <h1>A language model running in 512 bytes of RAM.</h1>
       <p class="hero-lead">
-        Below is a JavaScript Sanyo LC8670 emulator booting the compiled 59 KB Dreamcast VMU binary
-        (<code>vmu_ssm.vms</code>). Every pixel, piezo beep, and Reddit headline is computed live
-        by 8-bit assembly running a 3-layer MinGRU with 1.58-bit ternary layers and INT4 embeddings
-        and output head.
+        This is a real 59 KB Dreamcast memory card binary (<code>vmu_ssm.vms</code>) booting on a
+        Sanyo LC8670 emulator in your browser. Every pixel, piezo chirp, and fake Reddit headline is
+        computed live in 8-bit assembly by a 3-layer MinGRU neural net—no API, no tricks, just
+        512 bytes of RAM.
       </p>
       <div class="hero-stats">
-        <span><strong>469 / 512 B</strong> WRAM</span>
-        <span><strong>192 B</strong> 3-layer SSM state</span>
-        <span><strong>59,392 B</strong> Flash ROM</span>
-        <span><strong>1.9126</strong> test BPC (95.2% English words)</span>
+        <span><strong>469 / 512 B</strong> RAM used</span>
+        <span><strong>192 B</strong> hidden state</span>
+        <span><strong>59 KB</strong> Flash ROM</span>
+        <span><strong>48&times;32</strong> 1-bit LCD</span>
       </div>
     </section>
 
@@ -53,21 +54,19 @@
         <div class="toolbar-group">
           <span class="toolbar-label">Clock</span>
           <div class="segmented" role="group" aria-label="CPU clock speed">
-            <button type="button" class="seg-btn" data-speed="600khz">600 kHz Standalone</button>
-            <button type="button" class="seg-btn" data-speed="6mhz">6 MHz Docked</button>
-            <button type="button" class="seg-btn is-active" data-speed="turbo">Turbo</button>
+            <button type="button" class="seg-btn" data-speed="600khz" title="Battery clock (~25 s/token)">600 kHz</button>
+            <button type="button" class="seg-btn" data-speed="6mhz" title="Controller-docked clock (~2.5 s/token)">6 MHz</button>
+            <button type="button" class="seg-btn is-active" data-speed="turbo" title="Full LC8670 execution at ~40 ms/token">Turbo</button>
           </div>
-          <span class="toolbar-label" id="speed-note" style="text-transform:none;letter-spacing:0">
-            Full LC8670 execution ~1,000&times; speed (~40ms/token)
-          </span>
+          <span class="toolbar-note" id="speed-note">~40 ms/token</span>
         </div>
 
-        <div class="toolbar-group">
+        <div class="toolbar-group toolbar-group-right">
           <div class="segmented" role="group" aria-label="VMU shell finish">
-            <button type="button" class="seg-btn is-active" data-shell="pearl">Pearl White</button>
+            <button type="button" class="seg-btn is-active" data-shell="pearl">Pearl</button>
             <button type="button" class="seg-btn" data-shell="smoke">Smoke</button>
           </div>
-          <button type="button" class="audio-btn" id="btn-audio-toggle" aria-pressed="true" title="Toggle Timer-1 piezo buzzer">
+          <button type="button" class="audio-btn" id="btn-audio-toggle" aria-pressed="true" title="Toggle piezo buzzer">
             <span class="audio-dot"></span>
             <span class="audio-label">Piezo ON</span>
           </button>
@@ -87,7 +86,7 @@
               <span class="vmu-status-pill" id="vmu-live-status" data-state="busy">Booting…</span>
             </div>
 
-            <!-- 48x32 Reflective Olive LCD + Hardware XBNK 2 Icons -->
+            <!-- 48x32 Reflective Olive LCD + Hardware Icons -->
             <div class="vmu-bezel">
               <div class="vmu-lcd-glass">
                 <canvas id="vmu-lcd-canvas" width="240" height="160" aria-label="48 by 32 monochrome Dreamcast VMU LCD"></canvas>
@@ -115,7 +114,7 @@
             <!-- Tactile Controls -->
             <div class="vmu-deck">
               <div class="dpad" role="group" aria-label="D-pad">
-                <button type="button" class="dpad-btn dpad-up" id="btn-up" title="Up: Upvote (+1 karma + chirp)" aria-label="Up (Upvote)">&#9650;</button>
+                <button type="button" class="dpad-btn dpad-up" id="btn-up" title="Up: Upvote (+1 karma)" aria-label="Up (Upvote)">&#9650;</button>
                 <button type="button" class="dpad-btn dpad-down" id="btn-down" title="Down: Cycle temperature" aria-label="Down (Cycle temperature)">&#9660;</button>
                 <button type="button" class="dpad-btn dpad-left" id="btn-left" title="Left: Previous seed" aria-label="Left (Previous seed)">&#9664;</button>
                 <button type="button" class="dpad-btn dpad-right" id="btn-right" title="Right: Next seed" aria-label="Right (Next seed)">&#9654;</button>
@@ -129,92 +128,97 @@
             </div>
 
             <div class="pill-row">
-              <div class="pill-wrap">
-                <button type="button" class="pill-btn" id="btn-sleep" title="Reset VMU" aria-label="Sleep / Reset"></button>
+              <button type="button" class="pill-wrap" id="btn-sleep" title="Reset VMU" aria-label="Sleep / Reset">
+                <span class="pill-btn" aria-hidden="true"></span>
                 <span class="pill-label">SLEEP</span>
-              </div>
-              <div class="pill-wrap">
-                <button type="button" class="pill-btn" id="btn-mode" title="MODE: Show boot splash" aria-label="Mode"></button>
+              </button>
+              <button type="button" class="pill-wrap" id="btn-mode" title="MODE: Boot splash" aria-label="Mode / Boot splash">
+                <span class="pill-btn" aria-hidden="true"></span>
                 <span class="pill-label">MODE</span>
-              </div>
+              </button>
             </div>
 
             <div class="vmu-footer-mark">SEGA &middot; HKT-7000</div>
           </div>
 
-          <div class="vmu-live-strip">
-            <div class="state-chip"><span>Sub</span><strong id="st-sub">r/ASKRED</strong></div>
-            <div class="state-chip"><span>Seed</span><strong id="st-seed">0x1998</strong></div>
-            <div class="state-chip"><span>Temp</span><strong id="st-temp">BAL</strong></div>
-            <div class="state-chip"><span>Karma</span><strong id="st-karma">^42</strong></div>
-          </div>
-
-          <div class="quick-actions">
-            <button type="button" class="qa-btn qa-primary" id="btn-quick-new">A: New Post</button>
-            <button type="button" class="qa-btn" id="btn-quick-sub">B: Sub</button>
-            <button type="button" class="qa-btn" id="btn-quick-upv">Up: Upvote</button>
-            <button type="button" class="qa-btn" id="btn-quick-reset">Reset</button>
+          <!-- Directly tappable status chips (mapped 1:1 to real VMU hardware buttons) -->
+          <div class="vmu-live-strip" role="group" aria-label="Tap to control VMU">
+            <button type="button" class="state-chip" id="chip-sub" title="Tap to cycle subreddit (B)">
+              <span class="chip-top"><span>Sub</span><em class="chip-key">B</em></span>
+              <strong id="st-sub">r/ASKRED</strong>
+            </button>
+            <button type="button" class="state-chip" id="chip-temp" title="Tap to cycle temperature (Down)">
+              <span class="chip-top"><span>Temp</span><em class="chip-key">&#9660;</em></span>
+              <strong id="st-temp">BAL</strong>
+            </button>
+            <button type="button" class="state-chip" id="chip-seed" title="Tap for next seed (Right)">
+              <span class="chip-top"><span>Seed</span><em class="chip-key">&#9654;</em></span>
+              <strong id="st-seed">0x1998</strong>
+            </button>
+            <button type="button" class="state-chip" id="chip-karma" title="Tap to upvote (Up)">
+              <span class="chip-top"><span>Karma</span><em class="chip-key">&#9650;</em></span>
+              <strong id="st-karma">^42</strong>
+            </button>
           </div>
 
           <div class="kbd-legend">
-            Keys: <kbd>A</kbd>/<kbd>Z</kbd> new post &middot; <kbd>B</kbd>/<kbd>X</kbd> subreddit &middot;
-            <kbd>&uarr;</kbd> upvote &middot; <kbd>&darr;</kbd> temp &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> seed &middot; <kbd>M</kbd> splash
+            <kbd>A</kbd> new &middot; <kbd>B</kbd> sub &middot;
+            <kbd>&uarr;</kbd> upvote &middot; <kbd>&darr;</kbd> temp &middot;
+            <kbd>&larr;</kbd><kbd>&rarr;</kbd> seed &middot; <kbd>M</kbd> splash
           </div>
         </div>
 
         <!-- Right: Live 512-Byte WRAM X-Ray & Top-12 Logit Monitor -->
         <div class="xray-column">
           <div class="xray-head">
-            <h2>Live 512-Byte WRAM X-Ray</h2>
-            <div class="rom-meta-line" id="rom-header-meta">Loading binary…</div>
+            <h2>Live 512-Byte RAM X-Ray</h2>
+            <div class="rom-meta-line" id="rom-header-meta">Loading ROM…</div>
           </div>
 
           <div class="wram-banks">
             <div class="bank-card">
               <div class="bank-title">
-                <strong>WRAM Bank 0</strong>
-                <span>$00..$FF (256 B) &middot; Ctrl, Top-12, Stack, h[2]</span>
+                <strong>Bank 0</strong>
+                <span>$00–$FF &middot; stack, top-12, layer 3</span>
               </div>
               <canvas id="wram-bank0" class="bank-canvas" width="255" height="255" aria-label="WRAM Bank 0 live memory map"></canvas>
             </div>
             <div class="bank-card">
               <div class="bank-title">
-                <strong>WRAM Bank 1</strong>
-                <span>$00..$FF (256 B) &middot; h[0], h[1], x, tmp</span>
+                <strong>Bank 1</strong>
+                <span>$00–$FF &middot; layers 1–2, scratch</span>
               </div>
               <canvas id="wram-bank1" class="bank-canvas" width="255" height="255" aria-label="WRAM Bank 1 live memory map"></canvas>
             </div>
           </div>
 
           <div class="wram-legend">
-            <span class="leg-item"><i class="leg-swatch" style="background:#E85D22"></i>SSM State h[0..2] (192 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#E85D22"></i>Hidden state (192 B)</span>
             <span class="leg-item"><i class="leg-swatch" style="background:#2B6CB0"></i>Activation x (64 B)</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#0D9488"></i>FFN tmp (48 B)</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#B45309"></i>Top-12 Table (36 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#0D9488"></i>FFN scratch (48 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#B45309"></i>Top-12 (36 B)</span>
             <span class="leg-item"><i class="leg-swatch" style="background:#7C3AED"></i>Stack (32 B)</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#475569"></i>Ctrl / UI / Dot</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#E6E2D8;border:1px solid #C9C5BB"></i>Unused (18 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#475569"></i>Control &amp; UI</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#E6E2D8;border:1px solid #C9C5BB"></i>Free (18 B)</span>
           </div>
 
           <div class="wram-inspect-bar" id="wram-inspect-bar">
-            <span class="xray-hint">Hover any cell to inspect exact byte address, symbol &amp; int8 value</span>
+            <span class="xray-hint">Hover or tap any byte to inspect its address and value</span>
           </div>
 
           <div class="telemetry-grid">
-            <div class="tel-cell"><span>Cycles</span><strong id="tel-cycles">0</strong></div>
-            <div class="tel-cell"><span>MUL (7-cyc)</span><strong id="tel-mul">0</strong></div>
-            <div class="tel-cell"><span>LDC (Flash)</span><strong id="tel-ldc">0</strong></div>
-            <div class="tel-cell"><span>WRAM Touched</span><strong id="tel-wram">0 / 512 B</strong></div>
-            <div class="tel-cell"><span>Stack SP</span><strong id="tel-sp">$7F</strong></div>
-            <div class="tel-cell"><span>PC</span><strong id="tel-pc">$0000</strong></div>
-            <div class="tel-cell"><span>Engine Stage</span><strong id="tel-layer">Splash</strong></div>
-            <div class="tel-cell"><span>VTRBF Used</span><strong id="tel-vtrbf">0 B ✓</strong></div>
+            <div class="tel-cell"><span>CPU Cycles</span><strong id="tel-cycles">0</strong></div>
+            <div class="tel-cell"><span>HW Multiplies</span><strong id="tel-mul">0</strong></div>
+            <div class="tel-cell"><span>Flash Reads</span><strong id="tel-ldc">0</strong></div>
+            <div class="tel-cell"><span>RAM Touched</span><strong id="tel-wram">0 / 512 B</strong></div>
+            <div class="tel-cell"><span>Program Counter</span><strong id="tel-pc">$0000</strong></div>
+            <div class="tel-cell"><span>Stage</span><strong id="tel-layer">Splash</strong></div>
           </div>
 
           <div class="topk-panel">
             <div class="topk-head">
-              <h3>Live Top-12 Candidates</h3>
-              <span>Read from Bank 0 <code>$40..$57</code> + <code>$A8..$B3</code></span>
+              <h3>Next-Token Candidates</h3>
+              <span>Top 12 in Bank 0</span>
             </div>
             <div class="topk-grid" id="topk-list"></div>
           </div>
@@ -228,7 +232,7 @@
         <div>
           <h2>Sample Seeds</h2>
           <p class="section-sub">
-            Click any title to load its exact subreddit, 16-bit LFSR seed, and temperature straight into the VMU above.
+            Tap any headline to load its subreddit, seed, and temperature straight into the VMU.
           </p>
         </div>
       </div>
@@ -241,19 +245,20 @@
         <div>
           <h2>How It Fits in 512 Bytes</h2>
           <p class="section-sub">
-            A Transformer's KV cache outgrows 512 bytes after a handful of tokens. A 3-layer MinGRU keeps a fixed
-            192-byte recurrent state, streams 2-bit ternary and 4-bit INT4 weights directly from Flash via 2-cycle
-            <code>LDC</code>, and reuses one 48-byte FFN buffer across two sequential tiles per layer.
+            A Transformer's KV cache would blow past 512 bytes after a few words. Instead, a 3-layer
+            MinGRU keeps a fixed 192-byte recurrent state, streams quantized weights directly from
+            Flash ROM on the fly, and reuses a single 48-byte scratch buffer across two FFN passes
+            per layer.
           </p>
         </div>
       </div>
       <div class="card-panel" id="arch-diagram-wrap"></div>
     </section>
 
-    <!-- Hillclimb Experiment Explorer -->
+    <!-- Experiment Explorer -->
     <section class="wrap content-section" id="experiments">
       <div class="card-panel" id="experiment-explorer">
-        Loading experiment data…
+        Loading training chart…
       </div>
     </section>
 
@@ -261,21 +266,21 @@
     <section class="wrap content-section" id="downloads">
       <div class="section-head">
         <div>
-          <h2>Emulator Captures &amp; ROM</h2>
+          <h2>Captures &amp; ROM</h2>
           <p class="section-sub">
-            Recorded from the C LC8670 emulator running <code>vmu_ssm.vms</code>, plus direct downloads for the
-            Dreamcast memory card binary and raw weights.
+            Captured straight from the emulator, plus the compiled binary if you want to flash it
+            onto a real Dreamcast VMU.
           </p>
         </div>
       </div>
 
       <div class="captures-grid">
         <figure class="gif-card" style="margin:0">
-          <img src="./rom/out/gifs/rvmu_demo.gif" alt="Boot splash followed by four subreddits and an upvote on the VMU LCD" loading="lazy" />
+          <img src="./rom/out/gifs/rvmu_demo.gif" alt="Boot splash followed by four subreddits and an upvote on the VMU LCD" />
           <figcaption class="gif-caption">Boot splash, four subreddits, and an upvote.</figcaption>
         </figure>
         <figure class="gif-card" style="margin:0">
-          <img src="./rom/out/gifs/rvmu_4subs.gif" alt="Four subreddits generating side by side on VMU LCDs" loading="lazy" />
+          <img src="./rom/out/gifs/rvmu_4subs.gif" alt="Four subreddits generating side by side on VMU LCDs" />
           <figcaption class="gif-caption">Four subreddits at once.</figcaption>
         </figure>
       </div>
@@ -283,11 +288,11 @@
       <div class="download-bar">
         <div>
           <h3>Download the Dreamcast Binary</h3>
-          <p>Drop <code>vmu_ssm.vms</code> onto a real Dreamcast VMU, ElysianVMU, or any LC8670 emulator.</p>
+          <p>Drop <code>vmu_ssm.vms</code> onto a real VMU, ElysianVMU, or any LC8670 emulator.</p>
         </div>
         <div class="dl-actions">
           <a class="btn-dl is-primary" href="./rom/out/vmu_ssm.vms" download="vmu_ssm.vms">Download vmu_ssm.vms (59 KB)</a>
-          <a class="btn-dl" href="./ml/out/ssm_weights.bin" download="ssm_weights.bin">ssm_weights.bin (53 KB)</a>
+          <a class="btn-dl" href="./ml/out/ssm_weights.bin" download="ssm_weights.bin">Raw Weights (52 KB)</a>
         </div>
       </div>
     </section>
@@ -295,10 +300,10 @@
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <div>r/VMU — Sanyo LC8670 assembly &amp; MinGRU weights in 512 B RAM.</div>
+      <div>r/VMU — Sanyo LC8670 assembly &amp; MinGRU in 512 B of RAM.</div>
       <div class="footer-links">
         <a href="https://github.com/dcower/vmu-smol-language-model" target="_blank" rel="noopener">GitHub Repo</a>
-        <a href="https://dcower.github.io/snes-gaussian-splatting/" target="_blank" rel="noopener">Sibling Project: SNES Gaussian Splatting &nearr;</a>
+        <a href="../snes-gaussian-splatting/">Also: SNES Gaussian Splatting &rarr;</a>
       </div>
     </div>
   </footer>

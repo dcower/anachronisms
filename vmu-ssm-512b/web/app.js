@@ -1,10 +1,9 @@
 /**
- * Main Interactive Controller for `r/VMU` (`dcower/vmu-smol-language-model`).
+ * Interactive controller for r/VMU.
  *
- * Boots the real compiled 59,392-byte Sega Dreamcast VMU binary (`./rom/out/vmu_ssm.vms`)
- * on our bit-exact pure-JS Sanyo LC8670 emulator, renders the authentic 48×32 reflective
- * olive-green LCD + hardware XRAM Bank 2 icons, wires D-Pad/A/B/MODE controls + keyboard
- * shortcuts + Web Audio Timer-1 piezo buzzer + Live 512-byte WRAM X-Ray Inspector.
+ * Boots `vmu_ssm.vms` on the Sanyo LC8670 emulator, renders the 48×32 olive LCD
+ * and hardware status icons, wires VMU buttons + tappable status chips + keyboard
+ * shortcuts + piezo audio + live 512-byte RAM X-Ray.
  */
 
 import {
@@ -17,14 +16,12 @@ import {
   BTN_B,
   BTN_MODE,
   BTN_SLEEP,
-  SUB_NAMES,
-  TEMP_LABELS,
 } from './lc8670.js';
 import { VMUPiezoAudio } from './audio.js';
 import { WramXrayView } from './wram_xray.js';
 import { initExperimentExplorer, renderArchitectureDiagram } from './charts.js';
 
-// Verified bit-exact VSSM v3.4 curated sample seeds (from README.md & golden_tests.json)
+// Curated sample seeds that showcase each subreddit and temperature setting
 const SAMPLE_SEEDS = [
   {
     id: 'askred_sound',
@@ -103,25 +100,25 @@ const SAMPLE_SEEDS = [
 // Speed profiles: LC8670 cycles executed per 60 Hz animation frame
 const SPEED_PROFILES = {
   '600khz': {
-    label: '600 kHz Standalone',
-    cyclesPerSec: 100_000,   // Authentic 600 kHz RC / 6 = 100 kHz cycle rate
+    label: '600 kHz',
+    cyclesPerSec: 100_000,   // 600 kHz RC / 6 = 100 kHz cycle rate
     maxFrameCycles: 1_667,
     maxWallMs: 8,
-    note: 'Authentic 1998 CR2032 battery clock (~25s/token)',
+    note: '~25 s/token (battery)',
   },
   '6mhz': {
-    label: '6 MHz Docked',
-    cyclesPerSec: 1_000_000, // Authentic 6 MHz Dreamcast controller clock / 6 = 1 MHz
+    label: '6 MHz',
+    cyclesPerSec: 1_000_000, // 6 MHz controller clock / 6 = 1 MHz
     maxFrameCycles: 16_667,
     maxWallMs: 10,
-    note: 'Authentic controller-docked clock (~2.5s/token)',
+    note: '~2.5 s/token (docked)',
   },
   'turbo': {
-    label: 'Turbo (Live)',
+    label: 'Turbo',
     cyclesPerSec: 100_000_000,
-    maxFrameCycles: 1_270_000, // ~0.5 token per frame -> live token streaming in ~0.6s/post!
+    maxFrameCycles: 1_270_000,
     maxWallMs: 12,
-    note: 'Full LC8670 execution ~1,000× speed (~40ms/token)',
+    note: '~40 ms/token',
   },
 };
 
@@ -134,8 +131,8 @@ class VMULiveApp {
     this.shellTheme = 'pearl';
     this.lcdPixels = new Uint8Array(48 * 32);
     this.heldButtons = 0;
+    this.pendingTap = 0;
     this.booted = false;
-    this.wasHalted = false;
     this.lastFrameTime = 0;
     this.cycleCarry = 0;
 
@@ -169,10 +166,8 @@ class VMULiveApp {
         mul: document.getElementById('tel-mul'),
         ldc: document.getElementById('tel-ldc'),
         wram: document.getElementById('tel-wram'),
-        sp: document.getElementById('tel-sp'),
         pc: document.getElementById('tel-pc'),
         layer: document.getElementById('tel-layer'),
-        vtrbf: document.getElementById('tel-vtrbf'),
       },
     });
 
@@ -195,7 +190,7 @@ class VMULiveApp {
   }
 
   async boot() {
-    this._setStatus('Loading vmu_ssm.vms…', 'busy');
+    this._setStatus('Loading ROM…', 'busy');
     try {
       const res = await fetch('./rom/out/vmu_ssm.vms');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -203,27 +198,23 @@ class VMULiveApp {
       this.romBytes = new Uint8Array(buf);
       this.emu.loadRom(this.romBytes);
 
-      // Run through cold boot splash (takes ~15k cycles = <1 ms)
+      // Run through cold boot splash (~15k cycles = <1 ms)
       this.emu.run(500_000);
-      this.emu.drainBuzzEvents(); // Don't blast audio before user interaction
+      this.emu.drainBuzzEvents();
       this.booted = true;
-      this.wasHalted = this.emu.halted !== 0;
 
-      const hdr = this.emu.vmsHeader;
       const meta = this.emu.weightsMeta;
-      if (this.romMetaEl && hdr && meta) {
+      if (this.romMetaEl && meta) {
         this.romMetaEl.innerHTML =
-          `<code>vmu_ssm.vms</code> &middot; ${hdr.sizeBytes.toLocaleString()} B (${hdr.blocks512b} blocks) &middot; ` +
-          `VMS CRC-16 <code>0x${hdr.crc16Stored.toString(16).toUpperCase().padStart(4, '0')}</code> ${hdr.crc16Valid ? '✓' : '✗'} &middot; ` +
-          `VSSM v${meta.ver} (L=${meta.L} D=${meta.D} V=${meta.V})`;
+          `<code>vmu_ssm.vms</code> &middot; 59 KB &middot; ${meta.L}-layer MinGRU &middot; ${meta.V}-token vocab`;
       }
 
-      this._setStatus('Booted · Press A', 'ready');
+      this._setStatus('Press A', 'ready');
       this._renderFrame();
       this.lastFrameTime = performance.now();
       requestAnimationFrame((t) => this._tick(t));
     } catch (err) {
-      this._setStatus(`ROM Load Error: ${err.message}`, 'error');
+      this._setStatus(`Load error: ${err.message}`, 'error');
     }
   }
 
@@ -245,8 +236,6 @@ class VMULiveApp {
       return;
     }
 
-    // If the user presses a button while currently in slow 600kHz/6MHz generation,
-    // allow MODE to return to splash immediately; otherwise apply real P3 state.
     if (bit === BTN_MODE && !this.emu.halted) {
       this.hardReset();
       return;
@@ -256,12 +245,13 @@ class VMULiveApp {
     if (btnEl) btnEl.classList.add('is-pressed');
 
     if (this.emu.halted) {
-      // Ensure previous release edge was latched before pressing again
       if (this.emu.p3Buttons !== 0xFF) {
         this.emu.setButtons(0);
         this.emu.run(200);
       }
       this.emu.setButtons(this.heldButtons);
+    } else {
+      this.pendingTap = bit;
     }
   }
 
@@ -270,35 +260,59 @@ class VMULiveApp {
     this.heldButtons &= ~bit;
     if (btnEl) btnEl.classList.remove('is-pressed');
 
-    // Only release P3 immediately if CPU is already halted; otherwise _tick() will
-    // cleanly deliver the rising edge as soon as `run_generation` halts at `main_idle_loop`.
     if (this.emu.halted && this.heldButtons === 0 && this.emu.p3Buttons !== 0xFF) {
       this.emu.setButtons(0);
       this.emu.run(200);
     }
   }
 
+  /**
+   * Send a clean button tap (used by the directly tappable status chips).
+   * Mirrors the press onto the matching VMU hardware button for tactile feedback.
+   */
+  tapButton(bit, hwBtnEl = null, chipEl = null) {
+    if (!this.booted) return;
+    this.audio.unlock();
+
+    if (hwBtnEl) hwBtnEl.classList.add('is-pressed');
+    if (chipEl) chipEl.classList.add('is-pressed');
+
+    if (this.emu.halted) {
+      if (this.emu.p3Buttons !== 0xFF) {
+        this.emu.setButtons(0);
+        this.emu.run(200);
+      }
+      this.emu.setButtons(bit);
+    } else {
+      this.pendingTap = bit;
+    }
+
+    setTimeout(() => {
+      if (hwBtnEl) hwBtnEl.classList.remove('is-pressed');
+      if (chipEl) chipEl.classList.remove('is-pressed');
+    }, 110);
+  }
+
   hardReset() {
     if (!this.romBytes) return;
     this.audio.unlock();
     this.heldButtons = 0;
+    this.pendingTap = 0;
     this.emu.loadRom(this.romBytes);
     this.emu.run(500_000);
     this.audio.processEvents(this.emu.drainBuzzEvents(), this.speedMode);
-    this.wasHalted = this.emu.halted !== 0;
     this._renderFrame();
   }
 
   /**
-   * Load an exact `(subIdx, seed, tempMul)` directly into the LC8670 WRAM and
-   * trigger a real `BTN_A` generation from Step 0.
+   * Load an exact (subIdx, seed, tempMul) into LC8670 WRAM and press A.
    */
   loadSampleSeed(sample) {
     if (!this.romBytes) return;
     this.audio.unlock();
     this.heldButtons = 0;
+    this.pendingTap = 0;
 
-    // Fresh boot to `main_idle_loop` (ROM_STATUS = 0) so BTN_A uses the exact seed without +1
     this.emu.loadRom(this.romBytes);
     this.emu.run(500_000);
     this.emu.drainBuzzEvents();
@@ -307,21 +321,18 @@ class VMULiveApp {
     this.emu.writeRamDirect(0, 0x5F, (sample.seed >> 8) & 0xFF);
     this.emu.writeRamDirect(0, 0x60, sample.tempMul & 0xFF);
     this.emu.writeRamDirect(0, 0x61, sample.subIdx & 0xFF);
-    this.emu.writeRamDirect(0, 0x68, 0x00); // ROM_STATUS = 0 -> keep exact seed
+    this.emu.writeRamDirect(0, 0x68, 0x00);
 
     this.emu.cycles = 0;
     this.emu.instrCount = 0;
     this.emu.mulCount = 0;
     this.emu.ldcCount = 0;
     this.emu.setButtons(BTN_A);
-    this.wasHalted = false;
 
-    // Highlight active sample card
     document.querySelectorAll('.seed-card').forEach((card) => {
       card.classList.toggle('is-active', card.dataset.seedId === sample.id);
     });
 
-    // Smoothly bring the VMU stage into view if user clicked from lower on page
     const hero = document.getElementById('live-vmu-stage');
     if (hero) {
       const rect = hero.getBoundingClientRect();
@@ -355,7 +366,6 @@ class VMULiveApp {
       const onUp = () => this.releaseButton(bit, el);
       el.addEventListener('pointerup', onUp);
       el.addEventListener('pointercancel', onUp);
-      // Keyboard accessibility on focused button
       el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -367,6 +377,23 @@ class VMULiveApp {
           e.preventDefault();
           this.releaseButton(bit, el);
         }
+      });
+    }
+
+    // Directly tappable status chips mapped 1:1 to real LC8670 buttons
+    const chipMap = [
+      ['chip-sub', BTN_B, 'btn-b'],
+      ['chip-temp', BTN_DOWN, 'btn-down'],
+      ['chip-seed', BTN_RIGHT, 'btn-right'],
+      ['chip-karma', BTN_UP, 'btn-up'],
+    ];
+
+    for (const [chipId, bit, hwId] of chipMap) {
+      const chipEl = document.getElementById(chipId);
+      const hwEl = document.getElementById(hwId);
+      if (!chipEl) continue;
+      chipEl.addEventListener('click', () => {
+        this.tapButton(bit, hwEl, chipEl);
       });
     }
 
@@ -388,9 +415,7 @@ class VMULiveApp {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const entry = keyMap[e.code];
-      if (!entry) return;
-      if (e.repeat) return;
-      // Avoid hijacking arrow keys when user isn't near the VMU hero
+      if (!entry || e.repeat) return;
       if (e.code.startsWith('Arrow')) {
         const hero = document.getElementById('live-vmu-stage');
         if (hero && hero.getBoundingClientRect().bottom < 80) return;
@@ -423,7 +448,7 @@ class VMULiveApp {
       });
     });
 
-    // Shell finish toggle (Pearl White / Translucent Smoke)
+    // Shell finish toggle (Pearl / Smoke)
     document.querySelectorAll('[data-shell]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.shellTheme = btn.getAttribute('data-shell');
@@ -443,29 +468,9 @@ class VMULiveApp {
         this.audio.setMuted(nextMuted);
         muteBtn.classList.toggle('is-muted', nextMuted);
         muteBtn.setAttribute('aria-pressed', String(!nextMuted));
-        muteBtn.querySelector('.audio-label').textContent = nextMuted ? 'Piezo Muted' : 'Piezo ON';
+        muteBtn.querySelector('.audio-label').textContent = nextMuted ? 'Piezo OFF' : 'Piezo ON';
       });
     }
-
-    // Quick action toolbar buttons (Random Post / Upvote / Reset)
-    document.getElementById('btn-quick-new')?.addEventListener('click', () => {
-      const aEl = document.getElementById('btn-a');
-      this.pressButton(BTN_A, aEl);
-      setTimeout(() => this.releaseButton(BTN_A, aEl), 90);
-    });
-    document.getElementById('btn-quick-sub')?.addEventListener('click', () => {
-      const bEl = document.getElementById('btn-b');
-      this.pressButton(BTN_B, bEl);
-      setTimeout(() => this.releaseButton(BTN_B, bEl), 90);
-    });
-    document.getElementById('btn-quick-upv')?.addEventListener('click', () => {
-      const upEl = document.getElementById('btn-up');
-      this.pressButton(BTN_UP, upEl);
-      setTimeout(() => this.releaseButton(BTN_UP, upEl), 90);
-    });
-    document.getElementById('btn-quick-reset')?.addEventListener('click', () => {
-      this.hardReset();
-    });
   }
 
   _renderSampleSeeds() {
@@ -524,10 +529,21 @@ class VMULiveApp {
         }
       }
 
-      // Cleanly latch button release once CPU halts at `main_idle_loop`
+      // Cleanly latch button release once CPU halts at main_idle_loop
       if (this.emu.halted && this.heldButtons === 0 && this.emu.p3Buttons !== 0xFF) {
         this.emu.setButtons(0);
         this.emu.run(200);
+      }
+
+      // Deliver any tap queued during generation
+      if (this.emu.halted && this.pendingTap) {
+        const nextBit = this.pendingTap;
+        this.pendingTap = 0;
+        if (this.emu.p3Buttons !== 0xFF) {
+          this.emu.setButtons(0);
+          this.emu.run(200);
+        }
+        this.emu.setButtons(nextBit);
       }
 
       const buzz = this.emu.drainBuzzEvents();
@@ -555,12 +571,10 @@ class VMULiveApp {
     const w = 48 * s;
     const h = 32 * s;
 
-    // Authentic reflective olive-green 1998 Sega Dreamcast VMU LCD palette
     ctx.fillStyle = '#9EB393';
     ctx.fillRect(0, 0, w, h);
 
     const cell = s - 1;
-    // Subtle inactive pixel matrix
     ctx.fillStyle = '#92A788';
     for (let y = 0; y < 32; y++) {
       const py = y * s;
@@ -572,7 +586,6 @@ class VMULiveApp {
       }
     }
 
-    // Active dark LCD pixels
     ctx.fillStyle = '#18261C';
     for (let y = 0; y < 32; y++) {
       const py = y * s;
@@ -603,11 +616,11 @@ class VMULiveApp {
     if (this.stateStripEls.karma) this.stateStripEls.karma.textContent = `^${app.karma}`;
 
     if (app.romStatus === 1 && !app.halted) {
-      this._setStatus(`Computing L${app.curLayer} · Step ${app.genStep}`, 'busy');
+      this._setStatus(`Layer ${app.curLayer + 1}/3 · Tok ${app.genStep}`, 'busy');
     } else if (app.romStatus === 0) {
-      this._setStatus('Boot Splash · Press A', 'ready');
+      this._setStatus('Press A', 'ready');
     } else {
-      this._setStatus(`Idle · ${app.genStep} tok / ${app.charCount} ch`, 'ready');
+      this._setStatus(`Done · ${app.genStep} tok`, 'ready');
     }
   }
 }
