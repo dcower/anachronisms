@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Demoscene Coder on a 1993 SNES</title>
+  <meta name="description" content="A 1.58-bit MinGRU language model running on a 1993 SNES SuperFX cartridge writes fresh shader bytecode and immediately executes it live in 256-color Mode 3." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">FX</span>
+        <span>SNES AI Demoscene</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#viewport">Live Demo</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#cartridges">Cartridge</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link" href="../hub/">
+          <span aria-hidden="true">←</span>
+          <span>Archive</span>
+        </a>
+        <a class="pill-link" href="../snes-superfx-3dgs/">
+          <span>SNES 3DGS</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Docked SuperFX Console + Bytecode Expression Inspector -->
+    <section class="hero" id="viewport">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">SuperFX · 1993</div>
+            <h1>AI Demoscene Coder on a 1993 SNES</h1>
+            <p class="hero-sub">
+              A 1.58-bit MinGRU language model runs on a 21.47&nbsp;MHz SuperFX cartridge, writes brand-new
+              shader bytecode token by token, and immediately executes its own code per pixel in 256-color
+              Mode&nbsp;3. This screen runs the exact integer neural net and Stack-VM directly on
+              <code>demo_llm.bin</code>—press <strong>A</strong> to roll a fresh shader.
+            </p>
+          </div>
+
+          <!-- Primary Cohesive SuperFX Handheld Unit -->
+          <div class="handheld">
+            <div class="vibe-bar" id="vibe-bar" role="tablist" aria-label="Shader vibes"></div>
+
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="viewport-frame" id="viewport-frame">
+                  <canvas id="gsu-canvas" width="256" height="224" aria-label="Live SuperFX AI Demoscene Mode 3 viewport"></canvas>
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="loading-overlay" id="loading-overlay">Loading demo_llm.bin…</div>
+                </div>
+              </div>
+
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Previous Vibe (L)">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl">Prev Vibe</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Next Vibe (R)">
+                    <span class="bumper-lbl">Next Vibe</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad seed controls">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" title="Seed +16 (Up)" aria-label="Seed plus 16">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" title="Seed -1 (Left)" aria-label="Previous seed">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" title="Seed +1 (Right)" aria-label="Next seed">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" title="Seed -16 (Down)" aria-label="Seed minus 16">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Next Vibe (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl active" id="pad-start" title="Pause / Resume T (START)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="Face buttons">
+                    <button type="button" class="face-btn face-x active" id="pad-x" title="Toggle HUD Bytecode Listing (X)">X</button>
+                    <button type="button" class="face-btn face-y" id="pad-y" title="Replay Token Streaming (Y)">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Generate New Shader (A)">A</button>
+                    <button type="button" class="face-btn face-b" id="pad-b" title="Reset Showcase Seed (B)">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend">
+                  <span><strong class="accent">A</strong> New Shader</span>
+                  <span><strong>L/R</strong> Vibe</span>
+                  <span><strong>◀▶</strong> Seed</span>
+                  <span><strong>X</strong> ASM HUD</span>
+                  <span><strong>STA</strong> Pause</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <div class="segmented" role="group" aria-label="LLM generation pace">
+                <button type="button" class="seg-btn active" id="btn-pace-21mhz">21 MHz Pace</button>
+                <button type="button" class="seg-btn" id="btn-pace-instant">Instant</button>
+              </div>
+
+              <div class="segmented" role="group" aria-label="Display framing">
+                <button type="button" class="seg-btn active" id="btn-view-hud">HUD</button>
+                <button type="button" class="seg-btn" id="btn-view-raw">Raw</button>
+              </div>
+
+              <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                <span class="toggle-dot"></span>
+                <span>Scanlines</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Hero Left Meta: Stats + Interactive Bytecode Expression Inspector + Mode 3 Palette -->
+          <div class="hero-meta">
+            <div class="stats-strip" aria-label="Live cartridge readout">
+              <div class="stat-cell">
+                <div class="stat-label">Prompt &amp; Seed</div>
+                <div class="stat-val gold" id="tel-vibe">PLASMA · #0000</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Generated Program</div>
+                <div class="stat-val" id="tel-prog">19 opcodes</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Engine State</div>
+                <div class="stat-val emerald" id="tel-state">Executing VM</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">SuperFX Speed</div>
+                <div class="stat-val" id="tel-speed">~7.4 FPS · 2.2s gen</div>
+              </div>
+            </div>
+
+            <!-- Interactive Bytecode Expression Inspector -->
+            <div class="panel expr-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Bytecode Expression Inspector</h2>
+                <span class="panel-note" id="expr-hint">Hover or tap any opcode</span>
+              </div>
+
+              <div class="op-chips" id="expr-op-chips" role="group" aria-label="Generated shader opcodes"></div>
+
+              <div class="expr-preview-row">
+                <div class="expr-canvas-wrap">
+                  <canvas id="expr-field-canvas" width="80" height="64" aria-label="Intermediate 2D field at inspected opcode"></canvas>
+                  <span class="expr-canvas-tag" id="expr-canvas-tag">OP #19</span>
+                </div>
+                <div class="expr-details">
+                  <div class="expr-formula" id="expr-formula">—</div>
+                  <div class="expr-desc" id="expr-desc">Hover or click any opcode above to highlight its sub-expression and preview the intermediate 2D field.</div>
+                  <div class="expr-badges" id="expr-badges"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel palette-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Mode 3 Palette</h2>
+                <span class="panel-note">252 cyclic + 4 HUD colors</span>
+              </div>
+              <div class="cgram-grid" id="cgram-grid" aria-label="256-color SNES Mode 3 palette"></div>
+              <div class="cgram-inspector">
+                <div class="cgram-preview" id="cgram-preview"></div>
+                <div class="cgram-readout" id="cgram-readout">
+                  Tap or hover a swatch to inspect
+                </div>
+              </div>
+            </div>
+
+            <p class="key-hints">
+              <kbd>A</kbd>/<kbd>Enter</kbd> New shader · <kbd>L</kbd>/<kbd>R</kbd> or <kbd>1–6</kbd> Vibe ·
+              <kbd>←→</kbd> Seed ±1 · <kbd>↑↓</kbd> Seed ±16 · <kbd>X</kbd> ASM HUD · <kbd>Space</kbd> Pause
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works: Visual Pipeline | Inside the Assembly -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">How It Works</div>
+          <h2>How is this even possible?</h2>
+          <p class="section-desc">
+            A stock 1990 SNES CPU can't even multiply two 16-bit numbers in one instruction—let alone run a
+            language model and a live pixel shader back-to-back. The secret is the 21.47&nbsp;MHz SuperFX
+            (<code>GSU-2</code>) RISC chip inside the cartridge, paired with 1.58-bit ternary weights and a
+            stack-specialized bytecode compiler that lives inside a single 512-byte instruction cache block.
+          </p>
+        </div>
+
+        <div class="arch-tabs-bar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+            <button type="button" class="arch-tab active" id="tab-arch-visual" data-arch-tab="visual" role="tab" aria-selected="true" aria-controls="arch-panel-visual">
+              Visual Pipeline
+            </button>
+            <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
+              Inside the Assembly
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Visual Pipeline -->
+        <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+          <!-- Stock SNES vs SuperFX GSU-2 -->
+          <div class="sfx-vs-grid" aria-label="Stock SNES CPU versus SuperFX GSU-2 cartridge chip">
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag">Stock 1990 SNES</span>
+                <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
+              </div>
+              <p>
+                An 8/16-bit CPU with no fast 16-bit multiply and a planar PPU that splits every 256-color
+                Mode&nbsp;3 pixel across <strong>8 separate bitplanes</strong>. Running a 3-layer neural net and
+                plotting 5,120 dynamic pixels in software would take half a minute per shader and crawl below
+                <strong>0.3&nbsp;FPS</strong>.
+              </p>
+            </div>
+            <div class="sfx-vs-card sfx-vs-highlight">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag gold">1993 SuperFX Cartridge Chip</span>
+                <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
+              </div>
+              <p>
+                <strong>6&times; the clock</strong> plus four silicon weapons: single-cycle <code>FMULT</code> &amp;
+                <code>UMULT</code> for neural requantization and MinGRU gates, a <strong>512-byte I-cache</strong>
+                that holds all 32 VM opcodes at once, and a hardware <code>PLOT</code> unit that writes 2&times;2
+                Mode&nbsp;3 pixels directly into bitplanes—generating a new shader in <strong>~2 seconds</strong>
+                and animating it live at <strong>7–10&nbsp;FPS</strong>.
+              </p>
+            </div>
+          </div>
+
+          <!-- Interactive 4-Stage Pipeline -->
+          <div class="panel pipeline-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Live 4-Stage Self-Coding Pipeline</h3>
+                <p class="pipeline-sub">Follow the active shader from a single vibe prompt to animated 256-color Mode&nbsp;3 pixels.</p>
+              </div>
+              <div class="segmented" id="pipe-vibe-pills" role="group" aria-label="Switch active vibe in pipeline"></div>
+            </div>
+
+            <div class="pipeline-grid">
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">01</span>
+                  <span class="stage-meta" id="pipe-meta-0">Prompt</span>
+                </div>
+                <h4 class="stage-title">Vibe Prompt &amp; Seed</h4>
+                <div class="stage-box stage-vibe-box" id="pipe-vibe-box"></div>
+                <p>
+                  One vibe token primes the 3-layer MinGRU hidden state, while a 16-bit Galois LFSR seeds
+                  deterministic sampling and loads the vibe's 252-color palette.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">02</span>
+                  <span class="stage-meta" id="pipe-meta-1">1.58-bit LLM</span>
+                </div>
+                <h4 class="stage-title">MinGRU Emits Opcodes</h4>
+                <div class="stage-box">
+                  <canvas id="pipe-stage-llm" width="220" height="176" aria-label="Top-8 token probabilities from the 1.58-bit MinGRU"></canvas>
+                </div>
+                <p>
+                  Four ternary weights (<code>&minus;1, 0, +1</code>) pack per byte. Top-8 logits convert to
+                  weights via a 256-byte <code>EXP</code> LUT and sample with zero division.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">03</span>
+                  <span class="stage-meta" id="pipe-meta-2">Threaded VM</span>
+                </div>
+                <h4 class="stage-title">Stack-Specialized Compiler</h4>
+                <div class="stage-box stage-dtc-box" id="pipe-dtc-box"></div>
+                <p>
+                  Before rendering, a tiny GSU compiler tracks exact stack depth <code>0..8</code>, strips
+                  <code>NOP</code>s, and fuses <code>Spill+Push</code> so the pixel loop runs zero bounds checks.
+                </p>
+              </article>
+
+              <article class="stage-card stage-final">
+                <div class="stage-top">
+                  <span class="stage-num">04</span>
+                  <span class="stage-meta" id="pipe-meta-3">Mode 3 PLOT</span>
+                </div>
+                <h4 class="stage-title">Live 256-Color Shader</h4>
+                <div class="stage-box">
+                  <canvas id="pipe-stage-shader" width="160" height="128" aria-label="Final live Mode 3 shader output"></canvas>
+                </div>
+                <p>
+                  All 32 opcodes execute straight from the 512-byte I-cache across 80&times;64 pixels, doubled
+                  2&times;2 via hardware <code>PLOT</code> into Mode&nbsp;3 VRAM.
+                </p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Interactive Stack-VM Step Visualizer -->
+          <div class="panel vm-stepper-panel">
+            <div class="vm-stepper-head">
+              <div>
+                <h3 class="panel-title">Interactive Stack-VM Step Visualizer</h3>
+                <p class="pipeline-sub">
+                  Step through the AI's current shader one opcode at a time—watch the 80&times;64 field evolve and
+                  click any pixel to inspect its live 16-bit stack.
+                </p>
+              </div>
+              <div class="vm-stepper-controls">
+                <button type="button" class="ct-btn" id="vm-step-prev" aria-label="Previous opcode">← Prev</button>
+                <button type="button" class="ct-btn ct-btn-play" id="vm-step-play" aria-pressed="false">▶ Step</button>
+                <button type="button" class="ct-btn" id="vm-step-next" aria-label="Next opcode">Next →</button>
+              </div>
+            </div>
+
+            <div class="vm-token-strip" id="vm-token-strip" role="group" aria-label="Shader opcode steps"></div>
+
+            <div class="vm-stepper-grid">
+              <div class="vm-field-col">
+                <div class="vm-field-frame" id="vm-field-frame">
+                  <canvas id="vm-step-canvas" width="160" height="128" aria-label="Intermediate shader field at selected VM opcode"></canvas>
+                </div>
+                <div class="vm-field-caption">
+                  <span>Click or drag canvas to move pixel probe</span>
+                  <span id="vm-probe-coord">Probe <strong>(48, 28)</strong> · T=0</span>
+                </div>
+              </div>
+
+              <div class="vm-state-col">
+                <div class="vm-op-banner">
+                  <div class="vm-op-top">
+                    <span class="vm-op-name" id="vm-op-name">—</span>
+                    <span class="vm-op-handler" id="vm-op-handler">—</span>
+                  </div>
+                  <div class="vm-op-expr" id="vm-op-expr">—</div>
+                  <div class="vm-op-desc" id="vm-op-desc">—</div>
+                </div>
+
+                <div class="vm-stack-box">
+                  <div class="vm-stack-head">
+                    <span>8-DEEP 16-BIT STACK (R0 = TOS + SRAM SPILL)</span>
+                    <span id="vm-stack-depth">sp = 0 / 8</span>
+                  </div>
+                  <div class="vm-stack-slots" id="vm-stack-slots"></div>
+                </div>
+
+                <div class="vm-probe-grid" id="vm-probe-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cartridge Architecture Diagram -->
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 -4 980 284" role="img" aria-label="SNES 65C816, 128 KB LoROM, SuperFX GSU-2, 64 KB SRAM, and PPU Mode 3 architecture diagram">
+              <defs>
+                <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="#f2c14e" />
+                </marker>
+                <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="#34d399" />
+                </marker>
+                <marker id="arr-ind" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="#8b80f9" />
+                </marker>
+              </defs>
+
+              <rect x="275" y="18" width="435" height="252" rx="12" fill="#0d111a" stroke="rgba(242,193,78,0.28)" stroke-dasharray="5 5" />
+              <text x="292" y="36" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (128 KB LoROM + 64 KB SRAM)</text>
+
+              <!-- 65C816 -->
+              <rect x="14" y="48" width="212" height="196" rx="10" fill="#151a25" stroke="rgba(139,128,249,0.45)" stroke-width="1.3" />
+              <text x="30" y="74" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="11" font-weight="700">RICOH 5A22 (65C816)</text>
+              <text x="30" y="91" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="10">3.58 MHz · Console CPU</text>
+              <line x1="30" y1="103" x2="210" y2="103" stroke="rgba(255,255,255,0.08)" />
+              <text x="30" y="124" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• 60 Hz WRAM Joypad Latch</text>
+              <text x="30" y="144" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• Steps LLM 1 Token / Call</text>
+              <text x="30" y="164" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• Live ASM HUD Disassembler</text>
+              <text x="30" y="184" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• 3-Chunk V-IRQ VRAM DMA</text>
+              <text x="30" y="204" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="10.3">• Per-Vibe CGRAM Palettes</text>
+              <text x="30" y="226" fill="#667085" font-family="ui-monospace, monospace" font-size="9.5">RON=1 / RAN=1 bus handoff</text>
+
+              <!-- LoROM -->
+              <rect x="292" y="48" width="186" height="94" rx="8" fill="#151a25" stroke="rgba(255,255,255,0.16)" />
+              <text x="306" y="70" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="11" font-weight="700">128 KB LoROM</text>
+              <text x="306" y="88" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.6">$00: 65C816 + 4bpp Font</text>
+              <text x="306" y="103" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="9.6">$01: GSU-2 LLM + Stack-VM</text>
+              <text x="306" y="118" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.6">$41: Single-Bank 60 KB:</text>
+              <text x="306" y="133" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.3">  Weights + Polar/Math LUTs</text>
+
+              <!-- GSU-2 -->
+              <rect x="292" y="158" width="186" height="96" rx="8" fill="#1a1f2d" stroke="rgba(242,193,78,0.6)" stroke-width="1.4" />
+              <text x="306" y="180" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SUPERFX GSU-2</text>
+              <text x="306" y="196" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.8">21.47 MHz · 16-bit RISC</text>
+              <text x="306" y="213" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="9.6">• 1.58-Bit MinGRU (Engine A)</text>
+              <text x="306" y="228" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="9.6">• 32-Op Stack-VM (Engine B)</text>
+              <text x="306" y="243" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.6">• 512 B I-Cache + 2×2 PLOT</text>
+
+              <!-- Cart SRAM -->
+              <rect x="506" y="48" width="188" height="206" rx="8" fill="#151a25" stroke="rgba(52,211,153,0.45)" stroke-width="1.3" />
+              <text x="520" y="72" fill="#34d399" font-family="ui-monospace, monospace" font-size="11" font-weight="700">64 KB CART SRAM</text>
+              <text x="520" y="88" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="9.8">Bank $70:0000..$70:FFFF</text>
+              <line x1="520" y1="99" x2="680" y2="99" stroke="rgba(255,255,255,0.08)" />
+              <rect x="520" y="108" width="160" height="26" rx="4" fill="#0d111a" stroke="rgba(242,193,78,0.35)" />
+              <text x="528" y="125" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="9.3">$0100 Shader + DTC Code</text>
+              <rect x="520" y="140" width="160" height="26" rx="4" fill="#0d111a" stroke="rgba(139,128,249,0.35)" />
+              <text x="528" y="157" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="9.3">$0200 MinGRU State (512B)</text>
+              <rect x="520" y="172" width="160" height="32" rx="4" fill="#0d111a" stroke="rgba(52,211,153,0.4)" />
+              <text x="528" y="186" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.3">$0400 160×128 8bpp FB</text>
+              <text x="528" y="198" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="8.6">Hardware PLOT (20 KB)</text>
+              <rect x="520" y="210" width="160" height="28" rx="4" fill="#0d111a" stroke="rgba(255,255,255,0.08)" />
+              <text x="528" y="228" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.2">$5800 80×64 Scan Buffer</text>
+
+              <!-- SNES PPU -->
+              <rect x="752" y="48" width="214" height="196" rx="10" fill="#151a25" stroke="rgba(255,255,255,0.18)" stroke-width="1.2" />
+              <text x="768" y="74" fill="#eef1f6" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SNES PPU (MODE 3)</text>
+              <text x="768" y="91" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="10">256×224 · 60 Hz NTSC</text>
+              <line x1="768" y1="103" x2="950" y2="103" stroke="rgba(255,255,255,0.08)" />
+              <text x="768" y="124" fill="#f2c14e" font-family="ui-monospace, monospace" font-size="10.2">BG1 · 8bpp 256-Color</text>
+              <text x="768" y="140" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">  Buf A $0000 / Buf B $3000</text>
+              <text x="768" y="156" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">  160×128 centered viewport</text>
+              <text x="768" y="182" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="10.2">BG2 · 4bpp Live HUD</text>
+              <text x="768" y="198" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">  Token-by-token ASM feed</text>
+              <text x="768" y="214" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="9.6">  Tear-free double buffer</text>
+              <text x="768" y="232" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.5">CGRAM: 6 × 252 BGR555</text>
+
+              <!-- Connectors -->
+              <path d="M226 196 L288 196" stroke="#8b80f9" stroke-width="1.8" marker-end="url(#arr-ind)" />
+              <text x="256" y="189" text-anchor="middle" fill="#8b80f9" font-family="ui-monospace, monospace" font-size="8.8">GO</text>
+              <path d="M385 142 L385 154" stroke="#f2c14e" stroke-width="1.8" marker-end="url(#arr-gold)" />
+              <path d="M478 206 L502 206" stroke="#f2c14e" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+              <path d="M694 176 L748 176" stroke="#34d399" stroke-width="1.8" marker-end="url(#arr-em)" />
+              <text x="721" y="168" text-anchor="middle" fill="#34d399" font-family="ui-monospace, monospace" font-size="8.8">DMA</text>
+              <text x="721" y="190" text-anchor="middle" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="8.2">20 KB</text>
+              <path d="M226 108 L254 108 L254 11 L600 11 L600 45" fill="none" stroke="#8b80f9" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arr-ind)" />
+              <text x="425" y="9" text-anchor="middle" fill="#98a2b3" font-family="ui-monospace, monospace" font-size="8.6">vibe / seed / frame time T → $70:0000</text>
+            </svg>
+          </div>
+
+          <div class="icache-layout">
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">512-Byte I-Cache Hot Loops</h3>
+                <span class="panel-note">Zero cache misses</span>
+              </div>
+              <div class="icache-bars">
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Engine A · 1.58-Bit Ternary MatVec</span>
+                    <span class="icache-bytes">~54% of cache</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b0" style="width: 54%"></div></div>
+                  <div class="icache-sub">Unpacks 4 trits per byte, skips SRAM reads on zero weights, and requantizes with <code>FMULT; ROL</code>.</div>
+                </div>
+
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Engine A · MinGRU Gate &amp; Top-8 Sampler</span>
+                    <span class="icache-bytes">Fits 1 block each</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b1" style="width: 68%"></div></div>
+                  <div class="icache-sub">Blends hidden states via <code>UMULT</code> and samples the top 8 opcodes with a Galois LFSR—no division anywhere.</div>
+                </div>
+
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Engine B · Stack-Specializing Compiler</span>
+                    <span class="icache-bytes">~74% of cache</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b3" style="width: 74%"></div></div>
+                  <div class="icache-sub">Runs once per frame to turn 8–24 AI opcodes into fused Direct-Threaded handler pointers in SRAM.</div>
+                </div>
+
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Engine B · All 32 VM Opcodes + 2&times;2 PLOT</span>
+                    <span class="icache-bytes">~73% of cache</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b2" style="width: 73%"></div></div>
+                  <div class="icache-sub">Every opcode handler, delay-slot fold, pixel loop, and 2&times;2 <code>PLOT</code> flush shares one 512-byte cache block.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Cartridge Engineering Tricks</h3>
+                <span class="panel-note">100% integer</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>1. Single 64 KB ROM Bank</span>
+                    <span>Zero bank switches</span>
+                  </div>
+                  <code>146K ternary params + 8 LUTs + 6 palettes &lt; 64 KB</code>
+                  <p>Everything the LLM and VM read lives inside Bank <code>$41</code>—never crossing a ROM bank boundary mid-loop.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>2. Zero-Skipping Ternary Dot</span>
+                    <span>4 trits / byte</span>
+                  </div>
+                  <code>lsr; bcs …; lsr; bcc skip   ; 00 skips SRAM read</code>
+                  <p>Roughly half the trained weights are zero, cutting SRAM traffic in half during every token step.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>3. Division-Free Top-8 Sampling</span>
+                    <span>UMULT + HIB</span>
+                  </div>
+                  <code>thresh = ((lfsr &amp; 0xFF) * sum_w) &gt;&gt; 8</code>
+                  <p>Replaces floating-point softmax and modulo with a 256-byte exponential table and one hardware multiply.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>4. Register-Resident Top-of-Stack</span>
+                    <span>R0 = TOS</span>
+                  </div>
+                  <code>VmOp21_ADD: dec r8 : dec r8 : to r6 : ldw (r8) : bra VmNext : add r6</code>
+                  <p>Unary ops touch zero SRAM and binary ops fold their ALU instruction right into the branch delay slot.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Inside the Assembly -->
+        <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+          <div id="code-tour-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Emulator Captures & Bootable Cartridge ROM -->
+    <section class="section" id="cartridges">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Cartridge</div>
+          <h2>Running natively in <code>bsnes</code></h2>
+          <p class="section-desc">
+            Nothing on the cartridge is pre-rendered or streamed from a host PC. These captures come straight
+            from cycle-accurate <code>bsnes</code> booting the 128&nbsp;KB SuperFX ROM at standard 21.47&nbsp;MHz speed.
+          </p>
+        </div>
+
+        <div class="capture-grid">
+          <article class="capture-card">
+            <div class="capture-frame">
+              <img src="./rom/out/demoscene_showcase_bsnes.gif" alt="Live on-cartridge AI shader generation and real-time Mode 3 animation in bsnes" loading="lazy" />
+            </div>
+            <div class="capture-cap">
+              <strong>Live Generation &amp; Execution</strong>
+              <span>Token-by-token HUD stream → 256-color Mode 3</span>
+            </div>
+          </article>
+
+          <article class="capture-card">
+            <div class="capture-frame">
+              <img src="./rom/out/demoscene_grid_bsnes.png" alt="Six AI-generated Mode 3 shaders running natively on SuperFX in bsnes" loading="lazy" />
+            </div>
+            <div class="capture-cap">
+              <strong>All 6 Prompt Vibes in bsnes</strong>
+              <span>PLASMA · TUNNEL · SPIRAL · WAVES · RIPPLE · CHECKER</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_ai_demoscene.sfc</code> — Bootable 128 KB SuperFX ROM</h3>
+            <p>
+              Boots in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, and on
+              real SNES consoles via FXPAK Pro / SD2SNES. Press <code>A</code> to generate a brand-new shader,
+              <code>L/R</code> to switch vibes, and <code>X</code> to toggle the live bytecode listing.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_ai_demoscene.sfc" download="snes_ai_demoscene.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (128 KB)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SUPER FX2 // AI DEMOSCENE</div>
+        <div class="footer-links">
+          <a href="../hub/">Retro AI Archive</a>
+          <a href="../snes-superfx-3dgs/">SNES 3DGS →</a>
+          <a href="./rom/src/gsu_demo.asm">GSU-2 Assembly</a>
+          <a href="./ml/SPEC.md">Architecture Spec</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent research &amp; hobby project. Not affiliated with or endorsed by Nintendo.
+        Super Nintendo Entertainment System (SNES) and Super FX are trademarks of Nintendo.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>

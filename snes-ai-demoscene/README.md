@@ -1,10 +1,10 @@
-# Super FX2 AI Demoscene
+# Super FX² // AI Demoscene Coder
 
-A bootable **1993 Super Nintendo + SuperFX (GSU-2)** cartridge ROM (`128 KB` LoROM, `64 KB` cart SRAM) that runs a **1.58-bit MinGRU code-generating language model** on the 21.47 MHz SuperFX coprocessor to write brand-new executable bytecode shaders, then **immediately executes that bytecode live per pixel** in animated 256-color Mode 3.
+A bootable **1993 Super Nintendo + SuperFX (GSU-2)** cartridge ROM (`128 KB` LoROM, `64 KB` cart SRAM) that runs a **1.58-bit MinGRU language model** right on the 21.47 MHz SuperFX coprocessor to write fresh shader bytecode, then immediately compiles and executes its own code per pixel in animated 256-color Mode 3.
 
-Nothing is pre-generated or streamed from a host PC. Press **A** or switch prompt vibes on a real SNES joypad, watch the on-cartridge LLM emit assembly mnemonics into Cart SRAM (`$70:0100..`) live on the HUD (~2.0–2.6 seconds per shader at 21.47 MHz), and watch the SuperFX stack VM immediately animate the freshly written shader at **6.7–8.6 FPS** (up to **10+ FPS** on shorter shaders).
+Nothing is pre-generated or streamed from a host PC. Pick a vibe or press **A** on a real SNES controller, watch the on-cartridge neural network stream assembly mnemonics into cartridge SRAM live on the HUD (~2 seconds per shader at 21.47 MHz), and watch the SuperFX stack VM animate the freshly written shader at **7–10 FPS**.
 
-![Six AI-generated Mode 3 shaders running natively on SNES SuperFX GSU-2 in bsnes](rom/out/demoscene_grid_bsnes.png)
+![Six AI-generated Mode 3 shaders running natively on SNES SuperFX in bsnes](rom/out/demoscene_grid_bsnes.png)
 
 ![Live on-cartridge bytecode generation and real-time Mode 3 execution in bsnes](rom/out/demoscene_showcase_bsnes.gif)
 
@@ -12,29 +12,25 @@ Nothing is pre-generated or streamed from a host PC. Press **A** or switch promp
 
 | Button | Action |
 | --- | --- |
-| **A** | Generate & execute a brand-new shader (`seed + 257` for an immediate motif jump) |
-| **L / R** or **SELECT** | Switch prompt vibe (`PLASMA`, `TUNNEL`, `SPIRAL`, `WAVES`, `RIPPLE`, `CHECKER`) and upload its 252-color palette |
+| **A** | Write & run a brand-new shader (`seed + 257` for an immediate motif jump) |
+| **L / R** or **SELECT** | Switch prompt vibe (`PLASMA`, `TUNNEL`, `SPIRAL`, `WAVES`, `RIPPLE`, `CHECKER`) and load its 252-color palette |
 | **Left / Right** | Step seed `-1` / `+1` |
 | **Up / Down** | Step seed `+16` / `-16` |
-| **X** | Toggle live disassembled bytecode listing on the BG2 HUD |
+| **X** | Toggle the live disassembled bytecode listing on the HUD |
 | **START** | Pause / resume animation time `T` |
 
-Joypad inputs are latched at 60 Hz inside the WRAM NMI handler even while the SuperFX owns the cartridge bus (`RON=1`), so switching vibes or stepping the seed mid-generation restarts immediately on the next token.
+Controller inputs are latched at 60 Hz inside a WRAM NMI handler even while the SuperFX owns the cartridge bus, so switching vibes or nudging the seed mid-generation restarts cleanly on the next token.
 
 ## How It Fits on 1993 Hardware
 
-- **Single-bank `DSFX` v1 binary (`60,448 B < 64 KB`)**: The entire 3-layer 1.58-bit MinGRU (`L=3, D=96, D_ff=96, V=38, M_out=32`, 146,448 parameters), all five page-aligned math LUTs (`SIN`, `COLOR_MAP`, `SIGMOID`, `TANH`, `EXP`), three precomputed `80×64` polar/tunnel LUTs (`RAD`, `ANG`, `RINV`), and six curated 252-color BGR555 Mode 3 palettes fit inside **one single 64 KB GSU-2 linear ROM bank (`ROMB=$41`)** with zero bank crossings. The complete bootable `.sfc` cartridge is **128 KB**.
-- **Engine A — On-cartridge 1.58-bit MinGRU LLM**: Packs 4 ternary weights (`{-1, 0, +1}`) per byte LSB-first, skipping SRAM reads completely on zero trits. Row requantization uses exact hardware `FMULT; ROL` (`(acc * mult_q15) >> 15`), MinGRU state blending uses 1-cycle `UMULT` + `HIB`, and Top-8 sampling uses division-free `((rng & 0xFF) * sum_w) >> 8` with a 16-bit Galois LFSR (`0xB400`). The 65C816 steps the LLM one token per GSU call so each generated opcode streams live onto the HUD as it is written.
-- **Engine B — Compile-time stack-specialized Direct-Threaded VM**: Before rendering a frame, a tiny GSU-2 compiler (`GsuBlock5`, `378 / 512 B`) walks the straight-line `8..24`-byte program once, tracks exact compile-time stack depth `sp` (`0..8`), eliminates `NOP`s, and emits fused `Spill+Push` threaded pointers into SRAM. The hot per-pixel VM (`GsuBlock6`, `375 / 512 B` — all 32 opcodes, pixel loop, and 2×2 hardware `PLOT` inside **one 512-byte I-cache block**) keeps top-of-stack live in `R0` with zero runtime stack-bounds checks and zero SRAM writes on unary or binary ops.
-- **Flicker-free Mode 3 display**: Evaluates `80×64` native shader pixels, doubles them 2×2 via hardware `PLOT` into a `160×128` 256-color framebuffer (`$70:0400`, `20,480 B`), and double-buffers VRAM (`$0000` / `$3000`) using 3-chunk scanline-212 V-IRQ DMA (`6,912 + 6,912 + 6,656 B`) with atomic `BG1` swaps and zero top-row clipping.
+- **Everything in one 64 KB ROM bank**: All 146,448 1.58-bit MinGRU weights, five page-aligned math lookup tables (`SIN`, `COLOR_MAP`, `SIGMOID`, `TANH`, `EXP`), three precomputed `80×64` polar/tunnel coordinate tables (`RAD`, `ANG`, `RINV`), and six 252-color SNES Mode 3 palettes pack into **60,448 bytes** inside a single SuperFX linear ROM bank (`$41`). Neither the language model nor the shader engine ever crosses a ROM bank boundary.
+- **On-cartridge 1.58-bit MinGRU**: Four ternary weights (`-1, 0, +1`) pack into every ROM byte LSB-first, letting zero weights skip cartridge SRAM reads altogether. Each row requantizes with hardware `FMULT; ROL`, the MinGRU hidden-state blend uses single-cycle `UMULT` + `HIB`, and Top-8 sampling picks the next opcode with a 16-bit Galois LFSR and zero division. Stepping one token per GSU call lets the SNES stream every newly generated mnemonic straight to the HUD.
+- **Stack-specialized Direct-Threaded Stack-VM**: Before rendering each frame, a tiny on-chip compiler walks the straight-line 8–24 byte shader once, tracks exact compile-time stack depth (`0..8`), strips `NOP`s, and emits fused `Spill+Push` threaded pointers into SRAM. The entire 32-opcode VM, central dispatch loop, and 2×2 hardware `PLOT` scanline flush fit inside **one 512-byte GSU-2 instruction cache block**, keeping top-of-stack live in `R0` with zero runtime bounds checks and zero cache misses.
+- **Tear-free 256-color Mode 3**: The VM shades `80×64` native pixels, doubles them 2×2 through hardware `PLOT` into a `160×128` 8bpp framebuffer in cartridge SRAM, and double-buffers VRAM via scanline-timed V-IRQ DMA so every frame flips cleanly with zero flicker.
 
-## Verification
+## Interactive Browser Demo
 
-Every GSU-2 hot block is audited at assembly time (`<= 512 B` I-cache, max `378 / 512 B`), and `rom/verify_rom.py` verifies the unmodified `.sfc` ROM on both cycle-accurate `bsnes` and `snes9x`:
-
-- **6/6 trained golden vibes** (`PLASMA#0`, `TUNNEL#0`, `SPIRAL#0`, `WAVES#1`, `RIPPLE#0`, `CHECKER#0`) via real joypad presses: 100% bit-exact generated bytecode, LFSR state, 288-byte hidden-state CRC16, and **20,480 / 20,480 exact RGB888 pixels (`0.000000` MAE)** at both `t=0` and `t=16`.
-- **6/6 handcrafted VM unit tests** exercising all 32 opcodes at `t=0` and `t=16`: 20,480 / 20,480 exact RGB888 on `bsnes` and exact 5,120-byte `fb_sha256` in SRAM.
-- **All joypad controls** (`A`, `L/R`, `SELECT`, `Left/Right`, `X` live ASM HUD toggle, `START` pause) verified end-to-end.
+Open [`index.html`](index.html) over a local static server to run the exact pure-integer SuperFX neural network and 32-opcode Stack-VM directly on [`ml/out/demo_llm.bin`](ml/out/demo_llm.bin) in your browser—complete with a clickable SNES gamepad, live 21 MHz token streaming, an interactive **Bytecode Expression Inspector**, a **Stack-VM Step Visualizer**, and an **Inside the Assembly** walkthrough of [`rom/src/gsu_demo.asm`](rom/src/gsu_demo.asm).
 
 ## Building & Running
 
@@ -44,23 +40,22 @@ Requires [`asar`](https://github.com/RPGHacker/asar) and [`uv`](https://docs.ast
 # Assemble snes_ai_demoscene.sfc (128 KB) from ml/out/demo_llm.bin
 uv run snes-ai-demoscene/rom/build.py
 
-# Verify ROM header, I-cache budgets, joypad controls, and bit-exact bsnes parity
+# Run the cartridge verification suite on bsnes and snes9x
 uv run --with numpy --with pillow snes-ai-demoscene/rom/verify_rom.py
 
-# Recapture the bsnes 6-vibe screenshot collage and animated showcase GIF
-uv run --with pillow snes-ai-demoscene/rom/tools/capture_showcase.py
+# Serve the interactive webpage locally
+uv run -m http.server 8000 --directory snes-ai-demoscene
 ```
 
-Open `rom/out/snes_ai_demoscene.sfc` in any accurate SNES emulator that supports SuperFX GSU-2 (`bsnes`, `Mesen`, `Ares`, `Snes9x`) or on a flash cart with SuperFX support (such as FXPAK PRO / SD2SNES).
+Open `rom/out/snes_ai_demoscene.sfc` in any accurate SuperFX-capable SNES emulator (`bsnes`, `Mesen`, `Ares`, `Snes9x`) or on real SNES hardware via an FXPAK PRO / SD2SNES flash cart.
 
 ## Directory Layout
 
-- `ml/` — Filtered 21,000-shader corpus generator (`gen_corpus.py`), QAT 1.58-bit MinGRU trainer (`train_demo_llm.py`), pure-integer reference engine (`ref_demo.py`), binary contract (`SPEC.md`), and trained `out/demo_llm.bin` (`60,448 B`).
-- `rom/src/main.asm` — Ricoh 5A22 (65C816) Mode 3 PPU setup, per-vibe CGRAM palette DMA, 60 Hz WRAM NMI joypad latch, live token-by-token bytecode disassembler, and 3-chunk flicker-free VRAM DMA.
-- `rom/src/gsu_demo.asm` — SuperFX GSU-2 assembly implementing Engine A (1.58-bit MinGRU LLM + Top-8 sampler) and Engine B (compile-time stack-specialized 32-opcode Direct-Threaded Stack-VM + 2×2 `PLOT`) across 7 I-cache blocks.
-- `rom/build.py` — Validates `DSFX` v1 CRC16, invokes `asar`, audits I-cache block sizes, packs Bank `$41`, and patches the SNES LoROM checksum.
-- `rom/verify_rom.py` — Independent hardware audit and bit-exact `bsnes` + `snes9x` parity test suite.
-- `rom/tools/gen_hud.py` & `rom/tools/capture_showcase.py` — 4bpp HUD font generator and real `bsnes` screenshot/GIF capture script.
+- [`index.html`](index.html) + [`web/`](web/) — Standalone interactive browser port of the 1.58-bit MinGRU + 32-opcode Stack-VM, Expression Inspector, Visual Pipeline, and GSU-2 Assembly Tour.
+- [`ml/`](ml/) — 21,000-shader corpus generator (`gen_corpus.py`), quantization-aware 1.58-bit MinGRU trainer (`train_demo_llm.py`), pure-integer reference engine (`ref_demo.py`), binary spec (`SPEC.md`), and trained `out/demo_llm.bin`.
+- [`rom/src/main.asm`](rom/src/main.asm) — Ricoh 5A22 (65C816) Mode 3 PPU setup, per-vibe palette upload, 60 Hz WRAM joypad latch, live bytecode HUD disassembler, and double-buffered VRAM DMA.
+- [`rom/src/gsu_demo.asm`](rom/src/gsu_demo.asm) — SuperFX GSU-2 assembly for both the 1.58-bit MinGRU language model and the 32-opcode Direct-Threaded Stack-VM + 2×2 `PLOT`.
+- [`rom/build.py`](rom/build.py) & [`rom/verify_rom.py`](rom/verify_rom.py) — ROM builder, I-cache audit, and headless `bsnes`/`snes9x` verification suite.
 
 ---
 
