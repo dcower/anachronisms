@@ -1,0 +1,4 @@
+build/
+liblc8670.dylib
+__pycache__/
+*.pyc
