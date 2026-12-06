@@ -2,6 +2,52 @@
 
 A genuine 2024 **MinGRU + ReLU FFN** State-Space Language Model with **BitNet b1.58 (1.58-bit ternary `{-1, 0, +1}`)** weights trained in PyTorch on Apple Silicon MPS to run natively inside a **1998 Sega Dreamcast VMU** (Sanyo LC8670 8-bit CPU, **512 bytes total WRAM**, `<=64 KB` single-bank `LDC` Flash ROM, `48×32` 1-bit LCD).
 
+![r/VMU 48x32 Dreamcast VMU LCD Sample Grid](out/vmu_samples_grid.png)
+
+*Exact 48×32 1-bit VMU LCD previews rendered from `out/ssm_weights.bin` via the pure-integer LC8670 reference engine (`render_showcase.py`, 4×6 bitmap font matching `vmu_ssm.asm`).*
+
+---
+
+## Live Generation Showcase (24 Real Unseen Samples)
+
+Every sample below is generated live from `out/ssm_weights.bin` (`CRC16=0x3A71`) using the bit-exact 8-bit integer engine (`ref_infer.py`, zero floating-point ops, **100% novel** — none exist in the training set). Each row includes its exact 16-bit LFSR seed and final 192-byte hidden-state `CRC-16` for 100% bit-exact verification against the LC8670 ROM.
+
+### Balanced Mode (`BAL`, `temp_mul = 2` — 5 per subreddit)
+
+| Subreddit | Seed | `state_crc16` | Generated 48×32 VMU Post Title |
+|---|---|---|---|
+| `r/ASKRED` | `0x295C` | `0x4350` | `WHAT IS YOUR` / `FAVORITE` / `PROVIE?` |
+| `r/ASKRED` | `0x484B` | `0xEA07` | `WHAT IS YOUR` / `WIFE BEST` / `MADE OF` / `SUNNCHEZE?` |
+| `r/ASKRED` | `0x673A` | `0xE7DF` | `WHAT IS` / `REDDIT IS` / `NOTHER SO` / `FOOD?` |
+| `r/ASKRED` | `0x8629` | `0xA383` | `WHAT DO YOU` / `WOULD YOU` / `DO ABOUT A` / `PRANK?` |
+| `r/ASKRED` | `0x01E5` | `0x8286` | `WHAT'S YOUR` / `FAVORITE` / `BEFORE` / `BEARD UP?` |
+| `r/AITA` | `0x2D4D` | `0xB987` | `AITA FOR` / `TELLING MY` / `MOM WEDDING` / `A MONG?` |
+| `r/AITA` | `0x4C3C` | `0x9FCC` | `AITA FOR` / `BREAKING UP` / `WITH MY` / `COWORKERS?` |
+| `r/AITA` | `0x6B2B` | `0x4FEC` | `AITA FOR NOT` / `WANTING TO` / `LEAVE MY` / `FAMILY?` |
+| `r/AITA` | `0xA909` | `0x6190` | `AITA FOR` / `TELLING AT` / `MY FRIENDS` / `GIRLFRIEND?` |
+| `r/AITA` | `0x43B4` | `0xDC44` | `AITA FOR NOT` / `TELLING MY` / `GIRLFRIEND?` |
+| `r/ELI5` | `0x1998` | `0x45A3` | `WHY DOES A` / `BROWN CROW` / `SO MAD?` |
+| `r/ELI5` | `0x313E` | `0xC084` | `HOW DO THE` / `SCARED IN` / `DADS WORK?` |
+| `r/ELI5` | `0x502D` | `0x5BD8` | `WHY IS` / `SUNCIES AT` / `THE MAD?` |
+| `r/ELI5` | `0x8E0B` | `0x1CEF` | `WHY IS IT` / `STOPER` / `BLINDER` |
+| `r/ELI5` | `0xEAD8` | `0x2EEF` | `WHY ARE` / `PEOPLE` / `SHAVE THE` / `MONCAL?` |
+| `r/DADJOK` | `0x352F` | `0x0B05` | `WHY DID THE` / `COW SAY TO` / `THE WATER` / `DRUNK?` |
+| `r/DADJOK` | `0x541E` | `0xA296` | `I HAVE A` / `CRETUT OF` / `DADS LINK?` |
+| `r/DADJOK` | `0x730D` | `0xE384` | `WHAT DO YOU` / `CALL A` / `GOTELY` |
+| `r/DADJOK` | `0xCFDA` | `0xF79B` | `HOW DID YOU` / `HAVE A` / `RECOOPHONE?` |
+| `r/DADJOK` | `0xEEC9` | `0xC8E0` | `WHAT DO YOU` / `CALL A PART` / `EVER DAD?` |
+
+### Calm Mode (`CALM`, `temp_mul = 4` — 1 per subreddit)
+
+| Subreddit | Seed | `state_crc16` | Generated 48×32 VMU Post Title |
+|---|---|---|---|
+| `r/ASKRED` | `0xDF05` | `0x528A` | `WHAT DO YOU` / `DO ON YOUR` / `PROM SONG?` |
+| `r/AITA` | `0xD003` | `0xA5D5` | `AITA FOR` / `TELLING MY` / `GIRLFRIEND?` |
+| `r/ELI5` | `0x010D` | `0x567F` | `WHY IS` / `PRICE OF` / `PRODUCTION?` |
+| `r/DADJOK` | `0x020E` | `0xE790` | `I HAVE A` / `CRIGHT A` / `JOB BLIND` |
+
+---
+
 ## Architecture (`VSSM` v2 — Shipped Model)
 
 - **Recurrence**: 3-layer **MinGRU** (Feng et al., 2024) + ReLU FFN with multi-timescale gate bias initialization (`b_z` linearly spaced across `[-3.0, -0.2]` per layer).
@@ -47,7 +93,10 @@ Tokenized with a 255-token BPE vocabulary (`<=6` ASCII bytes/token, `1.88 chars/
 ## Reproduce
 
 ```bash
-# Verify VSSM v2 binary CRC + golden tests against the pure-integer LC8670 reference engine
+# Regenerate the 24 live showcase samples + 2x2 48x32 VMU LCD preview PNG
+PYTHONPATH=vmu-ssm-512b/ml uv run --with pillow --with numpy python vmu-ssm-512b/ml/render_showcase.py
+
+# Verify VSSM v2 binary CRC + 10 golden tests against the pure-integer LC8670 reference engine
 PYTHONPATH=vmu-ssm-512b/ml uv run --frozen --project vmu-ssm-512b/ml python -c "
 import json
 from pathlib import Path
