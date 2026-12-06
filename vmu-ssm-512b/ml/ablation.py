@@ -17,10 +17,11 @@ from train import audit_generations, encode_items, train_model
 OUT_DIR = Path(__file__).resolve().parent / "out"
 
 
-def run_ablation(epochs: int = 20, seed: int = 1998) -> Dict[str, object]:
+def run_ablation(epochs: int = 18, seed: int = 1998) -> Dict[str, object]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     train_items, val_items, test_items = build_reddit_corpus(seed=seed)
-    tok = TinyBPETokenizer.train([x.text for x in train_items])
+    tok_path = OUT_DIR / "tokenizer.json"
+    tok = TinyBPETokenizer.load(tok_path) if tok_path.exists() else TinyBPETokenizer.train([x.text for x in train_items])
     tr_seqs = encode_items(train_items, tok)
     va_seqs = encode_items(val_items, tok)
     te_seqs = encode_items(test_items, tok)
