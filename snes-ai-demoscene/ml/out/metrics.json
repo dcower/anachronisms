@@ -1,0 +1,101 @@
+{
+  "spec": "DSFX-v1",
+  "binary_bytes": 60448,
+  "crc16": "0xCF62",
+  "params": 146448,
+  "corpus_size": 21000,
+  "train_size": 19950,
+  "val_size": 1050,
+  "qat_val_loss": 0.8277,
+  "qat_val_ppl": 2.288,
+  "qat_val_acc_pct": 58.52,
+  "sampling_temp": 0.8,
+  "train_seconds": 295.0,
+  "codegen_eval": {
+    "n_sampled": 120,
+    "valid_stack_pct": 100.0,
+    "exact_sp1_pct": 100.0,
+    "animated_pct": 99.17,
+    "high_aesthetic_pct": 94.17,
+    "novel_pct": 100.0,
+    "unique_pct": 100.0,
+    "forced_halt_pct": 3.33,
+    "avg_len": 19.62,
+    "per_vibe": {
+      "PLASMA": {
+        "n": 20,
+        "valid_stack_pct": 100.0,
+        "exact_sp1_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 18.7,
+        "unique_pref3": 4
+      },
+      "TUNNEL": {
+        "n": 20,
+        "valid_stack_pct": 100.0,
+        "exact_sp1_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 17.4,
+        "unique_pref3": 6
+      },
+      "SPIRAL": {
+        "n": 20,
+        "valid_stack_pct": 100.0,
+        "exact_sp1_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 90.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 19.75,
+        "unique_pref3": 5
+      },
+      "WAVES": {
+        "n": 20,
+        "valid_stack_pct": 100.0,
+        "exact_sp1_pct": 100.0,
+        "animated_pct": 95.0,
+        "high_aesthetic_pct": 80.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 19.85,
+        "unique_pref3": 6
+      },
+      "RIPPLE": {
+        "n": 20,
+        "valid_stack_pct": 100.0,
+        "exact_sp1_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 95.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 21.0,
+        "unique_pref3": 4
+      },
+      "CHECKER": {
+        "n": 20,
+        "valid_stack_pct": 100.0,
+        "exact_sp1_pct": 100.0,
+        "animated_pct": 100.0,
+        "high_aesthetic_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 21.0,
+        "unique_pref3": 6
+      }
+    }
+  },
+  "golden_seeds": {
+    "PLASMA": 0,
+    "TUNNEL": 0,
+    "SPIRAL": 0,
+    "WAVES": 1,
+    "RIPPLE": 0,
+    "CHECKER": 0
+  }
+}
