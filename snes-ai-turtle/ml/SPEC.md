@@ -1,8 +1,8 @@
-# `TRTL` v1 Binary Contract & Bit-Exact SuperFX GSU-2 Spec
+# `TRTL` v2 Binary Contract & Bit-Exact SuperFX GSU-2 Spec
 
-Locked contract between `@turtle-ml` (`snes-ai-turtle/ml/`) and `@turtle-rom` (`snes-ai-turtle/rom/`) for the **1993 SNES + SuperFX (GSU-2) Live Turtle / Vector Drawing Bytecode Coder** (`snes-ai-turtle`).
+Locked contract between `@turtle-ood-ml` (`snes-ai-turtle/ml/`) and `@turtle-ood-rom` (`snes-ai-turtle/rom/`) for the **1993 SNES + SuperFX (GSU-2) Compositional Multi-Word AI Turtle / Vector Coder** (`snes-ai-turtle`).
 
-The **ENTIRE** binary (`turtle_llm.bin` = `43,938 B < 65,536 B`) fits inside a **single 64 KB GSU-2 linear ROM bank (`ROMB = $41`)** — zero bank crossings during both LLM code generation and live Turtle/Vector execution!
+The **ENTIRE** binary (`turtle_llm.bin` = `45,474 B = 0xB1A2 < 65,536 B`) fits inside a **single 64 KB GSU-2 linear ROM bank (`ROMB = $41`)** — zero bank crossings during both 3-word compositional LLM code generation and live Turtle/Vector execution!
 
 Both the 21.47 MHz SuperFX GSU-2 assembly (`snes-ai-turtle/rom/src/gsu_turtle.asm`) and the pure-integer Python reference (`snes-ai-turtle/ml/ref_turtle.py`) MUST implement every equation, rounding rule, wrap, clamp, clip, and LUT below **bit-for-bit**.
 
@@ -17,27 +17,39 @@ Both the 21.47 MHz SuperFX GSU-2 assembly (`snes-ai-turtle/rom/src/gsu_turtle.as
 
 ---
 
-## 2. Mode 3 Canvas & Palettes
+## 2. Mode 3 Canvas & 4 Shared `STYLE` Palettes
 
 - **Native Resolution**: `W = 160`, `H = 128` (`20,480` pixels, row-major `idx = y * 160 + x`, `0 <= x < 160`, `0 <= y < 128`).
   - Hardware 8bpp Mode 3 (`SCBR=$01`, 20×16 = 320 tiles = `20,480 B` in Cart SRAM), plotted 1×1 natively via GSU-2 `PLOT`.
-  - Before executing any program, the canvas is cleared to palette index **`7`** (`PALETTES[prompt][7]` = per-prompt atmospheric sky/paper backdrop).
-- **CGRAM Palette Reservation** (`PALETTES[prompt][0..15]`, `uint16` LE SNES `BGR555`):
-  - `0 = 0x1041` (`#080A10` outer SNES screen backdrop behind BG2 HUD, shared across all prompts)
+  - Before executing any program, the canvas is cleared to palette index **`7`** (`PALETTES[style_id][7]` = active `STYLE` atmospheric sky/paper backdrop).
+- **CGRAM Palette Reservation** (`PALETTES[style_id][0..15]`, `style_id in 0..3`, `uint16` LE SNES `BGR555`):
+  - `0 = 0x1041` (`#080A10` outer SNES screen backdrop behind BG2 HUD, shared across all styles)
   - `1 = 0x7FFF` (`#F8F8F8` BG2 HUD white)
   - `2 = 0x273F` (`#F8C848` BG2 HUD gold)
   - `3 = 0x45EE` (`#707888` BG2 HUD muted gray)
   - `4 = 0x7F64` (`#20E8F8` BG2 HUD cyan accent)
   - `5 = 0x2F47` (`#38D058` BG2 HUD emerald accent)
   - `6 = 0x2908` (`#404050` BG2 HUD frame border)
-  - `7` = **Per-prompt canvas clear / sky background** (`CASTLE` twilight blue, `TREE` meadow dusk, `ROCKET` deep space indigo, `FLOWER` botanical teal, `CAT` cozy plum, `MANDALA` cosmic obsidian)
-  - `8..15` = **Per-prompt 8 semantic drawing colors** (`COL_0..COL_7` -> plots palette index `8 + col_idx`).
+  - `7` = **Active `STYLE` canvas clear / sky background**:
+    - `0 = CLASSIC`: Twilight navy (`#142044`)
+    - `1 = NEON`: Cyber obsidian violet (`#0C0820`)
+    - `2 = GOLD`: Imperial burgundy noir (`#201018`)
+    - `3 = ICE`: Arctic fjord midnight (`#081C30`)
+  - `8..15` = **Universal semantic 8-color theme (`COL_0..COL_7` -> plots CGRAM index `8 + col_idx`)**:
+    - `COL_0`: Primary light / body (stone, hull, cream, snow, whiskers)
+    - `COL_1`: Secondary shaded structural (slate turret, steel trim, bronze, glacier blue)
+    - `COL_2`: Hero accent A (crimson/magenta/ruby/ice-cyan roof, nose, fins, fur)
+    - `COL_3`: Luminous gold / sun / moon / stars / windows / marigold
+    - `COL_4`: Nature / emerald / energy (foliage, stems, grass, cat eyes, aurora)
+    - `COL_5`: Vivid accent B (sky cyan, porthole, bright highlights, mandala)
+    - `COL_6`: Vivid accent C (blossom pink, rose petals, flame orange, cat nose/ears)
+    - `COL_7`: Deep wood / shadow / contrast (bark, oak gate, dark rim)
   - `128..143` = Hardware OAM glowing turtle/pen cursor sprite (managed by ROM/65C816; never written into the `160×128` SRAM canvas).
 - **Canonical Frame Hash**: `fb_sha256` is SHA-256 over the `20,480`-byte `uint8` row-major array `[fb[y * 160 + x] for y in range(128) for x in range(160)]` of Mode 3 palette indices (values strictly in `{7, 8..15}`).
 
 ---
 
-## 3. Engine B: Live Turtle / Vector Bytecode ISA (`M_out = 50` Opcodes)
+## 3. Engine B: Live Turtle / Vector Bytecode ISA (`M_out = 50` Opcodes, Identical to v1)
 
 ### 3.1 Turtle VM State (Initialized Before Every Program)
 
@@ -49,7 +61,7 @@ Both the 21.47 MHz SuperFX GSU-2 assembly (`snes-ai-turtle/rom/src/gsu_turtle.as
   - `PUSH`: if `sp < 4`: `stack[sp] = (x_fp, y_fp, ang, col_idx); sp += 1` (else no-op).
   - `POP`: if `sp > 0`: `sp -= 1; (x_fp, y_fp, ang, col_idx) = stack[sp]` (else no-op).
 - **1-Deep Loop Register**: `loop_active = 0`, `loop_start_pc = 0`, `loop_rem = 0`.
-- **Execution Cap**: `MAX_VM_STEPS = 512` (every executed opcode increments `vm_steps` by 1; halt cleanly at `HALT`, `pc >= prog_len`, or `vm_steps >= 512`).
+- **Execution Cap**: **`MAX_VM_STEPS = 640`** (upgraded from 512 for compound 2-object scenes + loops; every executed opcode increments `vm_steps` by 1; halt cleanly at `HALT`, `pc >= prog_len`, or `vm_steps >= 640`).
 
 ### 3.2 Pixel Conversion & Motion Equations
 
@@ -63,7 +75,6 @@ Both the 21.47 MHz SuperFX GSU-2 assembly (`snes-ai-turtle/rom/src/gsu_turtle.as
   DX_Q6[a] = round(64.0 * math.sin(2.0 * math.pi * a / 24.0))
   DY_Q6[a] = round(-64.0 * math.cos(2.0 * math.pi * a / 24.0))
   ```
-  *(Exact zero-drift closure for 3-, 4-, 6-, 8-, 12-, and 24-fold regular geometry!)*
 - Move by `dist` pixels (`dist in {4, 8, 16, 24, 32}`):
   ```python
   x0 = (x_fp + 32) >> 6
@@ -75,95 +86,17 @@ Both the 21.47 MHz SuperFX GSU-2 assembly (`snes-ai-turtle/rom/src/gsu_turtle.as
   ```
   - `FWD_dist` draws `draw_line(x0, y0, x1, y1, 8 + col_idx)`; `JMP_dist` only updates `(x_fp, y_fp)`.
 
-### 3.3 Exact Bit-Exact Rasterization Primitives
+### 3.3 Exact Bit-Exact Rasterization Primitives (Identical to v1)
 
-1. **`plot_clipped(x, y, col)`**:
-   - If `0 <= x < 160` and `0 <= y < 128`: `fb[y * 160 + x] = col`.
-2. **`hline(x0, x1, y, col)`**:
-   - If `y < 0` or `y >= 128` or `x1 < 0` or `x0 >= 160` or `x0 > x1`: return.
-   - `xa = max(0, x0)`, `xb = min(159, x1)`.
-   - For `x = xa .. xb` inclusive: `fb[y * 160 + x] = col`.
-3. **`draw_line(x0, y0, x1, y1, col)`** (standard integer Bresenham):
-   ```python
-   dx = abs(x1 - x0)
-   sx = 1 if x0 < x1 else -1
-   dy = -abs(y1 - y0)
-   sy = 1 if y0 < y1 else -1
-   err = dx + dy
-   x, y = x0, y0
-   while True:
-       plot_clipped(x, y, col)
-       if x == x1 and y == y1:
-           break
-       e2 = err << 1
-       if e2 >= dy:
-           err += dy
-           x += sx
-       if e2 <= dx:
-           err += dx
-           y += sy
-   ```
-4. **`draw_circ(cx, cy, r, col)`** (integer midpoint circle, `r in {6, 12, 20}`):
-   ```python
-   x = r
-   y = 0
-   d = 1 - r
-   while x >= y:
-       plot_clipped(cx + x, cy + y, col)
-       plot_clipped(cx - x, cy + y, col)
-       plot_clipped(cx + x, cy - y, col)
-       plot_clipped(cx - x, cy - y, col)
-       plot_clipped(cx + y, cy + x, col)
-       plot_clipped(cx - y, cy + x, col)
-       plot_clipped(cx + y, cy - x, col)
-       plot_clipped(cx - y, cy - x, col)
-       y += 1
-       if d < 0:
-           d += (y << 1) + 1
-       else:
-           x -= 1
-           d += ((y - x) << 1) + 1
-   ```
-5. **`draw_disc(cx, cy, r, col)`** (midpoint circle horizontal span fill, `r in {4, 8, 14}`):
-   ```python
-   x = r
-   y = 0
-   d = 1 - r
-   while x >= y:
-       hline(cx - x, cx + x, cy + y, col)
-       hline(cx - x, cx + x, cy - y, col)
-       hline(cx - y, cx + y, cy + x, col)
-       hline(cx - y, cx + y, cy - x, col)
-       y += 1
-       if d < 0:
-           d += (y << 1) + 1
-       else:
-           x -= 1
-           d += ((y - x) << 1) + 1
-   ```
-6. **`draw_rect(cx, cy, w, h, col)`** (filled axis-aligned rectangle centered at `(cx, cy)`):
-   ```python
-   x0 = cx - (w >> 1)
-   x1 = x0 + w - 1
-   y0 = cy - (h >> 1)
-   for row in range(h):
-       hline(x0, x1, y0 + row, col)
-   ```
-   - `RECT_12`: `w = 12, h = 12` (`[cx-6..cx+5] × [cy-6..cy+5]`)
-   - `RECT_20`: `w = 20, h = 20` (`[cx-10..cx+9] × [cy-10..cy+9]`)
-   - `RECT_32`: `w = 32, h = 24` (`[cx-16..cx+15] × [cy-12..cy+11]`)
-7. **`draw_tri(cx, cy, h, col)`** (filled upright 45° isosceles triangle centered at `(cx, cy)`, zero multiply/divide!):
-   ```python
-   y0 = cy - (h >> 1)
-   for row in range(h):
-       hline(cx - row, cx + row, y0 + row, col)
-   ```
-   - `TRI_14`: `h = 8` (`row = 0..7`, `hline(cx-row, cx+row, cy-4+row)`, 15×8 px)
-   - `TRI_24`: `h = 13` (`row = 0..12`, `hline(cx-row, cx+row, cy-6+row)`, 25×13 px)
+1. **`plot_clipped(x, y, col)`**: if `0 <= x < 160` and `0 <= y < 128`: `fb[y * 160 + x] = col`.
+2. **`hline(x0, x1, y, col)`**: clip `x` to `[0, 159]` when `0 <= y < 128` and `x0 <= x1`, fill inclusive.
+3. **`draw_line(x0, y0, x1, y1, col)`**: standard integer Bresenham (`dx = abs(x1-x0)`, `dy = -abs(y1-y0)`, `err = dx + dy`).
+4. **`draw_circ(cx, cy, r, col)`**: integer midpoint circle (`r in {6, 12, 20}`, 8-octant `plot_clipped`).
+5. **`draw_disc(cx, cy, r, col)`**: integer midpoint circle horizontal span fill (`r in {4, 8, 14}`, 4-span `hline`).
+6. **`draw_rect(cx, cy, w, h, col)`**: filled centered rectangle (`(12,12)`, `(20,20)`, `(32,24)`).
+7. **`draw_tri(cx, cy, h, col)`**: filled upright 45° isosceles triangle (`h = 8` for `TRI_14`, `h = 13` for `TRI_24`).
 
-*(Note: All primitives `CIRC_*`, `DISC_*`, `RECT_*`, `TRI_*` draw centered at current pixel `(cx, cy) = ((x_fp + 32) >> 6, (y_fp + 32) >> 6)` and do NOT modify `(x_fp, y_fp, ang)`.)*
-
-### 3.4 Complete 50-Opcode Table (`0..49`)
+### 3.4 Complete 50-Opcode Table (`0..49`, Identical to v1)
 
 | Opcode | Mnemonic | Exact Semantics |
 |---:|---|---|
@@ -178,22 +111,37 @@ Both the 21.47 MHz SuperFX GSU-2 assembly (`snes-ai-turtle/rom/src/gsu_turtle.as
 | `27..29` | `DISC_4, DISC_8, DISC_14` | `draw_disc(cx, cy, {4, 8, 14}, 8 + col_idx)` |
 | `30..32` | `RECT_12, RECT_20, RECT_32` | `draw_rect(cx, cy, {(12,12), (20,20), (32,24)}, 8 + col_idx)` |
 | `33..34` | `TRI_14, TRI_24` | `draw_tri(cx, cy, {8, 13}, 8 + col_idx)` |
-| `35..38` | `REP_4, REP_6, REP_8, REP_12` | If `loop_active == 0`: `loop_active = 1; loop_start_pc = pc + 1; loop_rem = N` (else no-op) |
-| `39` | `END_REP` | If `loop_active == 1`: `loop_rem -= 1`; if `loop_rem > 0`: `pc = loop_start_pc` (no `pc += 1`); else `loop_active = 0` |
+| `35..38` | `REP_4, REP_6, REP_8, REP_12` | If `loop_active == 0`: `loop_active = 1; loop_start_pc = pc + 1; loop_rem = N` |
+| `39` | `END_REP` | If `loop_active == 1`: `loop_rem -= 1`; if `loop_rem > 0`: `pc = loop_start_pc`; else `loop_active = 0` |
 | `40..47` | `COL_0 .. COL_7` | `col_idx = opcode - 40` (draws palette index `8 + col_idx`) |
 | `48` | `HALT` | Stop execution immediately |
 | `49` | `NOP` | No-op (masked out in LLM sampling) |
 
-### 3.5 Prompt Start Tokens (LLM Input Only, `50..55`)
+### 3.5 3-Word Compositional Prompt Vocabulary (`50..69`, LLM Input Only)
 
-| Token | Name | Canvas Sky (`PAL[7]`) & Curated 8-Color Theme (`COL_0..COL_7`) |
-|---:|---|---|
-| `50` | `<CASTLE>` | Twilight royal blue sky; stone gray, slate shadow, crimson roofs, window gold, oak door, meadow grass, moonlight white, sky lavender |
-| `51` | `<TREE>` | Warm meadow dusk sky; bark brown, deep forest, vibrant emerald, sunlit lime, blossom pink/red, golden sun, soft cloud white, sky cyan |
-| `52` | `<ROCKET>` | Deep space indigo; hull white, steel blue, NASA crimson, exhaust orange, plasma yellow, porthole cyan, nebula violet, starlight gold |
-| `53` | `<FLOWER>` | Botanical teal-night; stem green, leaf emerald, coral rose, magenta petal, marigold gold, cream white, violet petal, sky turquoise |
-| `54` | `<CAT>` | Cozy slate-plum; ginger fur, cream belly, charcoal stripe, rosy pink nose/ears, emerald eyes, gold collar/bell, white whiskers, lavender accent |
-| `55` | `<MANDALA>` | Cosmic obsidian; electric cyan, neon magenta, luminous gold, royal violet, emerald teal, coral flame, pearl white, indigo glow |
+Total compositional prompts: `4 × 6 × 10 = 240` (`prompt_idx = (style_id * 6 + main_id) * 10 + with_id`, in `0..239`).
+
+| Slot | Token IDs | Count | Words (in ID order) |
+|---|---:|---:|---|
+| **Slot 0: `STYLE`** | `50..53` | 4 | `0=CLASSIC`, `1=NEON`, `2=GOLD`, `3=ICE` |
+| **Slot 1: `MAIN`** | `54..59` | 6 | `0=CASTLE`, `1=TREE`, `2=ROCKET`, `3=FLOWER`, `4=CAT`, `5=MANDALA` |
+| **Slot 2: `WITH`** | `60..69` | 10 | `0=SOLO`, `1=MOON`, `2=STARS`, `3=RING`, `4=TWIN`, `5=CASTLE`, `6=TREE`, `7=ROCKET`, `8=FLOWER`, `9=CAT` |
+
+### 3.6 Strict Zero-Leakage OOD Split (`192 TRAIN / 48 OOD`)
+
+12 complete `(MAIN, WITH)` object/layout pairs are strictly held out across **ALL 4 STYLES** (`12 × 4 = 48` OOD triples, **ZERO** occurrences in training):
+- `CASTLE`: `+RING`, `+STARS`
+- `TREE`: `+CASTLE`, `+FLOWER`
+- `ROCKET`: `+TWIN`, `+TREE`
+- `FLOWER`: `+SOLO`, `+CAT`
+- `CAT`: `+MOON`, `+ROCKET`
+- `MANDALA`: `+FLOWER`, `+CASTLE`
+
+`OOD_MASK[30]` at `0x04B0` encodes all 240 combinations LSB-first:
+```python
+prompt_idx = (style_id * 6 + main_id) * 10 + with_id
+is_ood = (OOD_MASK[prompt_idx >> 3] >> (prompt_idx & 7)) & 1  # 1 = strictly held-out OOD
+```
 
 ---
 
@@ -201,16 +149,16 @@ Both the 21.47 MHz SuperFX GSU-2 assembly (`snes-ai-turtle/rom/src/gsu_turtle.as
 
 1. **`SIGMOID_LUT[256]` (`uint8`)**: `round(255.0 / (1.0 + math.exp(-(u - 128) / 32.0)))`
 2. **`TANH_LUT[256]` (`int8`)**: `round(127.0 * math.tanh((u - 128) / 32.0))`
-3. **`EXP_LUT[256]` (`uint8`, `0..31`)**: Stored verbatim in `turtle_llm.bin` (default `T = 0.80`: `round(31.0 * math.exp(-d / 12.8))`, `EXP_LUT[0] = 31`).
+3. **`EXP_LUT[256]` (`uint8`, `0..31`)**: Stored verbatim in `turtle_llm.bin` (default `T = 0.72`: `round(31.0 * math.exp(-d / (16.0 * T)))`, `EXP_LUT[0] = 31`).
 4. **`DX_Q6[24]` (`int8`)**: `round(64.0 * math.sin(2.0 * math.pi * a / 24.0))`
 5. **`DY_Q6[24]` (`int8`)**: `round(-64.0 * math.cos(2.0 * math.pi * a / 24.0))`
 
 ---
 
-## 5. Engine A: Pure-Integer 1.58-Bit MinGRU Code-Gen LLM
+## 5. Engine A: Pure-Integer 1.58-Bit MinGRU Compositional Code-Gen LLM
 
-Identical arithmetic core to `DSFX` v1:
-- **Hyperparameters**: `L = 3`, `D = 96`, `D_ff = 96`, `V = 56`, `M_out = 50`, `top_k = 8`, `min_len = 16`, `max_len = 48`.
+Identical arithmetic core to `TRTL` v1:
+- **Hyperparameters**: `L = 3`, `D = 96`, `D_ff = 96`, **`V = 70`**, `M_out = 50`, `top_k = 8`, `min_len = 16`, **`max_len = 64`**.
 - **Uniform 1.58-Bit Ternary `scaled_dot`**:
   - Binary block (`M × K`, `K % 4 == 0`, size `M * (K // 4) + M + 2`):
     1. `W_packed[M * (K // 4)]`: 4 trits/byte LSB-first (`00->0, 01->+1, 10->-1, 11->0`).
@@ -222,7 +170,7 @@ Identical arithmetic core to `DSFX` v1:
     val = (acc * mult_q15) >> 15             # exact GSU-2 FMULT; ROL
     out = clamp_i8(val + bias_i8[m])
     ```
-- **Forward Step (`step_token(tok, h) -> logits[50]`)**:
+- **Forward Step (`forward_layers(tok, h) -> x[96]` + `step_token(tok, h) -> logits[50]`)**:
   1. `x[k] = EMB[tok, k]` for `k = 0..95`.
   2. For `l = 0..2`:
      - For `i = 0..95`:
@@ -237,11 +185,16 @@ Identical arithmetic core to `DSFX` v1:
      - For `j = 0..95`: `x[j] = clamp_i8(x[j] + scaled_dot(W_o[l][j], h[l], mult_o[l], b_o[l][j]))`
      - For `m = 0..95`: `tmp[m] = max(0, scaled_dot(W_up[l][m], x, mult_up[l], b_up[l][m]))`
      - For `j = 0..95`: `x[j] = clamp_i8(x[j] + scaled_dot(W_dn[l][j], tmp, mult_dn[l], b_dn[l][j]))`
-  3. For `v = 0..49`: `logits[v] = scaled_dot(W_lm[v], x, mult_lm, b_lm[v])`.
-- **Deterministic Generation (`generate(prompt_id, seed_u16) -> prog`)**:
-  1. Zero `h[3][96]`. `rng = (seed_u16 ^ (((prompt_id + 1) * 0x9E37) & 0xFFFF)) & 0xFFFF`; if `rng == 0`: `rng = 0xACE1`. `tok = 50 + prompt_id`.
-  2. For `step = 0..47`:
-     - If `step == 47`: append `48` (`HALT`) and break (no forward step, no LFSR advance).
+  3. (Generation steps only) For `v = 0..49`: `logits[v] = scaled_dot(W_lm[v], x, mult_lm, b_lm[v])`.
+- **Deterministic 3-Word Prefill + Generation (`generate(style_id, main_id, with_id, seed_u16) -> prog`)**:
+  1. Compute `prompt_idx = (style_id * 6 + main_id) * 10 + with_id` (`0..239`).
+  2. Zero `h[3][96]`.
+     `rng = (seed_u16 ^ (((prompt_idx + 1) * 0x9E37) & 0xFFFF)) & 0xFFFF`; if `rng == 0`: `rng = 0xACE1`.
+  3. **Prefill 0**: `forward_layers(50 + style_id, h)` (updates `h`, skips `LM_HEAD` and sampler, does not advance `rng`).
+  4. **Prefill 1**: `forward_layers(54 + main_id, h)` (updates `h`, skips `LM_HEAD` and sampler, does not advance `rng`).
+  5. Set `tok = 60 + with_id`.
+  6. For `step = 0..63`:
+     - If `step == 63`: append `48` (`HALT`) and break (no forward step, no LFSR advance).
      - `logits = step_token(tok, h)` (`int8[50]`).
      - Masking: `logits[49] = -128` (`NOP` never sampled); if `step < 16`: `logits[48] = -128` (`HALT` suppressed before `min_len = 16`).
      - Top-8 selection (`v = 0..49` ascending, strict `>`, lower token ID wins ties).
@@ -252,36 +205,42 @@ Identical arithmetic core to `DSFX` v1:
 
 ---
 
-## 6. `turtle_llm.bin` Binary Layout (`43,938 B` = `0xABA2`, Single GSU-2 Bank `$41`)
+## 6. `turtle_llm.bin` Binary Layout (`45,474 B` = `0xB1A2`, Single GSU-2 Bank `$41`)
 
 ### 6.1 Header (`64 B`, `0x0000..0x003F`)
 
-| Offset | Size | Type | Field | Value (`v1`) |
+| Offset | Size | Type | Field | Value (`v2`) |
 |---:|---:|---|---|---|
 | `0x00` | 4 | `char[4]` | `magic` | `"TRTL"` |
-| `0x04` | 1 | `uint8` | `version` | `1` |
+| `0x04` | 1 | `uint8` | `version` | `2` |
 | `0x05` | 1 | `uint8` | `n_layers` | `3` |
 | `0x06` | 1 | `uint8` | `d_model` | `96` |
 | `0x07` | 1 | `uint8` | `d_ff` | `96` |
-| `0x08` | 1 | `uint8` | `vocab_size` | `56` |
+| `0x08` | 1 | `uint8` | `vocab_size` | `70` |
 | `0x09` | 1 | `uint8` | `m_out` | `50` |
-| `0x0A` | 1 | `uint8` | `n_prompts` | `6` |
+| `0x0A` | 1 | `uint8` | `n_styles` | `4` |
 | `0x0B` | 1 | `uint8` | `top_k` | `8` |
 | `0x0C` | 1 | `uint8` | `min_len` | `16` |
-| `0x0D` | 1 | `uint8` | `max_len` | `48` |
+| `0x0D` | 1 | `uint8` | `max_len` | `64` |
 | `0x0E` | 1 | `uint8` | `canvas_w` | `160` |
 | `0x0F` | 1 | `uint8` | `canvas_h` | `128` |
 | `0x10` | 2 | `uint16` | `off_luts` | `0x0100` (`256`) |
 | `0x12` | 2 | `uint16` | `off_palettes` | `0x0430` (`1,072`) |
 | `0x14` | 2 | `uint16` | `off_emb` | `0x0500` (`1,280`) |
-| `0x16` | 2 | `uint16` | `off_layers` | `0x1A00` (`6,656`) |
-| `0x18` | 2 | `uint16` | `off_lm_head` | `0xA6BE` (`42,686`) |
-| `0x1A` | 2 | `uint16` | `total_bytes` | `0xABA2` (`43,938`) |
+| `0x16` | 2 | `uint16` | `off_layers` | `0x2000` (`8,192`) |
+| `0x18` | 2 | `uint16` | `off_lm_head` | `0xACBE` (`44,222`) |
+| `0x1A` | 2 | `uint16` | `total_bytes` | `0xB1A2` (`45,474`) |
 | `0x1C` | 2 | `uint16` | `crc16` | CRC-16/CCITT (poly `0x1021`, init `0x0000`, `crc16` zeroed) |
 | `0x1E` | 2 | `uint16` | `flags` | `0` |
-| `0x20` | 32 | `uint8[32]` | `reserved` | All zeros |
+| `0x20` | 1 | `uint8` | `n_main` | `6` |
+| `0x21` | 1 | `uint8` | `n_with` | `10` |
+| `0x22` | 2 | `uint16` | `max_vm_steps` | `640` (`0x0280`) |
+| `0x24` | 2 | `uint16` | `off_ood_mask` | `0x04B0` (`1,200`) |
+| `0x26` | 2 | `uint16` | `off_ood_showcase` | `0x04D0` (`1,232`) |
+| `0x28` | 2 | `uint16` | `off_ood_seeds` | `0x04E0` (`1,248`) |
+| `0x2A` | 22 | `uint8[22]` | `reserved` | All zeros |
 
-### 6.2 Sections (`0x0040..0xABA1`, Page-Aligned Math LUTs!)
+### 6.2 Sections (`0x0040..0xB1A1`, Page-Aligned Math LUTs & Layers!)
 
 | Offset | Size | Section |
 |---:|---:|---|
@@ -291,9 +250,14 @@ Identical arithmetic core to `DSFX` v1:
 | `0x0300` | `256 B` | `EXP_LUT[256]` (`uint8`) |
 | `0x0400` | `24 B` | `DX_Q6[24]` (`int8`) |
 | `0x0418` | `24 B` | `DY_Q6[24]` (`int8`) |
-| `0x0430` | `192 B` | `PALETTES[6][16]` (`uint16` LE SNES `BGR555`, CGRAM `0..15`) |
+| `0x0430` | `128 B` | `PALETTES[4][16]` (`uint16` LE SNES `BGR555`, CGRAM `0..15`) |
+| `0x04B0` | `30 B` | `OOD_MASK[30]` (`uint8`, 240-bit LSB-first OOD bitmap) |
+| `0x04CE` | `2 B` | Zero padding |
+| `0x04D0` | `16 B` | `OOD_SHOWCASE[16]` (`uint8` `prompt_idx` list for `SELECT`, `0xFF`-terminated) |
+| `0x04E0` | `16 B` | `OOD_SHOWCASE_SEEDS[16]` (`uint8` recommended seed per showcase entry) |
 | `0x04F0` | `16 B` | Zero padding |
-| `0x0500` | `5,376 B` | `EMB[56][96]` (`int8`) |
-| `0x1A00` | `36,030 B` | `LAYERS[0..2]` (`12,010 B` each: `W_z, W_h, W_o, W_up, W_dn`) |
-| `0xA6BE` | `1,252 B` | `LM_HEAD` (`50 × 96` ternary block) |
-| **`0xABA2`** | **`43,938 B`** | **End of file** |
+| `0x0500` | `6,720 B` | `EMB[70][96]` (`int8`) |
+| `0x1F40` | `192 B` | Zero padding (aligns `LAYERS` to `0x2000`) |
+| `0x2000` | `36,030 B` | `LAYERS[0..2]` (`12,010 B` each: `W_z, W_h, W_o, W_up, W_dn`) |
+| `0xACBE` | `1,252 B` | `LM_HEAD` (`50 × 96` ternary block) |
+| **`0xB1A2`** | **`45,474 B`** | **End of file** |

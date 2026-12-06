@@ -1,0 +1,892 @@
+{
+  "spec": "TRTL v2",
+  "total_bytes": 45474,
+  "crc16_hex": "0xCC72",
+  "selected_temp": 0.35,
+  "split": "192 TRAIN triples / 48 STRICTLY HELD-OUT OOD triples (12 complete (MAIN, WITH) pairs x 4 styles)",
+  "ood_48_eval": {
+    "n_triples": 48,
+    "n_samples": 240,
+    "valid_pct": 98.75,
+    "visual_comp_pct": 82.08,
+    "semantic_comp_pct": 68.75,
+    "novel_pct": 98.75,
+    "unique_fb_pct": 100.0,
+    "avg_len": 53.91,
+    "avg_vm_steps": 85.5,
+    "fail_reasons": {
+      "stage1_main_mismatch": 14,
+      "missing_home_boundary": 36,
+      "stage2_with_mismatch": 13,
+      "main_sig_mismatch": 5,
+      "too_few_colors": 3,
+      "stack_underflow": 3,
+      "missing_hero_or_ring": 1
+    },
+    "by_with": {
+      "STARS": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 0.0
+      },
+      "RING": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 5.0
+      },
+      "CASTLE": {
+        "n": 40,
+        "valid_pct": 100.0,
+        "semantic_pct": 97.5
+      },
+      "FLOWER": {
+        "n": 40,
+        "valid_pct": 95.0,
+        "semantic_pct": 87.5
+      },
+      "TWIN": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 5.0
+      },
+      "TREE": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 95.0
+      },
+      "SOLO": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 70.0
+      },
+      "CAT": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 95.0
+      },
+      "MOON": {
+        "n": 20,
+        "valid_pct": 95.0,
+        "semantic_pct": 95.0
+      },
+      "ROCKET": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 90.0
+      }
+    },
+    "per_triple": [
+      {
+        "label": "CLASSIC CASTLE +STARS",
+        "prompt_idx": 2,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC CASTLE +RING",
+        "prompt_idx": 3,
+        "valid_n": 5,
+        "semantic_n": 1,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC TREE +CASTLE",
+        "prompt_idx": 15,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC TREE +FLOWER",
+        "prompt_idx": 18,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC TWIN ROCKET",
+        "prompt_idx": 24,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC ROCKET +TREE",
+        "prompt_idx": 26,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC FLOWER",
+        "prompt_idx": 30,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC FLOWER +CAT",
+        "prompt_idx": 39,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC CAT +MOON",
+        "prompt_idx": 41,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC CAT +ROCKET",
+        "prompt_idx": 47,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC MANDALA +CASTLE",
+        "prompt_idx": 55,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC MANDALA +FLOWER",
+        "prompt_idx": 58,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CASTLE +STARS",
+        "prompt_idx": 62,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CASTLE +RING",
+        "prompt_idx": 63,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON TREE +CASTLE",
+        "prompt_idx": 75,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON TREE +FLOWER",
+        "prompt_idx": 78,
+        "valid_n": 5,
+        "semantic_n": 2,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON TWIN ROCKET",
+        "prompt_idx": 84,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON ROCKET +TREE",
+        "prompt_idx": 86,
+        "valid_n": 5,
+        "semantic_n": 4,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON FLOWER",
+        "prompt_idx": 90,
+        "valid_n": 5,
+        "semantic_n": 4,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON FLOWER +CAT",
+        "prompt_idx": 99,
+        "valid_n": 5,
+        "semantic_n": 4,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CAT +MOON",
+        "prompt_idx": 101,
+        "valid_n": 4,
+        "semantic_n": 4,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CAT +ROCKET",
+        "prompt_idx": 107,
+        "valid_n": 5,
+        "semantic_n": 3,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON MANDALA +CASTLE",
+        "prompt_idx": 115,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON MANDALA +FLOWER",
+        "prompt_idx": 118,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CASTLE +STARS",
+        "prompt_idx": 122,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CASTLE +RING",
+        "prompt_idx": 123,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD TREE +CASTLE",
+        "prompt_idx": 135,
+        "valid_n": 5,
+        "semantic_n": 4,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD TREE +FLOWER",
+        "prompt_idx": 138,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD TWIN ROCKET",
+        "prompt_idx": 144,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD ROCKET +TREE",
+        "prompt_idx": 146,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD FLOWER",
+        "prompt_idx": 150,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD FLOWER +CAT",
+        "prompt_idx": 159,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CAT +MOON",
+        "prompt_idx": 161,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CAT +ROCKET",
+        "prompt_idx": 167,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD MANDALA +CASTLE",
+        "prompt_idx": 175,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD MANDALA +FLOWER",
+        "prompt_idx": 178,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CASTLE +STARS",
+        "prompt_idx": 182,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CASTLE +RING",
+        "prompt_idx": 183,
+        "valid_n": 5,
+        "semantic_n": 0,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE TREE +CASTLE",
+        "prompt_idx": 195,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE TREE +FLOWER",
+        "prompt_idx": 198,
+        "valid_n": 3,
+        "semantic_n": 3,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE TWIN ROCKET",
+        "prompt_idx": 204,
+        "valid_n": 5,
+        "semantic_n": 1,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE ROCKET +TREE",
+        "prompt_idx": 206,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE FLOWER",
+        "prompt_idx": 210,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE FLOWER +CAT",
+        "prompt_idx": 219,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CAT +MOON",
+        "prompt_idx": 221,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CAT +ROCKET",
+        "prompt_idx": 227,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE MANDALA +CASTLE",
+        "prompt_idx": 235,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE MANDALA +FLOWER",
+        "prompt_idx": 238,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      }
+    ]
+  },
+  "id_48_eval": {
+    "n_triples": 48,
+    "n_samples": 240,
+    "valid_pct": 100.0,
+    "visual_comp_pct": 100.0,
+    "semantic_comp_pct": 100.0,
+    "novel_pct": 96.25,
+    "unique_fb_pct": 100.0,
+    "avg_len": 48.92,
+    "avg_vm_steps": 82.3,
+    "fail_reasons": {},
+    "by_with": {
+      "SOLO": {
+        "n": 100,
+        "valid_pct": 100.0,
+        "semantic_pct": 100.0
+      },
+      "TREE": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 100.0
+      },
+      "TWIN": {
+        "n": 40,
+        "valid_pct": 100.0,
+        "semantic_pct": 100.0
+      },
+      "CASTLE": {
+        "n": 60,
+        "valid_pct": 100.0,
+        "semantic_pct": 100.0
+      },
+      "MOON": {
+        "n": 20,
+        "valid_pct": 100.0,
+        "semantic_pct": 100.0
+      }
+    },
+    "per_triple": [
+      {
+        "label": "CLASSIC CASTLE",
+        "prompt_idx": 0,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC CASTLE +TREE",
+        "prompt_idx": 6,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC TREE",
+        "prompt_idx": 10,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC TWIN TREE",
+        "prompt_idx": 14,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC ROCKET",
+        "prompt_idx": 20,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC ROCKET +CASTLE",
+        "prompt_idx": 25,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC FLOWER +MOON",
+        "prompt_idx": 31,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC FLOWER +CASTLE",
+        "prompt_idx": 35,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC CAT",
+        "prompt_idx": 40,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC CAT +CASTLE",
+        "prompt_idx": 45,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC MANDALA",
+        "prompt_idx": 50,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "CLASSIC TWIN MANDALA",
+        "prompt_idx": 54,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CASTLE",
+        "prompt_idx": 60,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CASTLE +TREE",
+        "prompt_idx": 66,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON TREE",
+        "prompt_idx": 70,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON TWIN TREE",
+        "prompt_idx": 74,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON ROCKET",
+        "prompt_idx": 80,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON ROCKET +CASTLE",
+        "prompt_idx": 85,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON FLOWER +MOON",
+        "prompt_idx": 91,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON FLOWER +CASTLE",
+        "prompt_idx": 95,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CAT",
+        "prompt_idx": 100,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON CAT +CASTLE",
+        "prompt_idx": 105,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON MANDALA",
+        "prompt_idx": 110,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "NEON TWIN MANDALA",
+        "prompt_idx": 114,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CASTLE",
+        "prompt_idx": 120,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CASTLE +TREE",
+        "prompt_idx": 126,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD TREE",
+        "prompt_idx": 130,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD TWIN TREE",
+        "prompt_idx": 134,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD ROCKET",
+        "prompt_idx": 140,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD ROCKET +CASTLE",
+        "prompt_idx": 145,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD FLOWER +MOON",
+        "prompt_idx": 151,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD FLOWER +CASTLE",
+        "prompt_idx": 155,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CAT",
+        "prompt_idx": 160,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD CAT +CASTLE",
+        "prompt_idx": 165,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD MANDALA",
+        "prompt_idx": 170,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "GOLD TWIN MANDALA",
+        "prompt_idx": 174,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CASTLE",
+        "prompt_idx": 180,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CASTLE +TREE",
+        "prompt_idx": 186,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE TREE",
+        "prompt_idx": 190,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE TWIN TREE",
+        "prompt_idx": 194,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE ROCKET",
+        "prompt_idx": 200,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE ROCKET +CASTLE",
+        "prompt_idx": 205,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE FLOWER +MOON",
+        "prompt_idx": 211,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE FLOWER +CASTLE",
+        "prompt_idx": 215,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CAT",
+        "prompt_idx": 220,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE CAT +CASTLE",
+        "prompt_idx": 225,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE MANDALA",
+        "prompt_idx": 230,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      },
+      {
+        "label": "ICE TWIN MANDALA",
+        "prompt_idx": 234,
+        "valid_n": 5,
+        "semantic_n": 5,
+        "n_seeds": 5
+      }
+    ]
+  },
+  "showcase_12_cases": [
+    {
+      "label": "NEON CAT +ROCKET",
+      "prompt_idx": 107,
+      "style_id": 1,
+      "main_id": 4,
+      "with_id": 7,
+      "seed": 0
+    },
+    {
+      "label": "GOLD CASTLE +RING",
+      "prompt_idx": 123,
+      "style_id": 2,
+      "main_id": 0,
+      "with_id": 3,
+      "seed": 6
+    },
+    {
+      "label": "NEON MANDALA +FLOWER",
+      "prompt_idx": 118,
+      "style_id": 1,
+      "main_id": 5,
+      "with_id": 8,
+      "seed": 0
+    },
+    {
+      "label": "GOLD TREE +CASTLE",
+      "prompt_idx": 135,
+      "style_id": 2,
+      "main_id": 1,
+      "with_id": 5,
+      "seed": 0
+    },
+    {
+      "label": "ICE CAT +MOON",
+      "prompt_idx": 221,
+      "style_id": 3,
+      "main_id": 4,
+      "with_id": 1,
+      "seed": 1
+    },
+    {
+      "label": "NEON CASTLE +STARS",
+      "prompt_idx": 62,
+      "style_id": 1,
+      "main_id": 0,
+      "with_id": 2,
+      "seed": 11
+    },
+    {
+      "label": "GOLD ROCKET +TREE",
+      "prompt_idx": 146,
+      "style_id": 2,
+      "main_id": 2,
+      "with_id": 6,
+      "seed": 1
+    },
+    {
+      "label": "CLASSIC FLOWER +CAT",
+      "prompt_idx": 39,
+      "style_id": 0,
+      "main_id": 3,
+      "with_id": 9,
+      "seed": 1
+    },
+    {
+      "label": "ICE TREE +FLOWER",
+      "prompt_idx": 198,
+      "style_id": 3,
+      "main_id": 1,
+      "with_id": 8,
+      "seed": 1
+    },
+    {
+      "label": "CLASSIC MANDALA +CASTLE",
+      "prompt_idx": 55,
+      "style_id": 0,
+      "main_id": 5,
+      "with_id": 5,
+      "seed": 0
+    },
+    {
+      "label": "ICE CAT +ROCKET",
+      "prompt_idx": 227,
+      "style_id": 3,
+      "main_id": 4,
+      "with_id": 7,
+      "seed": 0
+    },
+    {
+      "label": "CLASSIC ROCKET +TREE",
+      "prompt_idx": 26,
+      "style_id": 0,
+      "main_id": 2,
+      "with_id": 6,
+      "seed": 0
+    }
+  ]
+}
