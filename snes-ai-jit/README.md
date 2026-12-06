@@ -34,6 +34,10 @@ Most retro code-generation demos generate an intermediate bytecode and run a sma
 - **Bank `$41` (Model + Tables)**: Single 64 KB linear SuperFX ROM bank holding all quantized 1.58-bit model weights, trig and polar lookup tables, the raw GSU-2 instruction emission table, and six 252-color demoscene palettes with zero bank crossings.
 - **Safety by Construction**: Every emitted instruction sequence uses only register-to-register ALU ops and read-only ROM table lookups (`R0`, `R7`, `R8`, `R14`), with zero branches and zero writes to loop counters or SRAM — so every generated program is guaranteed crash-free real SuperFX machine code.
 
+## Interactive Browser Demo
+
+Open [`index.html`](index.html) over any local HTTP server (for example `uv run python -m http.server 8000` from the repository root, then visit `http://localhost:8000/snes-ai-jit/`). The page loads `ml/out/jit_llm.bin` directly in the browser, streams raw GSU-2 opcode bytes into simulated Cart SRAM at `$70:0130`, disassembles them side-by-side, and lets you click any pixel on the live Mode 3 viewport to trace `R0–R14` instruction by instruction with zero virtual machine.
+
 ## Building and Running
 
 Requires [`asar`](https://github.com/RPGHacker/asar) and [`uv`](https://docs.astral.sh/uv/).

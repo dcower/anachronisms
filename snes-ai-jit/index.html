@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Self-Modifying AI JIT on a 1993 SNES</title>
+  <meta name="description" content="A 1.58-bit MinGRU language model on a 1993 SNES SuperFX cartridge writes raw GSU-2 machine code straight into Cart SRAM ($70:0130) and jumps directly into its own silicon instructions at 15–20 FPS." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='12' fill='%23f2c14e'%3EJIT%3C/text%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">JIT</span>
+        <span class="brand-title-full">SNES AI Raw JIT</span>
+        <span class="brand-title-short" aria-hidden="true">AI JIT</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#viewport">Live Demo</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#cartridges">Cartridge</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link" href="../hub/">
+          <span aria-hidden="true">←</span>
+          <span>Archive</span>
+        </a>
+        <a class="pill-link" href="../snes-ai-demoscene/">
+          <span>Demoscene</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Cohesive Handheld Console + Live Cart SRAM Inspector -->
+    <section class="hero" id="viewport">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">SuperFX GSU-2 · 1993 · Zero-VM</div>
+            <h1>Self-Modifying AI JIT on a 1993 SNES</h1>
+            <p class="hero-sub">
+              An on-cartridge 1.58-bit MinGRU language model writes <strong>raw 1993 SuperFX machine-code bytes</strong>
+              directly into Cart SRAM at <code>$70:0130</code>, then sets <code>PBR = $70, R15 = $0100</code> to execute
+              its own freshly emitted instructions natively at <strong>15–20&nbsp;FPS</strong>—no bytecode virtual machine,
+              no interpreter. Press <strong>A</strong> to compile a new shader, or click any pixel on the screen to trace
+              <code>R0–R14</code> live.
+            </p>
+          </div>
+
+          <!-- Primary Cohesive SuperFX Handheld Unit -->
+          <div class="handheld">
+            <div class="vibe-bar" id="vibe-bar" role="tablist" aria-label="Shader prompts"></div>
+
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="viewport-frame" id="viewport-frame" title="Click any pixel inside the shader to trace R0–R14">
+                  <canvas id="gsu-canvas" width="256" height="224" aria-label="Live SuperFX AI Raw JIT Mode 3 viewport"></canvas>
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="loading-overlay" id="loading-overlay">Loading jit_llm.bin…</div>
+                </div>
+              </div>
+
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Previous Prompt (L)">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl">Prev Prompt</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Next Prompt (R)">
+                    <span class="bumper-lbl">Next Prompt</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad seed controls">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" title="Seed +16 (Up)" aria-label="Seed plus 16">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" title="Seed -1 (Left)" aria-label="Previous seed">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" title="Seed +1 (Right)" aria-label="Next seed">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" title="Seed -16 (Down)" aria-label="Seed minus 16">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Next Prompt (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl active" id="pad-start" title="Pause / Resume T (START)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="Face buttons">
+                    <button type="button" class="face-btn face-x active" id="pad-x" title="Toggle HUD Hex & Disassembly (X)">X</button>
+                    <button type="button" class="face-btn face-y" id="pad-y" title="Replay SRAM Code Emission (Y)">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Compile New JIT Shader (A)">A</button>
+                    <button type="button" class="face-btn face-b" id="pad-b" title="Reset Seed (B)">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend">
+                  <span><strong class="accent">A</strong> New JIT</span>
+                  <span><strong>L/R</strong> Prompt</span>
+                  <span><strong>◀▶</strong> Seed</span>
+                  <span><strong>Y</strong> Replay</span>
+                  <span><strong>X</strong> HUD</span>
+                  <span><strong>STA</strong> Pause</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <div class="segmented" role="group" aria-label="Code emission pace">
+                <button type="button" class="seg-btn active" id="btn-pace-stream">Live Stream</button>
+                <button type="button" class="seg-btn" id="btn-pace-instant">Instant</button>
+              </div>
+
+              <div class="seed-stepper" role="group" aria-label="Seed selector">
+                <button type="button" class="seed-btn" id="btn-seed-dec" title="Previous seed (−1)" aria-label="Decrease seed">−</button>
+                <span class="seed-readout" id="seed-readout">SD:0001</span>
+                <button type="button" class="seed-btn" id="btn-seed-inc" title="Next seed (+1)" aria-label="Increase seed">+</button>
+              </div>
+
+              <div class="display-bar-right">
+                <button type="button" class="toggle-chip" id="btn-pause-toggle" aria-pressed="false" title="Pause or resume shader time T">
+                  <span class="toggle-dot"></span>
+                  <span id="lbl-pause-toggle">Pause</span>
+                </button>
+                <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                  <span class="toggle-dot"></span>
+                  <span>Scanlines</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hero Left Meta: Live Stats + Cart SRAM $70:0130 Hex & Disassembly + Register Stepper + Palette -->
+          <div class="hero-meta">
+            <div class="stats-strip" aria-label="Live cartridge readout">
+              <div class="stat-cell">
+                <div class="stat-label">Prompt &amp; Seed</div>
+                <div class="stat-val gold" id="tel-vibe">PLASMA · #0001</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Cart SRAM Kernel</div>
+                <div class="stat-val" id="tel-prog">40 B body · 175 / 512 B</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">Silicon State</div>
+                <div class="stat-val emerald" id="tel-state">PBR=$70 Native</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-label">SuperFX Speed</div>
+                <div class="stat-val" id="tel-speed">20 FPS · 2.3s emit</div>
+              </div>
+            </div>
+
+            <!-- Live Cart SRAM $70:0130 Hex + GSU-2 Disassembly Inspector -->
+            <div class="panel sram-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Cart SRAM <code>$70:0130</code> Hex &amp; GSU-2 Disassembly</h2>
+                <span class="panel-note" id="sram-hint">Tap any row to step</span>
+              </div>
+
+              <!-- 512-byte I-cache layout bar -->
+              <div class="sram-layout-bar" aria-label="Cart SRAM 512-byte I-cache occupancy">
+                <div class="sram-seg sram-seg-pro" id="sram-seg-pro" style="width: 9.4%" title="Fixed Prologue ($70:0100..$70:012F, 48 B)"></div>
+                <div class="sram-seg sram-seg-body" id="sram-seg-body" style="width: 7.8%" title="AI-Emitted GSU-2 Machine Code ($70:0130..)"></div>
+                <div class="sram-seg sram-seg-epi" id="sram-seg-epi" style="width: 17.0%" title="Fixed PLOT Epilogue (87 B)"></div>
+              </div>
+              <div class="sram-layout-legend">
+                <span><i class="swatch-pro"></i>$0100 Prologue 48B</span>
+                <span><i class="swatch-body"></i>$0130 AI Code <strong id="sram-body-len">40B</strong></span>
+                <span><i class="swatch-epi"></i>Epilogue 87B</span>
+                <span class="sram-free" id="sram-free-len">337B free / 512B I-cache</span>
+              </div>
+
+              <div class="sram-table" id="sram-table" role="listbox" aria-label="Emitted SuperFX GSU-2 instructions in Cart SRAM"></div>
+
+              <!-- Compact Inline Register Trace for Probed Pixel -->
+              <div class="reg-trace-bar">
+                <div class="reg-trace-head">
+                  <span class="reg-trace-title">
+                    Zero-VM Pixel Trace <strong id="hero-probe-xy">(48, 28)</strong> · <span id="hero-probe-pc">$70:0130</span>
+                  </span>
+                  <span class="reg-trace-out" id="hero-probe-out">
+                    <span class="probe-swatch" id="hero-probe-swatch"></span>
+                    <span id="hero-probe-color">#0</span>
+                  </span>
+                </div>
+                <div class="reg-mini-grid" id="hero-reg-grid" aria-label="SuperFX GSU-2 registers R0 to R14"></div>
+              </div>
+            </div>
+
+            <div class="panel palette-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Mode 3 Palette</h2>
+                <span class="panel-note">252 cyclic + 4 HUD colors</span>
+              </div>
+              <div class="cgram-grid" id="cgram-grid" aria-label="256-color SNES Mode 3 palette"></div>
+              <div class="cgram-inspector">
+                <div class="cgram-preview" id="cgram-preview"></div>
+                <div class="cgram-readout" id="cgram-readout">
+                  Tap or hover a swatch to inspect
+                </div>
+              </div>
+            </div>
+
+            <p class="key-hints">
+              <kbd>A</kbd>/<kbd>Enter</kbd> New JIT · <kbd>L</kbd>/<kbd>R</kbd> or <kbd>1–6</kbd> Prompt ·
+              <kbd>←→</kbd> Seed ±1 · <kbd>↑↓</kbd> Seed ±16 · <kbd>Y</kbd> Replay · <kbd>X</kbd> HUD · <kbd>Space</kbd> Pause
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works: Visual Pipeline | Inside the Assembly -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">How It Works</div>
+          <h2>Jumping straight into AI-written 1993 silicon</h2>
+          <p class="section-desc">
+            Running an interpreter per pixel burns most of the SuperFX clock on dispatch jumps and SRAM stack spills.
+            Instead, this cartridge emits genuine <code>GSU-2</code> machine code directly into Cart SRAM at
+            <code>$70:0130</code> and points the processor's program counter right at it—doubling frame rate while
+            remaining crash-proof by construction.
+          </p>
+        </div>
+
+        <div class="arch-tabs-bar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+            <button type="button" class="arch-tab active" id="tab-arch-visual" data-arch-tab="visual" role="tab" aria-selected="true" aria-controls="arch-panel-visual">
+              Visual Pipeline
+            </button>
+            <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
+              Inside the Assembly
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Visual Pipeline -->
+        <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+          <!-- Stack-VM vs Zero-VM Native Silicon -->
+          <div class="sfx-vs-grid" aria-label="Bytecode Stack-VM versus Zero-VM Raw GSU-2 JIT">
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag">Bytecode Stack-VM</span>
+                <span class="sfx-vs-clock">Indirect Dispatch · 7–9 FPS</span>
+              </div>
+              <p>
+                Even a direct-threaded interpreter spends <strong>4+ instructions per opcode</strong> fetching the next
+                handler pointer from Cart SRAM, executing <code>JMP R11</code>, and spilling intermediate values onto an
+                SRAM stack. Across 5,120 pixels, dispatch overhead outweighs the pixel math itself.
+              </p>
+            </div>
+            <div class="sfx-vs-card sfx-vs-highlight">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag gold">Zero-VM Raw GSU-2 JIT</span>
+                <span class="sfx-vs-clock">PBR=$70, R15=$0100 · 15–20 FPS</span>
+              </div>
+              <p>
+                The 65C816 writes <code>PBR = $70</code> and <code>R15 = $0100</code>, launching the SuperFX straight into
+                AI-written bytes inside <strong>one 512-byte I-cache block</strong>. Every <code>ADD R3</code>,
+                <code>MULT R7</code>, and <code>ASR</code> executes as a single 1-byte native opcode with zero dispatch
+                loop and zero SRAM stack traffic—<strong>2–3&times; faster</strong> on real silicon.
+              </p>
+            </div>
+          </div>
+
+          <!-- Safety by Construction -->
+          <div class="panel safety-panel">
+            <div class="panel-head">
+              <h3 class="panel-title">Safety by Construction — Why AI-Written Machine Code Never Crashes</h3>
+              <span class="panel-note">40-token closed vocabulary</span>
+            </div>
+            <div class="safety-grid">
+              <div class="safety-item">
+                <div class="safety-badge">0 Branches</div>
+                <h4>Strictly Straight-Line Body</h4>
+                <p>None of the 39 emitted body sequences contain <code>BRA</code>, <code>JMP</code>, or <code>R15</code> writes. Execution always flows linearly into the fixed hardware epilogue.</p>
+              </div>
+              <div class="safety-item">
+                <div class="safety-badge">0 SRAM Writes</div>
+                <h4>No Memory Stores</h4>
+                <p>No <code>STB</code>, <code>STW</code>, or <code>SMS</code> opcodes exist in the model's vocabulary. AI code can never overwrite its own instructions, the framebuffer, or the mailbox.</p>
+              </div>
+              <div class="safety-item">
+                <div class="safety-badge">Protected Regs</div>
+                <h4>Only R0, R7, R8 &amp; R14 Mutable</h4>
+                <p>Coordinates (<code>R1–R5</code>), LUT bases (<code>R9–R10</code>), pixel index (<code>R11</code>), and hardware <code>LOOP</code> registers (<code>R12–R13</code>) are strictly read-only inside the body.</p>
+              </div>
+              <div class="safety-item">
+                <div class="safety-badge">&le; 297 B / 512 B</div>
+                <h4>Guaranteed Single I-Cache Fit</h4>
+                <p>At most 27 body tokens (&le; 162&nbsp;B) plus 48&nbsp;B prologue and 87&nbsp;B epilogue always stay far below the 512-byte cache ceiling—and every token resets prefix flags <code>ALT1=ALT2=B=0</code>.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive 4-Stage Pipeline -->
+          <div class="panel pipeline-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Live 4-Stage Self-Modifying JIT Pipeline</h3>
+                <p class="pipeline-sub">Follow the active shader from a prompt token to raw Cart SRAM machine code executing on SuperFX silicon.</p>
+              </div>
+              <div class="segmented" id="pipe-vibe-pills" role="group" aria-label="Switch active prompt in pipeline"></div>
+            </div>
+
+            <div class="pipeline-grid">
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">01</span>
+                  <span class="stage-meta" id="pipe-meta-0">Prompt</span>
+                </div>
+                <h4 class="stage-title">Prompt Token &amp; Seed</h4>
+                <div class="stage-box stage-vibe-box" id="pipe-vibe-box"></div>
+                <p>
+                  One prompt token (<code>40–45</code>) seeds the 3-layer MinGRU hidden state, initializes the 16-bit
+                  Galois LFSR, and uploads a curated 252-color Mode&nbsp;3 palette.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">02</span>
+                  <span class="stage-meta" id="pipe-meta-1">1.58-bit LLM</span>
+                </div>
+                <h4 class="stage-title">MinGRU Samples Opcodes</h4>
+                <div class="stage-box">
+                  <canvas id="pipe-stage-llm" width="220" height="176" aria-label="Top-8 GSU-2 opcode probabilities from the 1.58-bit MinGRU"></canvas>
+                </div>
+                <p>
+                  Four ternary weights (<code>&minus;1, 0, +1</code>) pack per byte in Bank&nbsp;<code>$41</code>.
+                  Top-8 logits map through a 256-byte exponential LUT and sample without division.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">03</span>
+                  <span class="stage-meta" id="pipe-meta-2">$70:0130</span>
+                </div>
+                <h4 class="stage-title">Raw Bytes Into Cart SRAM</h4>
+                <div class="stage-box stage-sram-box" id="pipe-sram-box"></div>
+                <p>
+                  Each sampled token copies 1–6 real <code>GSU-2</code> opcode bytes from <code>EMIT_TBL</code>
+                  straight into <code>$70:0130+</code>, then appends the 87-byte hardware <code>PLOT</code> epilogue.
+                </p>
+              </article>
+
+              <article class="stage-card stage-final">
+                <div class="stage-top">
+                  <span class="stage-num">04</span>
+                  <span class="stage-meta" id="pipe-meta-3">PBR=$70</span>
+                </div>
+                <h4 class="stage-title">Native 15–20 FPS Silicon</h4>
+                <div class="stage-box">
+                  <canvas id="pipe-stage-shader" width="160" height="128" aria-label="Final live Mode 3 shader output"></canvas>
+                </div>
+                <p>
+                  <code>PBR=$70, R15=$0100</code> caches the self-written kernel in one block and flushes 80&times;64
+                  pixels doubled 2&times;2 via hardware <code>COLOR; PLOT; PLOT</code>.
+                </p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Interactive Zero-VM Register Stepper -->
+          <div class="panel jit-stepper-panel">
+            <div class="vm-stepper-head">
+              <div>
+                <h3 class="panel-title">Interactive GSU-2 Register Stepper (Zero VM)</h3>
+                <p class="pipeline-sub">
+                  Step through the emitted machine code instruction by instruction—click or drag any pixel on the
+                  80&times;64 canvas to inspect how <code>R0–R14</code> compute its color directly on silicon.
+                </p>
+              </div>
+              <div class="vm-stepper-controls">
+                <button type="button" class="ct-btn" id="jit-step-prev" aria-label="Previous instruction">← Prev</button>
+                <button type="button" class="ct-btn ct-btn-play" id="jit-step-play" aria-pressed="false">▶ Step</button>
+                <button type="button" class="ct-btn" id="jit-step-next" aria-label="Next instruction">Next →</button>
+              </div>
+            </div>
+
+            <div class="vm-token-strip" id="jit-token-strip" role="group" aria-label="Emitted GSU-2 instructions"></div>
+
+            <div class="vm-stepper-grid">
+              <div class="vm-field-col">
+                <div class="vm-field-frame" id="jit-field-frame">
+                  <canvas id="jit-step-canvas" width="160" height="128" aria-label="Intermediate shader field at selected GSU-2 instruction"></canvas>
+                </div>
+                <div class="vm-field-caption">
+                  <span>Click or drag canvas to probe any pixel</span>
+                  <span id="jit-probe-coord">Probe <strong>(48, 28)</strong> · T=0</span>
+                </div>
+              </div>
+
+              <div class="vm-state-col">
+                <div class="vm-op-banner">
+                  <div class="vm-op-top">
+                    <span class="vm-op-name" id="jit-op-name">—</span>
+                    <span class="vm-op-handler" id="jit-op-addr">$70:0130</span>
+                  </div>
+                  <div class="vm-op-expr" id="jit-op-asm">—</div>
+                  <div class="vm-op-desc" id="jit-op-desc">—</div>
+                </div>
+
+                <div class="vm-stack-box">
+                  <div class="vm-stack-head">
+                    <span>SUPERFX GSU-2 HARDWARE REGISTERS (R0–R14 · ZERO STACK)</span>
+                    <span id="jit-op-hex">—</span>
+                  </div>
+                  <div class="jit-reg-bank" id="jit-reg-bank"></div>
+                </div>
+
+                <div class="vm-probe-grid" id="jit-probe-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cartridge Architecture Diagram -->
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 -4 980 284" role="img" aria-label="SNES 65C816, 128 KB LoROM, SuperFX GSU-2, 64 KB executable Cart SRAM, and PPU Mode 3 architecture diagram">
+              <defs>
+                <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--gold)" />
+                </marker>
+                <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--emerald)" />
+                </marker>
+                <marker id="arr-ind" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--indigo)" />
+                </marker>
+              </defs>
+
+              <rect x="275" y="18" width="435" height="252" rx="12" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke-soft)" stroke-dasharray="5 5" />
+              <text x="292" y="36" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (128 KB LoROM + 64 KB EXECUTABLE SRAM)</text>
+
+              <!-- 65C816 -->
+              <rect x="14" y="48" width="212" height="196" rx="10" fill="var(--svg-panel)" stroke="var(--svg-indigo-stroke)" stroke-width="1.3" />
+              <text x="30" y="74" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">RICOH 5A22 (65C816)</text>
+              <text x="30" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">3.58 MHz · Console CPU</text>
+              <line x1="30" y1="103" x2="210" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="30" y="124" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• 60 Hz WRAM Joypad Latch</text>
+              <text x="30" y="144" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• Reads Live $70:0130 Hex</text>
+              <text x="30" y="164" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.3">• Sets PBR=$70, R15=$0100</text>
+              <text x="30" y="184" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• 2-Chunk V-IRQ DMA (L193)</text>
+              <text x="30" y="204" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.3">• Per-Prompt CGRAM Upload</text>
+              <text x="30" y="226" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="9.5">RON=1 / RAN=1 bus handoff</text>
+
+              <!-- LoROM -->
+              <rect x="292" y="48" width="186" height="94" rx="8" fill="var(--svg-panel)" stroke="var(--svg-border)" />
+              <text x="306" y="70" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">128 KB LoROM</text>
+              <text x="306" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">$00: 65C816 + 4bpp HUD</text>
+              <text x="306" y="103" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.6">$01: GSU-2 LLM + Emitter</text>
+              <text x="306" y="118" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.6">$41: Single-Bank 62 KB:</text>
+              <text x="306" y="133" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.2">  Weights + LUTs + EMIT_TBL</text>
+
+              <!-- GSU-2 -->
+              <rect x="292" y="158" width="186" height="96" rx="8" fill="var(--svg-card)" stroke="var(--svg-gold-stroke-strong)" stroke-width="1.4" />
+              <text x="306" y="180" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SUPERFX GSU-2</text>
+              <text x="306" y="196" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.8">21.47 MHz · 16-bit RISC</text>
+              <text x="306" y="213" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.5">• PBR=$01: MinGRU + Emitter</text>
+              <text x="306" y="228" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.5">• PBR=$70: Runs Own Code!</text>
+              <text x="306" y="243" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.5">• 512 B I-Cache + 2×2 PLOT</text>
+
+              <!-- Cart SRAM -->
+              <rect x="506" y="48" width="188" height="206" rx="8" fill="var(--svg-panel)" stroke="var(--svg-emerald-stroke)" stroke-width="1.3" />
+              <text x="520" y="72" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">64 KB CART SRAM</text>
+              <text x="520" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.8">Bank $70:0000..$70:FFFF</text>
+              <line x1="520" y1="99" x2="680" y2="99" stroke="var(--svg-border-soft)" />
+              <rect x="520" y="108" width="160" height="32" rx="4" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke-strong)" />
+              <text x="528" y="122" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.3" font-weight="700">$0100 LIVE GSU-2 CODE</text>
+              <text x="528" y="134" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.4">48B pro + AI body + 87B epi</text>
+              <rect x="520" y="146" width="160" height="32" rx="4" fill="var(--svg-bg)" stroke="var(--svg-emerald-stroke-soft)" />
+              <text x="528" y="160" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.3">$0400 160×128 8bpp FB</text>
+              <text x="528" y="172" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.4">Hardware PLOT (20 KB)</text>
+              <rect x="520" y="184" width="160" height="26" rx="4" fill="var(--svg-bg)" stroke="var(--svg-indigo-stroke-soft)" />
+              <text x="528" y="201" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="9.1">$5400 MinGRU State (512B)</text>
+              <rect x="520" y="216" width="160" height="26" rx="4" fill="var(--svg-bg)" stroke="var(--svg-border-soft)" />
+              <text x="528" y="233" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.1">$5800 80×64 Raw Buffer</text>
+
+              <!-- SNES PPU -->
+              <rect x="752" y="48" width="214" height="196" rx="10" fill="var(--svg-panel)" stroke="var(--svg-border)" stroke-width="1.2" />
+              <text x="768" y="74" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SNES PPU (MODE 3)</text>
+              <text x="768" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">256×224 · 60 Hz NTSC</text>
+              <line x1="768" y1="103" x2="950" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="768" y="124" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2">BG1 · 8bpp 256-Color</text>
+              <text x="768" y="140" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.6">  Buf A $0000 / Buf B $3000</text>
+              <text x="768" y="156" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.6">  160×128 centered viewport</text>
+              <text x="768" y="182" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="10.2">BG2 · 4bpp SuperFX HUD</text>
+              <text x="768" y="198" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.6">  Live $70:0130 Hex + ASM</text>
+              <text x="768" y="214" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.6">  Vertical FPS / JIT LEDs</text>
+              <text x="768" y="232" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.5">CGRAM: 6 × 252 BGR555</text>
+
+              <!-- Connectors -->
+              <path d="M226 196 L288 196" stroke="var(--indigo)" stroke-width="1.8" marker-end="url(#arr-ind)" />
+              <text x="256" y="189" text-anchor="middle" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="8.6">PBR=$70</text>
+              <path d="M385 142 L385 154" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" />
+              <path d="M478 206 L502 206" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+              <path d="M694 176 L748 176" stroke="var(--emerald)" stroke-width="1.8" marker-end="url(#arr-em)" />
+              <text x="721" y="168" text-anchor="middle" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="8.8">DMA</text>
+              <text x="721" y="190" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.2">2×10 KB</text>
+              <path d="M226 108 L254 108 L254 11 L600 11 L600 45" fill="none" stroke="var(--indigo)" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arr-ind)" />
+              <text x="425" y="9" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.6">prompt / seed / time T → $70:0000 · reads live $70:0130 bytes</text>
+            </svg>
+          </div>
+
+          <div class="icache-layout">
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">512-Byte I-Cache Hot Blocks</h3>
+                <span class="panel-note">Measured from ROM</span>
+              </div>
+              <div class="icache-bars">
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Block 2 · 1.58-Bit Ternary MatVec</span>
+                    <span class="icache-bytes">276 / 512 B (53.9%)</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b0" style="width: 53.9%"></div></div>
+                  <div class="icache-sub">Unpacks 4 trits per byte, skips SRAM reads on zero weights, and requantizes with <code>FMULT; ROL</code>.</div>
+                </div>
+
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Block 4 · Top-8 LFSR Sampler</span>
+                    <span class="icache-bytes">300 / 512 B (58.6%)</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b1" style="width: 58.6%"></div></div>
+                  <div class="icache-sub">Masks <code>HALT</code> until token 10, scores Top-8 via <code>EXP_LUT</code>, and samples division-free with <code>UMULT; HIB</code>.</div>
+                </div>
+
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Block 5 · Raw GSU-2 SRAM Emitter</span>
+                    <span class="icache-bytes">345 / 512 B (67.4%)</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b3" style="width: 67.4%"></div></div>
+                  <div class="icache-sub">Copies fixed prologue, streams 1–6 byte GSU-2 sequences from <code>EMIT_TBL</code> into <code>$70:0130</code>, and appends epilogue.</div>
+                </div>
+
+                <div class="icache-row">
+                  <div class="icache-meta">
+                    <span class="icache-name">Cart SRAM $70:0100 · AI-Written Kernel</span>
+                    <span class="icache-bytes" id="icache-sram-bytes">~175 / 512 B (34.2%)</span>
+                  </div>
+                  <div class="icache-track"><div class="icache-fill b2" id="icache-sram-fill" style="width: 34.2%"></div></div>
+                  <div class="icache-sub">Prologue (48&nbsp;B) + AI body (32–56&nbsp;B typical, 162&nbsp;B max) + 2&times;2 <code>PLOT</code> epilogue (87&nbsp;B) executes with zero cache misses.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Bare-Metal JIT Engineering</h3>
+                <span class="panel-note">Zero VM overhead</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>1. Single 64 KB ROM Bank</span>
+                    <span>Zero bank switches</span>
+                  </div>
+                  <code>62,184 B weights + polar/trig LUTs + EMIT_TBL &lt; 64 KB</code>
+                  <p>The entire quantized model, emission byte table, spatial LUTs, and 6 palettes live inside Bank&nbsp;<code>$41</code>.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>2. Position-Independent Epilogue</span>
+                    <span>$0120 row jump</span>
+                  </div>
+                  <code>iwt r15, #$0120   ; fixed 16-bit jump back to row loop</code>
+                  <p>Because the prologue pads <code>JitRowLoopAddr</code> to exact <code>$0120</code> and body start to <code>$0130</code>, the 87-byte epilogue works verbatim after any body length.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>3. 1-Byte Native ALU Instructions</span>
+                    <span>No dispatch loop</span>
+                  </div>
+                  <code>53 = ADD R3 · 50 = ADD R0 · 87 = MULT R7 · 96 = ASR</code>
+                  <p>Most emitted operations execute in 1–2 bytes directly out of the GSU-2 I-cache, eliminating both bytecode fetches and stack memory traffic.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>4. 2-Chunk V-IRQ DMA at Line 193</span>
+                    <span>15–20 FPS tear-free</span>
+                  </div>
+                  <code>2 × 10,240 B → double-buffered BG1 ($0000 / $3000)</code>
+                  <p>Forced blanking begins immediately below HUD row 23 (scanline 193), giving 69 blanked lines to stream the 20&nbsp;KB Mode&nbsp;3 framebuffer in two VBlanks.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Inside the Assembly -->
+        <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+          <div id="code-tour-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Emulator Captures & Bootable Cartridge ROM -->
+    <section class="section" id="cartridges">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Cartridge</div>
+          <h2>Running natively in <code>bsnes</code></h2>
+          <p class="section-desc">
+            Every frame below was recorded straight from cycle-accurate <code>bsnes</code> booting the unmodified
+            128&nbsp;KB SuperFX cartridge at standard 21.47&nbsp;MHz clock—watching raw GSU-2 opcodes stream into
+            <code>$70:0130</code> and jump straight into native execution.
+          </p>
+        </div>
+
+        <div class="capture-grid">
+          <article class="capture-card">
+            <div class="capture-frame">
+              <img src="./rom/out/jit_showcase_bsnes.gif" alt="Live on-cartridge SuperFX raw GSU-2 machine code emission into Cart SRAM and 15-20 FPS native Mode 3 execution in bsnes" loading="lazy" />
+            </div>
+            <div class="capture-cap">
+              <strong>Live SRAM Emission &amp; Execution</strong>
+              <span>$70:0130 raw hex stream → PBR=$70 native 15–20 FPS</span>
+            </div>
+          </article>
+
+          <article class="capture-card">
+            <div class="capture-frame">
+              <img src="./rom/out/jit_grid_bsnes.png" alt="All six AI-compiled raw GSU-2 shaders running natively from Cart SRAM on SuperFX in bsnes" loading="lazy" />
+            </div>
+            <div class="capture-cap">
+              <strong>All 6 Prompts Compiled on bsnes</strong>
+              <span>PLASMA · VORTEX · TUNNEL · MOIRE · WARP · NEBULA</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_ai_jit.sfc</code> — Bootable 128 KB SuperFX ROM</h3>
+            <p>
+              Boots in <code>bsnes</code>, <code>Mesen 2</code>, <code>ares</code>, <code>Snes9x</code>, and on
+              real SNES hardware via FXPAK Pro / SD2SNES. Press <code>A</code> to emit and jump into a fresh raw
+              GSU-2 shader, <code>L/R</code> to switch prompts, and <code>X</code> to toggle the live <code>$70:0130</code> HUD.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_ai_jit.sfc" download="snes_ai_jit.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (128 KB)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SUPER FX2 // RAW GSU-2 JIT</div>
+        <div class="footer-links">
+          <a href="../hub/">Retro AI Archive</a>
+          <a href="../snes-ai-demoscene/">SNES Demoscene</a>
+          <a href="../snes-superfx-3dgs/">SNES 3DGS</a>
+          <a href="./rom/src/gsu_jit.asm">GSU-2 Assembly</a>
+          <a href="./ml/SPEC.md">Hardware Spec</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent, non-commercial research and homebrew project. Not affiliated with, endorsed by, or sponsored by Nintendo.
+        Super Nintendo Entertainment System (SNES) and Super FX are registered trademarks of Nintendo Co., Ltd.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function syncLabel(theme) {
+        if (!btn) return;
+        btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      }
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try { localStorage.setItem('anach-theme', theme); } catch (e) {}
+        }
+        syncLabel(theme);
+        window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme: theme } }));
+      }
+      syncLabel(document.documentElement.dataset.theme || 'dark');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+          applyTheme(current === 'dark' ? 'light' : 'dark', true);
+        });
+      }
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          var stored = null;
+          try { stored = localStorage.getItem('anach-theme'); } catch (err) {}
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'dark' : 'light', false);
+          }
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
