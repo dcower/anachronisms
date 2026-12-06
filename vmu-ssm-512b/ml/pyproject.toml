@@ -1,0 +1,9 @@
+[project]
+name = "vmu-ssm-512b-ml"
+version = "0.1.0"
+description = "2024 MinGRU + BitNet b1.58 State-Space LM for the 1998 Sega Dreamcast VMU (512B RAM)"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.26",
+]
