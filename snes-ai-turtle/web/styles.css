@@ -944,7 +944,7 @@ code,
 /* Live Turtle VM State Readout */
 .vm-state-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.3fr);
   gap: 7px;
 }
 
