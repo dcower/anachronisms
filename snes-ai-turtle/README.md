@@ -52,9 +52,9 @@ Open [`index.html`](index.html) over a local HTTP server to run the exact same p
 
 ## Repository Layout
 
-- [`index.html`](index.html) + [`web/`](web/) — Standalone interactive browser demo, bit-exact JS port (`web/trtl.js`), visual pipeline explorer (`web/explainer.js`), and assembly code tour (`web/code_tour.js`).
-- [`ml/`](ml/) — Factorized conceptual-fusion corpus generator, zero-leakage 896/384 OOD split & evaluator, 1.58-bit QAT MinGRU trainer, pure-integer reference (`ref_turtle.py`), and exported `TRTL` v3 weights (`out/turtle_llm.bin`).
-- [`rom/`](rom/) — 65C816 PPU shell (`src/main.asm`), 11-block SuperFX GSU-2 engine (`src/gsu_turtle.asm`), ROM builder, `bsnes`/`snes9x` bit-exact verifier, and bootable cartridge (`out/snes_ai_turtle.sfc`).
+- [`index.html`](index.html) + [`web/`](web/) — Standalone interactive browser demo, JS engine (`web/trtl.js`), visual pipeline explorer (`web/explainer.js`), and assembly code tour (`web/code_tour.js`).
+- [`ml/`](ml/) — Factorized conceptual-fusion corpus generator, zero-leakage 896/384 OOD split & evaluator, 1.58-bit QAT MinGRU trainer, integer reference (`ref_turtle.py`), and exported weights (`out/turtle_llm.bin`).
+- [`rom/`](rom/) — 65C816 PPU shell (`src/main.asm`), 11-block SuperFX GSU-2 engine (`src/gsu_turtle.asm`), ROM builder, `bsnes`/`snes9x` verifier, and bootable cartridge (`out/snes_ai_turtle.sfc`).
 
 ## Building & Running
 

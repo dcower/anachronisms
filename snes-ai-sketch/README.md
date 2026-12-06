@@ -77,7 +77,7 @@ Requires `uv`, `asar` (SNES/SuperFX assembler), and the libretro cores (`bsnes_l
 # Assemble the 128 KB SNES cartridge (rom/out/snes_ai_sketch.sfc)
 uv run snes-ai-sketch/rom/build.py
 
-# Run full hardware & bit-exact parity audit on bsnes + snes9x
+# Run hardware & emulator verification on bsnes + snes9x
 # (all 12 unseen shapes, live D-pad custom sketch, diff overlay, replay, and rasterizer unit tests)
 uv run --with pillow --with numpy snes-ai-sketch/rom/verify_rom.py
 

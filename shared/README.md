@@ -6,7 +6,7 @@ Single source of truth for shared JavaScript modules across the Anachronistic Co
 
 | File | Purpose |
 | --- | --- |
-| [`vmu/lc8670.js`](vmu/lc8670.js) | Bit-exact ES6 Sanyo LC8670 / Dreamcast VMU emulator supporting all `.vms` ROMs (`VSSM`, `VCAT`, `VBC1`, and raw `.vms`) with auto-detected ROM weights, hooks, Top-K / WRAM inspection, and Timer-1 piezo event telemetry. |
+| [`vmu/lc8670.js`](vmu/lc8670.js) | ES6 Sanyo LC8670 / Dreamcast VMU emulator supporting all `.vms` ROMs (`VSSM`, `VCAT`, `VBC1`, and raw `.vms`) with auto-detected ROM weights, hooks, Top-K / WRAM inspection, and Timer-1 piezo event telemetry. |
 | [`vmu/audio.js`](vmu/audio.js) | Web Audio API 1-bit ceramic piezo synthesizer supporting both discrete hardware blips (`vmu-ssm-512b`, `vmu-persian-cats`) and continuous Timer-1 Bytebeat pitch modulation (`vmu-ai-bytecode`). |
 | [`theme.js`](theme.js) | Zero-dependency Light/Dark mode helper (`localStorage['anach-theme']`, `prefers-color-scheme: dark` default, live `matchMedia` + cross-tab `storage` sync, `anach-theme-change` event, button ARIA/label sync) usable by VMU, SNES, and Hub pages. |
 | [`sync.py`](sync.py) | Stdlib-only sync & CI drift-check tool. |

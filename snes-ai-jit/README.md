@@ -42,7 +42,7 @@ Requires [`asar`](https://github.com/RPGHacker/asar) and [`uv`](https://docs.ast
 # Build the 128 KB SNES + SuperFX cartridge (rom/out/snes_ai_jit.sfc)
 uv run snes-ai-jit/rom/build.py
 
-# Verify bit-exact emitted machine code and Mode 3 pixels on real bsnes & snes9x
+# Verify emitted machine code and Mode 3 output on bsnes & snes9x
 uv run --with pillow --with numpy snes-ai-jit/rom/verify_rom.py
 
 # Re-capture the bsnes showcase GIF and 6-prompt gallery PNG

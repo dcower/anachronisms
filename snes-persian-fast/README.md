@@ -24,9 +24,9 @@ The model (`PCFT` v1, `108,696 B` total binary) runs pure-integer `uint8`/`int8`
 | **ROM Image** | `rom/out/snes_persian_fast.sfc` (`262,144 B` = **256 KB LoROM**) |
 | **Header / Hardware** | `SUPERFX TURBO CATS`, `type=0x15` (GSU-2 + 64 KB SRAM), `CLSR=$01` (21.47 MHz), `CFGR=$A0` |
 | **GSU-2 I-Cache Compliance** | 16/16 blocks strictly `<= 512 B` (max `398 / 512 B`) |
-| **Real `bsnes` `16×16` Preview** | **Frame 77 (`1.28s`)**, `256/256` exact RGB888 (`0.000000` MAE, `8×8` uniform) |
-| **Real `bsnes` Final `64×64`** | **Frame 315 (`5.24s`)**, `4,096/4,096` exact RGB888 (`0.000000` MAE, `2×2` uniform) across all 6 coats |
-| **Dual-Emulator Parity** | 100% bit-exact on both `bsnes_libretro` and `snes9x_libretro` against `ml/ref_fast.py` & `ml/out/golden_manifest.json` |
+| **Real `bsnes` `16×16` Preview** | **Frame 77 (`1.28s`)**, progressive `8×8` coarse cat portrait |
+| **Real `bsnes` Final `64×64`** | **Frame 315 (`5.24s`)**, full `64×64` Mode 3 portrait across all 6 coats |
+| **Emulator Verification** | Verified on both `bsnes` and `snes9x` against `ml/ref_fast.py` |
 | **QAT vs. INT8 Fidelity** | `33.77 dB` (`16×16` preview), `32.98 dB` / `SSIM 0.9913` (`64×64` raw), `30.46 dB` (`64×64` Mode 3) |
 
 ## Controls
@@ -39,10 +39,10 @@ The model (`PCFT` v1, `108,696 B` total binary) runs pure-integer `uint8`/`int8`
 ## Build & Verify
 
 ```bash
-# Build 256 KB SuperFX LoROM from trained PCFT v1 weights
+# Build 256 KB SuperFX LoROM from trained weights
 uv run snes-persian-fast/rom/build.py
 
-# Run hardware header/I-cache audit + real bsnes & snes9x bit-exact verification across all 6 coats
+# Run hardware header/I-cache audit + bsnes & snes9x verification across all 6 coats
 uv run --with numpy --with pillow snes-persian-fast/rom/verify_rom.py \
   --gif-out snes-persian-fast/rom/out/persian_fast_bsnes.gif \
   --showcase-out snes-persian-fast/rom/out/persian_fast_showcase_bsnes.png
