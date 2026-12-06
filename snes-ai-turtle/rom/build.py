@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Reproducible SNES SuperFX (GSU-2) Live Turtle / Vector Coder ROM builder.
+"""Reproducible SNES SuperFX (GSU-2) True Conceptual Fusion Turtle ROM builder.
 
 Builds snes-ai-turtle/rom/out/snes_ai_turtle.sfc (128 KB LoROM):
-  1. Generates 4bpp HUD font, chrome tiles, and 8-direction glowing OBJ turtle
-     cursor sprites (out/hud_assets.bin).
-  2. Validates TRTL v1 binary (../ml/out/turtle_llm.bin or --trtl), verifying
-     magic, dims, offsets, and CRC16-CCITT, and embeds it cleanly in GSU linear
-     Bank $41 (0x10000..0x1FFFF, zero bank crossings!).
+  1. Generates 4bpp HUD font, studio chrome tiles, 8bpp BG1 panels, and
+     8-direction glowing OBJ turtle cursor sprites (out/hud_assets.bin).
+  2. Validates TRTL v3 binary (../ml/out/turtle_llm.bin or --trtl), verifying
+     magic, dims, offsets, OOD bitmap (384/1,280), and CRC16-CCITT, and embeds
+     it cleanly in GSU linear Bank $41 (0x10000..0x1FFFF, zero bank crossings!).
   3. Assembles 65C816 + SuperFX GSU-2 code with asar and audits every GSU-2
-     I-cache block (asserting <= 512 B per block!).
+     I-cache block (asserting <= 512 B per block!) and WRAM NMI code size.
   4. Patches valid SNES LoROM header size ($07 = 128 KB) & checksum/complement.
 """
 
@@ -39,32 +39,34 @@ def crc16_ccitt(data: bytes) -> int:
 
 
 def validate_trtl(raw: bytes) -> bytes:
-    assert len(raw) == 0xB1A2, f"Expected 45,474 B TRTL v2, got {len(raw)} B"
-    fields = struct.unpack_from("<4sBBBBBBBBBBBBHHHHHHHHBBHHHH22s", raw, 0)
-    magic, ver, nl, dm, dff, vs, mout, nstyles, tk, minl, maxl, w, h = fields[:13]
+    assert len(raw) == 0xB738, f"Expected 46,904 B TRTL v3, got {len(raw)} B"
+    fields = struct.unpack_from("<4sBBBBBBBBBBBBHHHHHHHHBBBBHHHH20s", raw, 0)
+    magic, ver, nl, dm, dff, vs, mout, nelems, tk, minl, maxl, w, h = fields[:13]
     off_luts, off_pal, off_emb, off_layers, off_lm, total_b, crc_stored, _flags = fields[13:21]
-    n_main, n_with, max_vm_steps, off_ood_mask, off_ood_show, off_ood_seeds = fields[21:27]
-    assert magic == b"TRTL" and ver == 2, f"Invalid TRTL header: {magic!r} v{ver}"
-    assert (nl, dm, dff, vs, mout, nstyles, tk, minl, maxl, w, h) == (
-        3, 96, 96, 70, 50, 4, 8, 16, 64, 160, 128
-    ), f"Unexpected TRTL v2 dims: {fields[2:13]}"
-    assert (n_main, n_with, max_vm_steps) == (6, 10, 640), f"Unexpected TRTL v2 counts: {fields[21:24]}"
+    n_subj, n_form, n_acc, _pad, max_vm_steps, off_ood_mask, off_ood_show, off_ood_seeds = fields[21:29]
+    assert magic == b"TRTL" and ver == 3, f"Invalid TRTL header: {magic!r} v{ver}"
+    assert (nl, dm, dff, vs, mout, nelems, tk, minl, maxl, w, h) == (
+        3, 96, 96, 82, 56, 8, 8, 16, 64, 160, 128
+    ), f"Unexpected TRTL v3 dims: {fields[2:13]}"
+    assert (n_subj, n_form, n_acc, max_vm_steps) == (10, 4, 4, 640), (
+        f"Unexpected TRTL v3 counts: {fields[21:26]}"
+    )
     assert (off_luts, off_pal, off_emb, off_layers, off_lm, total_b) == (
-        0x0100, 0x0430, 0x0500, 0x2000, 0xACBE, 0xB1A2
-    ), f"Unexpected TRTL v2 offsets: {fields[13:19]}"
+        0x0100, 0x0430, 0x0600, 0x2500, 0xB1BE, 0xB738
+    ), f"Unexpected TRTL v3 offsets: {fields[13:19]}"
     assert (off_ood_mask, off_ood_show, off_ood_seeds) == (
-        0x04B0, 0x04D0, 0x04E0
-    ), f"Unexpected TRTL v2 OOD offsets: {fields[24:27]}"
+        0x0530, 0x05D0, 0x05F0
+    ), f"Unexpected TRTL v3 OOD offsets: {fields[26:29]}"
 
     chk = bytearray(raw)
     chk[0x1C] = 0
     chk[0x1D] = 0
     crc_calc = crc16_ccitt(bytes(chk))
     assert crc_calc == crc_stored, f"TRTL CRC16 mismatch: calc=0x{crc_calc:04X} stored=0x{crc_stored:04X}"
-    ood_bits = sum(bin(b).count("1") for b in raw[0x04B0:0x04CE])
+    ood_bits = sum(bin(b).count("1") for b in raw[0x0530:0x05D0])
     print(
-        f"Validated TRTL v2: {len(raw):,} B, CRC16=0x{crc_stored:04X}, "
-        f"OOD={ood_bits}/240 (fits ONE GSU-2 Bank $41!)"
+        f"Validated TRTL v3: {len(raw):,} B, CRC16=0x{crc_stored:04X}, "
+        f"OOD={ood_bits}/1280 (fits ONE GSU-2 Bank $41!)"
     )
 
     bank41 = bytearray(65536)
@@ -79,7 +81,7 @@ def build_rom(trtl_path: Path, out_sfc: Path) -> None:
     hud_bin = OUT_DIR / "hud_assets.bin"
     subprocess.run([sys.executable, str(GEN_ASSETS), "--out", str(hud_bin)], check=True)
 
-    # 2. Validate TRTL v1 binary for Bank $41
+    # 2. Validate TRTL v3 binary for Bank $41
     if not trtl_path.exists():
         raise FileNotFoundError(f"TRTL binary not found: {trtl_path}")
     bank41 = validate_trtl(trtl_path.read_bytes())
@@ -105,8 +107,14 @@ def build_rom(trtl_path: Path, out_sfc: Path) -> None:
                     except ValueError:
                         pass
 
+    if "WramCodeSrc" in syms and "WramCodeEnd" in syms:
+        wram_sz = syms["WramCodeEnd"][1] - syms["WramCodeSrc"][1]
+        print(f"  WRAM NMI+GSU code   : {wram_sz:3d} / 1024 B ($0200..${0x0200 + wram_sz - 1:04X})")
+        assert wram_sz <= 0x0400, f"WRAM code spilled into $0600 staging buffers: {wram_sz} B!"
+
     block_pairs = sorted(
-        (name, syms[name]) for name in syms if name.startswith("GsuBlock") and name.endswith("Start")
+        ((name, syms[name]) for name in syms if name.startswith("GsuBlock") and name.endswith("Start")),
+        key=lambda kv: int(kv[0][len("GsuBlock") : -len("Start")]),
     )
     assert block_pairs, "No GsuBlock*Start symbols found!"
     for start_name, (_sb, s_off) in block_pairs:
@@ -116,7 +124,7 @@ def build_rom(trtl_path: Path, out_sfc: Path) -> None:
         print(f"  GSU-2 {start_name[:-5]:16s}: {sz:3d} / 512 B ({100.0 * sz / 512.0:5.1f}%)")
         assert sz <= 512, f"{start_name[:-5]} exceeded 512B I-cache: {sz} bytes!"
 
-    # 5. Assemble final 128 KB ROM image (64 KB code + 64 KB Bank $41 TRTL v1)
+    # 5. Assemble final 128 KB ROM image (64 KB code + 64 KB Bank $41 TRTL v3)
     code_rom = tmp_sfc.read_bytes()
     tmp_sfc.unlink()
     assert len(code_rom) == 0x10000, f"Expected 64 KB code base, got {len(code_rom)} bytes"
@@ -152,7 +160,7 @@ def main() -> None:
     trained = ml_dir / "turtle_llm.bin"
     synth = ml_dir / "synthetic_turtle.bin"
     ap = argparse.ArgumentParser()
-    ap.add_argument("--trtl", default=None, help="Path to TRTL v1 binary (default: ../ml/out/turtle_llm.bin or synthetic)")
+    ap.add_argument("--trtl", default=None, help="Path to TRTL v3 binary (default: ../ml/out/turtle_llm.bin or synthetic)")
     ap.add_argument("--synthetic", action="store_true", help="Force using ../ml/out/synthetic_turtle.bin")
     ap.add_argument("--out", default=str(OUT_DIR / "snes_ai_turtle.sfc"), help="Output .sfc ROM path")
     args = ap.parse_args()

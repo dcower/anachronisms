@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Capture 100% real cycle-accurate bsnes_libretro showcase media for
-SUPER FX2 // AI TURTLE v2 (TRTL v2 — 3-Word Compositional OOD Prompt System).
+SUPER FX2 // AI TURTLE v3 (TRTL v3 — True Conceptual Fusion, 1,280 Combos / 384 OOD).
 
 Produces:
-  1. rom/out/turtle_grid_bsnes.png     : 3x2 gallery of 6 held-out [OOD] multi-word
-                                         drawings (e.g. NEON CAT +ROCKET, GOLD CASTLE +RING,
-                                         ICE TWIN ROCKET, ...) with glowing [OOD] badges!
+  1. rom/out/turtle_grid_bsnes.png     : 3x2 gallery of 6 held-out [OOD] true conceptual
+                                         fusions (CAT+ICE, CASTLE+FIRE, ROCKET+FLORAL,
+                                         TREE+CYBER, DRAGON+ICE, OWL+COSMIC) with glowing [OOD] badges!
   2. rom/out/turtle_showcase_bsnes.gif : Animated showcase of the SNES streaming bytecode
-                                         live and visibly sketching held-out [OOD] mashups
+                                         live and visibly sketching held-out [OOD] fusions
                                          stroke-by-stroke with the glowing OAM turtle cursor!
-  3. Milestone PNGs in --brain-dir     : bsnes_turtle_ood_grid.png, bsnes_live_codegen.png,
-                                         bsnes_live_sketch.png for visual QA & board posts.
+  3. Milestone PNGs in --brain-dir     : bsnes_turtle_v3_ood_grid.png, bsnes_v3_live_codegen.png,
+                                         bsnes_v3_live_sketch.png for visual QA & board posts.
 """
 
 from __future__ import annotations
@@ -61,30 +61,32 @@ def capture_case_bsnes(
     """Run one full animated boot on real bsnes, capturing live codegen frames,
     distinct live-sketching stroke frames (with glowing OAM turtle cursor!),
     and the 100% bit-exact finished frame!"""
-    sid = int(case["style_id"])
-    mid = int(case["main_id"])
-    wid = int(case["with_id"])
+    su = int(case["subj_id"])
+    el = int(case["elem_id"])
+    fo = int(case["form_id"])
+    ac = int(case["acc_id"])
     seed = int(case["seed"])
     prog_len = int(case["prog_len"])
     vm_steps = int(case["vm_steps"])
-    exp_rgb, _exp_sha, _ = verify_rom.expected_rgb_160x128(model, list(case["prog_bytes"]), sid)
+    exp_rgb, _exp_sha, _ = verify_rom.expected_rgb_160x128(model, list(case["prog_bytes"]), el)
 
     holds, tap_end, _nav = verify_rom.build_composer_holds(
-        model, sid, mid, wid, seed, start_frame=8, fast_mode=False
+        model, su, el, fo, ac, seed, start_frame=8, fast_mode=False
     )
 
-    # On real bsnes, Engine A runs 2 prefill + prog_len tokens at ~6.9-7.4 VBlanks/step;
-    # Engine B draws 1 visible stroke primitive every 3 VBlanks!
-    est_llm = int((prog_len + 2) * 7.6) + 24
-    est_draw = min(vm_steps, 95) * 3 + 60
+    # On real bsnes, Engine A runs 3 prefill + prog_len tokens at ~7.8-8.2 VBlanks/step;
+    # Engine B draws 1 visible stroke primitive every 3 VBlanks (~50-95 VBlanks total)!
+    est_llm_lo = int((prog_len + 3) * 7.2)
+    est_llm_hi = int((prog_len + 3) * 8.4) + 24
+    est_draw = min(vm_steps, 110) * 2 + 90
 
-    gen_start = tap_end + 22
-    win_start = max(gen_start + 24, tap_end + int((prog_len + 2) * 6.4) - 12)
-    win_end = tap_end + est_llm + est_draw
+    gen_start = tap_end + 24
+    win_start = max(gen_start + 24, tap_end + est_llm_lo)
+    win_end = tap_end + est_llm_hi + est_draw
 
-    gen_sample_frs = sorted(set(int(round(x)) for x in np.linspace(gen_start, win_start - 6, 6)))
-    sketch_sample_frs = sorted(set(int(round(x)) for x in np.linspace(win_start, win_end, 50)))
-    fin_fr = win_end + 24
+    gen_sample_frs = sorted(set(int(round(x)) for x in np.linspace(gen_start, win_start - 8, 6)))
+    sketch_sample_frs = list(range(win_start, win_end, 4))
+    fin_fr = win_end + 30
 
     all_frs = sorted(set(gen_sample_frs + sketch_sample_frs + [fin_fr]))
     dumps = [(fr, tmp / f"{tag}_{fr}.ppm") for fr in all_frs]
@@ -137,7 +139,7 @@ def capture_all(
     gif_durations: list[int] = []
     captured: list[tuple[dict, list, list, Image.Image]] = []
 
-    with tempfile.TemporaryDirectory(prefix="trtl_v2_media_") as td:
+    with tempfile.TemporaryDirectory(prefix="trtl_v3_media_") as td:
         tmp = Path(td)
         for i, c in enumerate(cases):
             label = c.get("label", f"OOD_{i}")
@@ -147,18 +149,18 @@ def capture_all(
             grid_tiles.append(fin2x)
             captured.append((c, cg, sk, fin2x))
             print(
-                f"  [{i+1}/6] {label:20s} sd={c['seed']:<2d}: "
+                f"  [{i+1}/6] {label:28s} sd={c['seed']:<2d}: "
                 f"{len(cg)} codegen frames, {len(sk)} distinct live sketch strokes captured (20480/20480 exact!)"
             )
 
             if brain_dir and i == 0 and cg:
                 brain_dir.mkdir(parents=True, exist_ok=True)
                 mid_cg = cg[min(len(cg) - 1, max(0, len(cg) - 2))][1]
-                mid_cg.resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_live_codegen.png")
+                mid_cg.resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_v3_live_codegen.png")
             if brain_dir and i == 1 and sk:
                 brain_dir.mkdir(parents=True, exist_ok=True)
                 mid_sk = sk[len(sk) // 2][1]
-                mid_sk.resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_live_sketch.png")
+                mid_sk.resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_v3_live_sketch.png")
 
         # 1. Assemble 3x2 6-OOD Finished Gallery PNG (authentic [ANM] mode + glowing [OOD] badges!)
         tw, th = 512, 448
@@ -172,11 +174,11 @@ def capture_all(
         print(f"\nSaved {out_grid} ({grid.size[0]}x{grid.size[1]}, {out_grid.stat().st_size:,} B)")
         if brain_dir:
             brain_dir.mkdir(parents=True, exist_ok=True)
-            bp = brain_dir / "bsnes_turtle_ood_grid.png"
+            bp = brain_dir / "bsnes_turtle_v3_ood_grid.png"
             grid.save(bp)
             print(f"Saved {bp}")
 
-        # 2. Assemble Live Animated Showcase GIF across first 4 iconic held-out [OOD] mashups
+        # 2. Assemble Live Animated Showcase GIF across first 4 iconic held-out [OOD] fusions
         for s_idx, (c, cg, sk, fin2x) in enumerate(captured[:4]):
             n_cg = 6 if s_idx == 0 else 2
             if cg:
@@ -213,7 +215,7 @@ def main() -> None:
     ap.add_argument("--rom", default=str(ROM_DIR / "out" / "snes_ai_turtle.sfc"))
     ap.add_argument("--trtl", default=str(ML_DIR / "out" / "turtle_llm.bin"))
     ap.add_argument("--golden", default=str(ML_DIR / "out" / "golden_manifest.json"))
-    ap.add_argument("--brain-dir", default="/Users/dcower/.gemini/antigravity/brain/6e101cd3-732e-4d51-88e4-17d490b8714d")
+    ap.add_argument("--brain-dir", default="/Users/dcower/.gemini/antigravity/brain/ff82a1f4-514b-4989-b388-0bef2859b43b")
     args = ap.parse_args()
 
     sfc = Path(args.rom)
@@ -221,7 +223,7 @@ def main() -> None:
     golden = json.loads(Path(args.golden).read_text())
     brain_dir = Path(args.brain_dir) if args.brain_dir else None
 
-    print("=== Capturing Real bsnes 6-OOD Compositional Gallery & Live Sketching Showcase GIF ===")
+    print("=== Capturing Real bsnes 6-OOD True Fusion Gallery & Live Sketching Showcase GIF ===")
     capture_all(
         sfc,
         model,

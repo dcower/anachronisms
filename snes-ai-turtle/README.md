@@ -1,45 +1,46 @@
 # SUPER FX2 // AI TURTLE
 
-A bootable **128 KB 1993 Super Nintendo (SNES) + SuperFX (GSU-2)** cartridge that runs a **1.58-bit MinGRU language model** right on the 21.47 MHz SuperFX chip. You compose **3-word prompts** (`<STYLE> <MAIN> <WITH>`) across **240 combinations**—including **48 strictly held-out `[OOD]` mashups never seen during training**—and the model writes **16–64 bytes of Logo-style turtle drawing bytecode** from scratch before handing its own program to an on-cartridge vector engine that sketches it stroke-by-stroke onto a `160×128` Mode 3 canvas while a glowing sprite turtle leads the pen.
+A bootable **128 KB 1993 Super Nintendo (SNES) + SuperFX (GSU-2)** cartridge that runs a **1.58-bit MinGRU language model** on the 21.47 MHz SuperFX chip. Compose **4-slot concept fusions** (`<SUBJECT> + <ELEMENT> · <FORM> · <ACCENT>`) across **1,280 combinations**—including **384 strictly held-out `[OOD]` fusions never seen during training**—and the model writes **16–64 bytes of Logo-style turtle drawing bytecode** from scratch before handing its program to an on-cartridge 56-opcode vector engine that sketches it stroke-by-stroke onto a `160×128` Mode 3 canvas while a glowing sprite turtle leads the pen.
 
-![Live SNES + SuperFX Compositional Turtle Showcase](rom/out/turtle_showcase_bsnes.gif)
+![Live SNES + SuperFX Conceptual Fusion Turtle Showcase](rom/out/turtle_showcase_bsnes.gif)
 
 *Captured directly from `snes_ai_turtle.sfc` booting on `bsnes`: the 21.47 MHz SuperFX streams newly written bytecode onto the BG2 terminal, then executes it stroke-by-stroke with an 8-direction hardware sprite turtle cursor.*
 
-![Six Strictly Held-Out OOD Multi-Word Drawings Rendered on bsnes](rom/out/turtle_grid_bsnes.png)
+![Six Strictly Held-Out OOD True Conceptual Fusions Rendered on bsnes](rom/out/turtle_grid_bsnes.png)
 
-*Six strictly held-out `[OOD]` multi-word combinations (`NEON CAT +ROCKET`, `GOLD CASTLE +RING`, `NEON MANDALA +FLOWER`, `GOLD TREE +CASTLE`, `ICE CAT +MOON`, `NEON CASTLE +STARS`)—zero occurrences in training, generated and rasterized natively on `bsnes` with zero host-side inference.*
+*Six strictly held-out `[OOD]` true conceptual fusions (`CAT+ICE · CHIBI · SHARDS`, `CASTLE+FIRE · TALL · CREST`, `ROCKET+FLORAL · BALNC · HALO`, `TREE+CYBER · WIDE · SHARDS`, `DRAGON+ICE · WIDE · CREST`, `OWL+COSMIC · BALNC · HALO`)—zero occurrences in training, generated and rasterized natively on `bsnes` with zero host-side inference.*
 
-## Compositional Multi-Word Prompts & Held-Out OOD Proof
+## True Conceptual Fusion & Held-Out OOD Evaluation
 
-Prompts are composed from three sequential tokens fed into the MinGRU before bytecode generation:
+Rather than placing two unrelated objects side by side, each `ELEMENT`, `FORM`, and `ACCENT` transforms the `SUBJECT`'s own geometry, silhouette, material details, and 15-bit SNES palette. Prompts feed four sequential conditioning tokens into the MinGRU before bytecode generation:
 
-- **Slot 0 — `STYLE` (4 palettes)**: `CLASSIC`, `NEON`, `GOLD`, `ICE` (each loads its own 15-bit SNES BGR555 sky and 8-color semantic palette into CGRAM `7..15` and syncs the live right-rail swatch strip).
-- **Slot 1 — `MAIN` (6 subjects)**: `CASTLE`, `TREE`, `ROCKET`, `FLOWER`, `CAT`, `MANDALA`.
-- **Slot 2 — `WITH` (10 modifiers & second subjects)**: `SOLO`, `+MOON`, `+STARS`, `+RING`, `+TWIN`, `+CASTLE`, `+TREE`, `+ROCKET`, `+FLOWER`, `+CAT`.
+- **Slot 0 — `SUBJECT` (10 subjects)**: `CAT`, `CASTLE`, `ROCKET`, `TREE`, `FLOWER`, `ROBOT`, `SHIP`, `OWL`, `DRAGON`, `CROWN`.
+- **Slot 1 — `ELEMENT` (8 geometry & palette themes)**: `CLASSIC`, `ICE`, `FIRE`, `CYBER`, `FLORAL`, `ROYAL`, `SPOOKY`, `COSMIC` (each loads its own 15-bit SNES BGR555 sky and 8-color palette into CGRAM `7..15` and syncs the live right-rail swatch strip).
+- **Slot 2 — `FORM` (4 silhouette proportions)**: `BALANCED`, `CHIBI`, `TALL`, `WIDE`.
+- **Slot 3 — `ACCENT` (4 structural embellishments)**: `PURE`, `HALO`, `SHARDS`, `CREST`.
 
-Of the `4 × 6 × 10 = 240` combinations, **12 complete `(MAIN, WITH)` pairs across all 4 styles (48 triples)** are held out completely from the 38,400-program training corpus. A 30-byte `OOD_MASK` bitmap embedded in Bank `$41` lights up the glowing **`[OOD]`** badge on the SNES HUD whenever your active prompt was genuinely never in training. On all 48 held-out OOD triples (240 pure-integer GSU-2 rollouts), the model produces **98.75% valid balanced bytecode**, **82.08% visual layout fidelity**, and **100% unique framebuffers** (with 100% valid/visual/semantic accuracy on in-distribution triples).
+Of the `10 × 8 × 4 × 4 = 1,280` combinations, **24 complete `(SUBJECT, ELEMENT)` pairs across all 16 `(FORM, ACCENT)` combinations (384 fusions = 30.0%)** are strictly held out from the 64,512-program training corpus. A 160-byte `OOD_MASK` bitmap embedded in Bank `$41` lights up the electric cyan **`[OOD]`** badge on the SNES HUD whenever your active fusion was never in training. Across all 384 held-out OOD fusions (pure-integer GSU-2 math), the model produces **90.89% valid balanced bytecode**, **89.32% visually clean renders**, **100% novel programs**, **97.14% unique framebuffers**, and strong zero-shot slot adherence (`86.20%` `ELEMENT`, `87.24%` `FORM`, `88.54%` `ACCENT`, `64.58%` `SUBJECT`; **100%** across all metrics on in-distribution fusions).
 
 ## How It Works
 
 Two engines share the cartridge's 21.47 MHz SuperFX (GSU-2) RISC coprocessor, 128 KB LoROM, and 64 KB cartridge SRAM:
 
-- **Single-Bank Weights (`45.5 KB` in ROM Bank `$41`)**: The entire `TRTL` v2 weight pack (`ml/out/turtle_llm.bin`)—page-aligned activation LUTs, 24-angle trig tables, 4 curated 15-bit style palettes, the 30-byte `OOD_MASK`, 12 curated `[OOD]` showcase indices/seeds, `int8` embeddings for 70 tokens, and 3-layer ternary weights—fits inside one 64 KB SuperFX ROM bank with zero bank crossings.
-- **Engine A — 1.58-Bit MinGRU Code Writer (`~150K` parameters)**: Feeds `<STYLE>` and `<MAIN>` through all 3 MinGRU layers to update the 288-byte hidden state, then conditions on `<WITH>` to emit 16–64 opcodes autoregressively. Four ternary weights (`-1, 0, +1`) pack into each byte, zero trits skip SRAM reads, rows scale via single-cycle `FMULT; ROL`, hidden states update in place via `UMULT; HIB`, and each token is picked via division-free Top-8 Galois LFSR sampling.
-- **Engine B — 50-Opcode Q10.6 Turtle Vector VM**: Executes generated bytecode straight out of cartridge SRAM (`$70:0100`, up to `640` expanded VM steps), plotting natively onto the `160×128` 8bpp Mode 3 canvas via hardware `COLOR`, `PLOT`, and `RPIX`:
+- **Single-Bank Weights (`46.9 KB` in ROM Bank `$41`)**: The entire `TRTL` v3 weight pack (`ml/out/turtle_llm.bin`, `46,904 B`)—page-aligned activation LUTs, 24-angle trig tables, 8 curated 15-bit elemental palettes, the 160-byte `OOD_MASK`, 12 curated `[OOD]` showcase indices/seeds, `int8` embeddings for 82 tokens, and 3-layer ternary weights—fits inside one 64 KB SuperFX ROM bank with zero bank crossings.
+- **Engine A — 1.58-Bit MinGRU Code Writer (`~153K` parameters)**: Prefills `<SUBJECT> -> <ELEMENT> -> <FORM>` through all 3 MinGRU layers to update the 288-byte hidden state, then conditions on `<ACCENT>` to emit 16–64 opcodes autoregressively (`M_out = 56`). Four ternary weights (`-1, 0, +1`) pack into each byte, zero trits skip SRAM reads, rows scale via single-cycle `FMULT; ROL`, hidden states update in place via `UMULT; HIB`, and each token is picked via division-free Top-8 Galois LFSR sampling.
+- **Engine B — 56-Opcode Q10.6 Turtle Vector VM**: Executes generated bytecode straight out of cartridge SRAM (`$70:0100`, up to `640` expanded VM steps), plotting natively onto the `160×128` 8bpp Mode 3 canvas via hardware `COLOR`, `PLOT`, and `RPIX`:
   - **Zero-drift 24-angle compass**: Subpixel Q10.6 coordinates (`64` subpixels/pixel, `15°` steps) close 3-, 4-, 6-, 8-, 12-, and 24-fold symmetry without floating point.
-  - **Integer primitives**: Clipped Bresenham lines, midpoint circles, horizontal-span filled discs, centered rectangles, and zero-multiply 45° filled triangles.
-  - **Branches and bounded loops**: A 4-deep `(x, y, angle, color)` stack (`PUSH`/`POP`) paired with bounded `REP_4/6/8/12 .. END_REP` loops that expand compact bytecode into multi-object scenes while always terminating cleanly.
-- **512-Byte I-Cache & 65C816 Shell**: All 10 SuperFX kernels fit inside the chip's 512-byte instruction cache (`rom/src/gsu_turtle.asm`, max `414 / 512 B`). The console's 3.58 MHz 65C816 (`rom/src/main.asm`) drives 60 Hz joypad input from WRAM during SuperFX execution, tear-free scanline-212 V-IRQ framebuffer DMA, the 3-word composer bar with live `[OOD]` detection, syntax-colored bytecode streaming, and the pulsing sprite turtle cursor.
+  - **Integer primitives (`0..55`)**: Clipped Bresenham lines, midpoint circles (`CIRC_6/12/20`), double-thick rings (`RING_16`), horizontal-span filled discs (`DISC_4/8/14`), centered rectangles (`RECT_12/20/32`), upright & inverted 45° triangles (`TRI_14/24`, `INV_TRI_14`), zero-multiply filled diamonds (`DIAM_8/14`), 8-way frost/starlight bursts (`STAR_8`), and live horizontal reflection around `x = 80` (`MIRROR_X`).
+  - **Branches and bounded loops**: A 4-deep `(x, y, angle, color)` stack (`PUSH`/`POP`) paired with bounded `REP_4/6/8/12 .. END_REP` loops that expand compact bytecode into intricate fused scenes while always terminating cleanly.
+- **512-Byte I-Cache & 65C816 Shell**: All 11 SuperFX kernels fit inside the chip's 512-byte instruction cache (`rom/src/gsu_turtle.asm`, max `458 / 512 B`). The console's 3.58 MHz 65C816 (`rom/src/main.asm`) drives 60 Hz joypad input from WRAM during SuperFX execution, tear-free scanline-212 V-IRQ framebuffer DMA, the 4-slot fusion composer bar with live `[OOD]` detection, syntax-colored bytecode streaming, and the pulsing sprite turtle cursor.
 
 ## Controls
 
 | SNES Button | Action |
 |---|---|
-| `L` / `R` | Move active highlight cursor between `[STYLE]`, `[MAIN]`, and `[WITH]` |
-| `Up` / `Down` | Cycle the word in the active slot (updates `[OOD]` badge live) |
-| `A` | Generate & sketch the composed prompt (or step `seed + 1` if unchanged) |
-| `SELECT` | Jump straight to the next curated held-out `[OOD]` showcase mashup |
+| `L` / `R` | Move active highlight cursor across `[SUBJECT]`, `[ELEMENT]`, `[FORM]`, and `[ACCENT]` |
+| `Up` / `Down` | Cycle the option in the active slot (updates `[OOD]` badge live) |
+| `A` | Generate & sketch the composed fusion (or step `seed + 1` if unchanged) |
+| `SELECT` | Jump straight to the next curated held-out `[OOD]` true fusion showcase |
 | `Left` / `Right` | Step seed `-1` / `+1` and regenerate |
 | `Y` | Replay the current bytecode stroke-by-stroke from step 0 |
 | `X` | Toggle full 3-row bytecode listing vs. compact active-instruction bar |
@@ -47,13 +48,13 @@ Two engines share the cartridge's 21.47 MHz SuperFX (GSU-2) RISC coprocessor, 12
 
 ## Interactive Browser Demo
 
-Open [`index.html`](index.html) over a local HTTP server to run the exact same pure-integer 1.58-bit MinGRU and 50-opcode Turtle VM directly on `ml/out/turtle_llm.bin` in your browser—complete with the 3-word composer, live `[OOD]` indicator, clickable SNES gamepad, bytecode scrubber, and assembly walkthrough.
+Open [`index.html`](index.html) over a local HTTP server to run the exact same pure-integer 1.58-bit MinGRU and 56-opcode Turtle VM directly on `ml/out/turtle_llm.bin` in your browser—complete with the 4-slot fusion composer, live `[OOD]` indicator, clickable SNES gamepad, bytecode scrubber, and assembly walkthrough.
 
 ## Repository Layout
 
 - [`index.html`](index.html) + [`web/`](web/) — Standalone interactive browser demo, bit-exact JS port (`web/trtl.js`), visual pipeline explorer (`web/explainer.js`), and assembly code tour (`web/code_tour.js`).
-- [`ml/`](ml/) — Compositional vector-art corpus generator, zero-leakage 192/48 OOD split & evaluator, 1.58-bit QAT MinGRU trainer, pure-integer reference (`ref_turtle.py`), and exported `TRTL` v2 weights (`out/turtle_llm.bin`).
-- [`rom/`](rom/) — 65C816 PPU shell (`src/main.asm`), SuperFX GSU-2 engine (`src/gsu_turtle.asm`), ROM builder, `bsnes`/`snes9x` bit-exact verifier, and bootable cartridge (`out/snes_ai_turtle.sfc`).
+- [`ml/`](ml/) — Factorized conceptual-fusion corpus generator, zero-leakage 896/384 OOD split & evaluator, 1.58-bit QAT MinGRU trainer, pure-integer reference (`ref_turtle.py`), and exported `TRTL` v3 weights (`out/turtle_llm.bin`).
+- [`rom/`](rom/) — 65C816 PPU shell (`src/main.asm`), 11-block SuperFX GSU-2 engine (`src/gsu_turtle.asm`), ROM builder, `bsnes`/`snes9x` bit-exact verifier, and bootable cartridge (`out/snes_ai_turtle.sfc`).
 
 ## Building & Running
 
@@ -63,7 +64,7 @@ Requires [`asar`](https://github.com/RPGHacker/asar) and [`uv`](https://docs.ast
 # Build the 128 KB SNES + SuperFX cartridge (rom/out/snes_ai_turtle.sfc)
 uv run snes-ai-turtle/rom/build.py
 
-# Run hardware emulator verification on bsnes and snes9x (6 VM unit tests + 6 held-out OOD prompts + controls)
+# Run hardware emulator verification on bsnes and snes9x (8 VM unit tests + 6 held-out OOD fusions + controls)
 uv run --with numpy --with pillow snes-ai-turtle/rom/verify_rom.py
 
 # Serve the interactive webpage locally

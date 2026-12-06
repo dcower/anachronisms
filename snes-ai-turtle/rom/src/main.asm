@@ -1,23 +1,23 @@
 ; ============================================================================
-; SUPER FX2 // AI TURTLE v2 (1993 SNES + GSU-2 @ 21.47 MHz)
+; SUPER FX2 // AI TURTLE v3 (1993 SNES + GSU-2 @ 21.47 MHz)
 ; ============================================================================
 ; Main CPU: Ricoh 5A22 (65C816 @ 3.58 MHz)
 ; Coprocessor: SuperFX GSU-2 @ 21.47 MHz (src/gsu_turtle.asm)
-;   Engine A: 3-layer 1.58-bit MinGRU Compositional LLM (3-word prompt prefill
-;             <STYLE> <MAIN> <WITH> = 240 combinations, 48 held-out [OOD];
-;             writes 16..64 bytes of Turtle bytecode into Cart SRAM $70:0100)
-;   Engine B: 50-opcode Q10.6 Turtle/Vector VM (executes freshly generated
-;             bytecode step-by-step up to 640 VM steps via hardware PLOT into
-;             160x128 Mode 3 while a glowing OAM turtle cursor sketches live!)
+;   Engine A: 3-layer 1.58-bit MinGRU True Conceptual Fusion LLM (4-slot prefill
+;             <SUBJECT> <ELEMENT> <FORM> <ACCENT> = 1,280 combinations, 384
+;             strictly held-out [OOD] fusions; writes 16..64 B bytecode to SRAM)
+;   Engine B: 56-opcode Q10.6 Turtle/Vector VM (adds DIAM_8, DIAM_14, STAR_8,
+;             INV_TRI_14, MIRROR_X around x=80, RING_16; executes up to 640 VM
+;             steps via hardware PLOT into 160x128 Mode 3 with glowing cursor!)
 ; Controls:
-;   L / R       : Move highlight cursor between [STYLE], [MAIN], [WITH] slots
+;   L / R       : Move highlight cursor across [SUBJECT], [ELEMENT], [FORM], [ACCENT]
 ;   Up / Down   : Cycle word in active slot (updates [OOD] badge live!)
-;   A           : Generate & sketch composed prompt (or seed + 1 if unchanged)
-;   SELECT      : Jump straight to next held-out [OOD] showcase mashup
+;   A           : Generate & sketch composed fusion (or seed + 1 if unchanged)
+;   SELECT      : Jump straight to next held-out [OOD] true fusion showcase
 ;   Left / Right: Step seed -1 / +1 and regenerate
 ;   Y           : Replay current bytecode stroke-by-stroke from step 0
 ;   X           : Toggle full 3-row bytecode listing vs compact active bar
-;   START       : Toggle step-by-step animated sketch vs instant draw
+;   START       : Toggle step-by-step animated sketch [ANM] vs instant [FST]
 ; ============================================================================
 
 asar 1.90
@@ -38,7 +38,7 @@ lorom
 !TEL_FRAMES  = $12      ; total Engine B animated draw ticks for current art
 !TEL_DRAWVBL = $14      ; VBlanks taken by Engine B drawing
 !TEL_SEED    = $16      ; active uint16 seed
-!TEL_PROMPT  = $18      ; active prompt_idx = (style*6 + main)*10 + with (0..239)
+!TEL_PROMPT  = $18      ; active prompt_idx = (((subj*8+elem)*4+form)*4+acc) (0..1279)
 !TEL_VMSTEPS = $1A      ; total VM opcodes executed for current drawing (0..640)
 !TEL_LLM_VBL = $1C      ; exact VBlanks taken by Engine A LLM for active art
 !TEL_FAST    = $1E      ; 0 = animated step-by-step, 1 = fast draw (START toggles)
@@ -52,7 +52,7 @@ lorom
 !JOY_NEW     = $2C      ; newly pressed buttons
 !PREV_VBL    = $2E      ; VBlank snapshot at start of LLM / draw
 !PEND_SEED   = $30      ; 60Hz NMI-latched target seed
-!PEND_PROMPT = $32      ; computed prompt_idx of composed (PEND_STYLE/MAIN/WITH)
+!PEND_PROMPT = $32      ; computed prompt_idx of composed (SUBJ/ELEM/FORM/ACC)
 !REGEN_REQ   = $34      ; 1 = regenerate!
 !HUD_DIRTY   = $36      ; 1 = HUD refresh needed
 !LLM_CS100   = $38      ; LLM generation time in hundredths of a second
@@ -68,20 +68,22 @@ lorom
 !LAST_PC_W   = $4C      ; cached V_LAST_PC
 !BOOT_BLANK  = $4E      ; 1 during initial forced blank
 
-; TRTL v2 3-Word Compositional Prompt Composer State ($0050..$0066)
-!TEL_STYLE   = $50      ; active generated style (0..3)
-!TEL_MAIN    = $52      ; active generated main (0..5)
-!TEL_WITH    = $54      ; active generated with (0..9)
-!PEND_STYLE  = $56      ; composed style (0..3)
-!PEND_MAIN   = $58      ; composed main (0..5)
-!PEND_WITH   = $5A      ; composed with (0..9)
-!CUR_SLOT    = $5C      ; active cursor slot (0=STYLE, 1=MAIN, 2=WITH)
-!SHOW_IDX    = $5E      ; active OOD showcase index (for SELECT)
-!SHOW_LEN    = $60      ; number of valid OOD showcase entries (1..16)
-!PEND_OOD    = $62      ; 1 if composed prompt is strictly held-out [OOD]
-!TEL_OOD     = $64      ; 1 if active generated prompt is strictly held-out [OOD]
+; TRTL v3 4-Slot True Fusion Composer State ($0050..$0069)
+!TEL_SUBJ    = $50      ; active generated subject (0..9)
+!TEL_ELEM    = $52      ; active generated element (0..7)
+!TEL_FORM    = $54      ; active generated form (0..3)
+!TEL_ACC     = $56      ; active generated accent (0..3)
+!PEND_SUBJ   = $58      ; composed subject (0..9)
+!PEND_ELEM   = $5A      ; composed element (0..7)
+!PEND_FORM   = $5C      ; composed form (0..3)
+!PEND_ACC    = $5E      ; composed accent (0..3)
+!CUR_SLOT    = $60      ; active cursor slot (0=SUBJ, 1=ELEM, 2=FORM, 3=ACC)
+!SHOW_IDX    = $62      ; active OOD showcase index (for SELECT)
+!SHOW_LEN    = $64      ; number of valid OOD showcase entries (1..16)
+!PEND_OOD    = $66      ; 1 if composed fusion is strictly held-out [OOD]
+!TEL_OOD     = $68      ; 1 if active generated fusion is strictly held-out [OOD]
 
-; WRAM Staging Buffers ($0600..$07FF — well clear of WRAM NMI code at $0200..$05FF!)
+; WRAM Staging Buffers ($0600..$08CF — well clear of WRAM NMI code at $0200..$05FF!)
 !HDR_ROW_BUF   = $0600  ; 64-byte (32-tile) BG2 staging buffer for Header Row 2
 !TEL_ROW_BUF   = $0640  ; 64-byte (32-tile) BG2 staging buffer for Telemetry Row 24
 !ASM_BUF       = $0680  ; 192-byte (3 x 32 tiles) BG2 staging buffer for Rows 21..23
@@ -90,9 +92,9 @@ lorom
 !WING_STAT_BUF = $0758  ; 8-byte (4-tile) Left Wing Row 19 cols 1..4 (status)
 !WING_MODE_BUF = $0760  ; 10-byte (5-tile) Right Wing Row 18 cols 27..31 ([ANM]/[FST])
 !HDR_BG1_BUF   = $0780  ; 64-byte (32-tile) BG1 staging buffer for Row 2 pill backdrops
-!OOD_MASK_RAM  = $07C0  ; 30-byte WRAM mirror of Bank $41:$04B0 (safe when RON=1!)
-!OOD_SHOW_RAM  = $07E0  ; 16-byte WRAM mirror of Bank $41:$04D0 (safe when RON=1!)
-!OOD_SEED_RAM  = $07F0  ; 16-byte WRAM mirror of Bank $41:$04E0 (safe when RON=1!)
+!OOD_MASK_RAM  = $0800  ; 160-byte WRAM mirror of Bank $41:$0530 (safe when RON=1!)
+!OOD_SHOW_RAM  = $08A0  ; 32-byte WRAM mirror of Bank $41:$05D0 (16 x uint16 LE)
+!OOD_SEED_RAM  = $08C0  ; 16-byte WRAM mirror of Bank $41:$05F0 (16 x uint8)
 
 ; ---- SNES SuperFX LoROM Header ($00:FFB0..$00:FFFF) ----
 org $00FFB0
@@ -344,55 +346,59 @@ Reset:
     dex
     bne .bg2_clr
 
-    ; Mirror Bank $41 OOD tables into WRAM ($07C0..$07FF) while RON=0 so 60Hz NMI
-    ; can safely read OOD_MASK / OOD_SHOWCASE / OOD_SHOWCASE_SEEDS even when RON=1!
+    ; Mirror Bank $41 TRTL v3 OOD tables into WRAM ($0800..$08CF) while RON=0 so 60Hz NMI
+    ; can safely read OOD_MASK[160] / OOD_SHOWCASE[16] / OOD_SEEDS[16] even when RON=1!
     sep #$20
     ldx #$0000
 .cp_ood_mask:
-    lda $4104B0,x
+    lda $410530,x
     sta !OOD_MASK_RAM,x
     inx
-    cpx.w #30
+    cpx.w #160
     bne .cp_ood_mask
 
     ldx #$0000
-    ldy #$0000               ; count valid entries (until $FF or 16)
-.cp_ood_show:
-    lda $4104D0,x
-    sta !OOD_SHOW_RAM,x
-    cmp #$FF
-    beq .skip_cnt
-    iny
-.skip_cnt:
-    lda $4104E0,x
+.cp_ood_seeds:
+    lda $4105F0,x
     sta !OOD_SEED_RAM,x
     inx
     cpx.w #16
-    bne .cp_ood_show
+    bne .cp_ood_seeds
+
     rep #$20
+    ldx #$0000
+    ldy #$0000               ; count valid entries (until $FFFF or 16)
+.cp_ood_show:
+    lda $4105D0,x
+    sta !OOD_SHOW_RAM,x
+    cmp #$FFFF
+    beq .skip_cnt
+    iny
+.skip_cnt:
+    inx : inx
+    cpx.w #32
+    bne .cp_ood_show
     tya
     bne .have_show_len
     lda #$0001               ; fallback if empty
 .have_show_len:
     sta !SHOW_LEN
 
-    ; Initial state: Boot straight onto OOD Showcase #0 (e.g. NEON CAT +ROCKET)!
+    ; Initial state: Boot straight onto OOD Showcase #0 (CAT+ICE · CHIBI · SHARDS)!
     stz !SHOW_IDX
     stz !CUR_SLOT
-    sep #$20
     lda !OOD_SHOW_RAM
-    cmp #$FF
+    cmp #$FFFF
     bne .boot_show_ok
-    lda #$00
+    lda #$0000
 .boot_show_ok:
-    rep #$20
-    and #$00FF
     sta !PEND_PROMPT
     sta !TEL_PROMPT
-    jsr DecodePromptIdx      ; sets PEND_STYLE, PEND_MAIN, PEND_WITH
-    lda !PEND_STYLE : sta !TEL_STYLE
-    lda !PEND_MAIN  : sta !TEL_MAIN
-    lda !PEND_WITH  : sta !TEL_WITH
+    jsr DecodePromptIdx      ; sets PEND_SUBJ, PEND_ELEM, PEND_FORM, PEND_ACC
+    lda !PEND_SUBJ : sta !TEL_SUBJ
+    lda !PEND_ELEM : sta !TEL_ELEM
+    lda !PEND_FORM : sta !TEL_FORM
+    lda !PEND_ACC  : sta !TEL_ACC
     sep #$20
     lda !OOD_SEED_RAM
     rep #$20
@@ -419,8 +425,8 @@ Reset:
 
     ; Upload BG2 Palette 1+2 + OBJ Palette 0 (glowing cursor)
     jsr UploadAuxPalettes
-    ; Upload active STYLE CGRAM 0..15 from Bank $41:$0430 + TEL_STYLE*32
-    jsr UploadStylePalette
+    ; Upload active ELEMENT CGRAM 0..15 from Bank $41:$0430 + TEL_ELEM*32
+    jsr UploadElemPalette
 
     ; Enable NMI + Auto-Joypad Read ($4200 = $81) and turn screen ON!
     sep #$20
@@ -473,12 +479,13 @@ MainLoop:
     stz !REDRAW_REQ
     stz !TEL_STATE           ; 0 = LLM generating
     jsr CalcPendPromptAndOod
-    lda !PEND_STYLE : sta !TEL_STYLE
-    lda !PEND_MAIN  : sta !TEL_MAIN
-    lda !PEND_WITH  : sta !TEL_WITH
+    lda !PEND_SUBJ   : sta !TEL_SUBJ
+    lda !PEND_ELEM   : sta !TEL_ELEM
+    lda !PEND_FORM   : sta !TEL_FORM
+    lda !PEND_ACC    : sta !TEL_ACC
     lda !PEND_PROMPT : sta !TEL_PROMPT
-    lda !PEND_OOD   : sta !TEL_OOD
-    lda !PEND_SEED  : sta !TEL_SEED
+    lda !PEND_OOD    : sta !TEL_OOD
+    lda !PEND_SEED   : sta !TEL_SEED
     stz !TEL_PROGLEN
     stz !TEL_VMSTEPS
     stz !TEL_FRAMES
@@ -489,13 +496,13 @@ MainLoop:
     sta !LAST_OP_W
     stz !LAST_PC_W
 
-    ; Clear canvas right away (V_CMD=2) so user sees active STYLE sky backdrop
-    ; while Engine A runs 3-token prefill & streams bytecode onto the HUD!
+    ; Clear canvas right away (V_CMD=2) so user sees active ELEMENT sky backdrop
+    ; while Engine A runs 4-slot prefill & streams bytecode onto the HUD!
     lda #$0002
     sta $700000              ; V_CMD = 2 (VM_INIT clears canvas to index 7)
     jsr RunGsuCommand
 
-    ; Upload active STYLE palette (CGRAM 0..15, syncing right-rail 8-color strip!) + HUD
+    ; Upload active ELEMENT palette (CGRAM 0..15, syncing right-rail 8-color strip!) + HUD
     jsr BuildHeaderRow
     jsr BuildAsmRows
     jsr BuildTelemetryRow
@@ -503,7 +510,7 @@ MainLoop:
     sta !ASM_DMA_PND
     stz !HUD_DIRTY
     jsr WaitVBlank
-    jsr UploadStylePalette
+    jsr UploadElemPalette
     jsr UpdateCursorOam
     jsr DmaFramebufferAndSwap
     rep #$20
@@ -516,23 +523,25 @@ MainLoop:
     lda !TEL_VBLANKS
     sta !PREV_VBL
 
-    ; V_CMD = 0: Initialize MinGRU state h[3][96], Galois LFSR & 3-token prompt slots!
+    ; V_CMD = 0: Initialize MinGRU state h[3][96], Galois LFSR & 4-slot prompt tokens!
     lda #$0000
     sta $700000              ; V_CMD = 0
     lda !TEL_PROMPT
-    sta $700002              ; V_PROMPT = prompt_idx (0..239)
+    sta $700002              ; V_PROMPT = prompt_idx (0..1279)
     lda !TEL_SEED
     sta $700004              ; V_SEED
-    lda !TEL_STYLE
-    sta $700064              ; V_STYLE (0..3)
-    lda !TEL_MAIN
-    sta $700066              ; V_MAIN (0..5)
-    lda !TEL_WITH
-    sta $700068              ; V_WITH (0..9)
+    lda !TEL_SUBJ
+    sta $700064              ; V_SUBJ (0..9)
+    lda !TEL_ELEM
+    sta $700066              ; V_ELEM (0..7)
+    lda !TEL_FORM
+    sta $700068              ; V_FORM (0..3)
+    lda !TEL_ACC
+    sta $70006A              ; V_ACC  (0..3)
     jsr RunGsuCommand
 
     ; Autoregressive prefill + token loop: 1 forward step per GSU call!
-    ; (2 prefill steps for STYLE & MAIN, then up to 64 generated opcodes from WITH)
+    ; (3 prefill steps for SUBJ, ELEM, FORM, then up to 64 generated opcodes from ACC)
 .llm_tok_lp:
     rep #$20
     lda !REGEN_REQ
@@ -590,7 +599,7 @@ MainLoop:
     lda !TEL_VBLANKS
     sta !PREV_VBL
 
-    ; V_CMD = 2: Clear canvas to color 7 & reset Q10.6 turtle to HOME (80, 64)
+    ; V_CMD = 2: Clear canvas to color 7 & reset Q10.6 turtle to HOME (80, 64), mirror_x=0
     lda #$0002
     sta $700000
     jsr RunGsuCommand
@@ -677,14 +686,14 @@ SyncCursorFromSram:
     bmi .hide_cur
     cmp.w #160
     bcs .hide_cur
-    clc : adc.w #44            ; VP_X0 (48) - 4 (center of 8x8 cursor)
+    clc : adc.w #44          ; VP_X0 (48) - 4 (center of 8x8 cursor)
     sta !OAM_X
 
     lda $70001C              ; V_TURTLE_PY (signed int16)
     bmi .hide_cur
     cmp.w #128
     bcs .hide_cur
-    clc : adc.w #27            ; VP_Y0 (32) - 4 - 1 (SNES OAM Y offset)
+    clc : adc.w #27          ; VP_Y0 (32) - 4 - 1 (SNES OAM Y offset)
     sta !OAM_Y
 
     lda $70001E              ; V_TURTLE_ANG (0..23)
@@ -858,65 +867,53 @@ WaitVBlank:
     rts
 
 ; ============================================================================
-; Palettes: UploadStylePalette (CGRAM 0..15) & UploadAuxPalettes (BG2P1+OBJ0)
+; Palettes: UploadElemPalette (CGRAM 0..15) & UploadAuxPalettes (BG2P1+OBJ0)
 ; ============================================================================
-UploadStylePalette:
+UploadElemPalette:
     sep #$20
     stz $2121                ; CGRAM start index 0
     rep #$20
-    lda !TEL_STYLE           ; 0..3 (CLASSIC / NEON / GOLD / ICE)
-    asl : asl : asl : asl : asl ; style * 32 bytes
-    clc : adc #$0430         ; Bank $41:$0430 = PALETTES[4][16]
+    lda !TEL_ELEM            ; 0..7 (CLASSIC/ICE/FIRE/CYBER/FLORAL/ROYAL/SPOOKY/COSMIC)
+    asl : asl : asl : asl : asl ; elem * 32 bytes
+    clc : adc #$0430         ; Bank $41:$0430 = PALETTES[8][16]
     sta $4302
     lda #$2200               ; DMA mode 0 -> $2122 (CGDATA)
     sta $4300
-    lda.w #32                  ; 16 colors = 32 bytes (0..6 HUD, 7 sky, 8..15 COL_0..7!)
+    lda.w #32                ; 16 colors = 32 bytes (0..6 HUD, 7 sky, 8..15 COL_0..7!)
     sta $4305
     sep #$20
-    lda #$41                 ; Bank $41 (TRTL v2)
+    lda #$41                 ; Bank $41 (TRTL v3)
     sta $4304
     lda #$01
     sta $420B
     rts
 
-; DecodePromptIdx: A = prompt_idx (0..239) -> sets PEND_STYLE, PEND_MAIN, PEND_WITH
+; DecodePromptIdx: A = prompt_idx (0..1279) -> sets PEND_SUBJ/ELEM/FORM/ACC (pure shifts!)
 DecodePromptIdx:
     rep #$20
-    stz !PEND_STYLE
-    stz !PEND_MAIN
-.dec_st:
-    cmp.w #60
-    bcc .dec_mn
-    sec : sbc.w #60
-    inc !PEND_STYLE
-    bra .dec_st
-.dec_mn:
-    cmp.w #10
-    bcc .dec_wt
-    sec : sbc.w #10
-    inc !PEND_MAIN
-    bra .dec_mn
-.dec_wt:
-    sta !PEND_WITH
+    pha
+    and #$0003 : sta !PEND_ACC
+    pla : lsr : lsr : pha
+    and #$0003 : sta !PEND_FORM
+    pla : lsr : lsr : pha
+    and #$0007 : sta !PEND_ELEM
+    pla : lsr : lsr : lsr
+    sta !PEND_SUBJ
     rts
 
-; CalcPendPromptAndOod: Computes PEND_PROMPT = (style*6 + main)*10 + with & PEND_OOD (0/1)
+; CalcPendPromptAndOod: Computes PEND_PROMPT (0..1279) & live PEND_OOD (0/1) from OOD_MASK[160]
 CalcPendPromptAndOod:
     rep #$20
-    lda !PEND_STYLE
-    asl                      ; style * 2
-    sta !TMP0
-    asl                      ; style * 4
-    clc : adc !TMP0          ; style * 6
-    clc : adc !PEND_MAIN     ; t = style*6 + main (0..23)
-    asl                      ; t * 2
-    sta !TMP0
-    asl : asl                ; t * 8
-    clc : adc !TMP0          ; t * 10
-    clc : adc !PEND_WITH     ; prompt_idx (0..239)
+    lda !PEND_SUBJ
+    asl : asl : asl          ; subj * 8
+    ora !PEND_ELEM           ; subj * 8 + elem (0..79)
+    asl : asl                ; * 4
+    ora !PEND_FORM           ; (0..319)
+    asl : asl                ; * 4
+    ora !PEND_ACC            ; prompt_idx (0..1279)
     sta !PEND_PROMPT
     sta !TMP0
-    lsr : lsr : lsr          ; byte_idx = prompt_idx >> 3 (0..29)
+    lsr : lsr : lsr          ; byte_idx = prompt_idx >> 3 (0..159)
     tax
     lda !TMP0
     and #$0007               ; bit_idx = prompt_idx & 7 (0..7)
@@ -980,10 +977,11 @@ DrawStaticHud:
     lda.w #($7000+0*32+0)  : ldx.w #32 : ldy #$0141 : jsr FillBg1Span
     ; Row 1 (cols 0..31): Header bottom bevel cap + clean obsidian breathing room ($0142)
     lda.w #($7000+1*32+0)  : ldx.w #32 : ldy #$0142 : jsr FillBg1Span
-    ; Row 2: Initial BG1 Composer pills (updated dynamically by BuildHeaderRow!)
-    lda.w #($7000+2*32+1)  : ldx.w #7  : ldy #$0143 : jsr FillBg1Span
-    lda.w #($7000+2*32+10) : ldx.w #7  : ldy #$0144 : jsr FillBg1Span
-    lda.w #($7000+2*32+19) : ldx.w #7  : ldy #$0144 : jsr FillBg1Span
+    ; Row 2: Initial 4-slot BG1 Composer pills (updated dynamically by BuildHeaderRow!)
+    lda.w #($7000+2*32+0)  : ldx.w #6  : ldy #$0143 : jsr FillBg1Span
+    lda.w #($7000+2*32+7)  : ldx.w #7  : ldy #$0144 : jsr FillBg1Span
+    lda.w #($7000+2*32+15) : ldx.w #5  : ldy #$0144 : jsr FillBg1Span
+    lda.w #($7000+2*32+21) : ldx.w #6  : ldy #$0144 : jsr FillBg1Span
     lda.w #($7000+2*32+27) : ldx.w #5  : ldy #$0145 : jsr FillBg1Span
     ; Rows 21..23 (cols 1..30): Recessed dark navy Dev Monitor Terminal interior ($0146)
     lda.w #($7000+21*32+1) : ldx.w #30 : ldy #$0146 : jsr FillBg1Span
@@ -1068,14 +1066,12 @@ DrawStaticHud:
     lda #$24C7 : sta $2118               ; 199: BR beveled gold corner
 
     ; ---- 4. Clean Architectural Side Wings: Live Progress Gauge (L) + 8-Color Palette Strip (R) ----
-    ; Left Wing architectural brackets + "VM" header + Gauge caps (Rows 6 & 15, Col 2)
     lda.w #($7400+4*32+1)  : sta $2116 : lda #$24F6 : sta $2118
     lda.w #($7400+16*32+1) : sta $2116 : lda #$24F8 : sta $2118
     lda.w #($7400+5*32+2)  : ldx #HudVmTag : ldy #$2080 : jsr WriteHudStrVram
     lda.w #($7400+6*32+2)  : sta $2116 : lda #$24E0 : sta $2118 ; Gauge top cap
     lda.w #($7400+15*32+2) : sta $2116 : lda #$24E1 : sta $2118 ; Gauge bot cap
 
-    ; Right Wing architectural brackets + "CL" header + 8 Live Prompt Palette Swatches (Rows 7..14, Col 29)!
     lda.w #($7400+4*32+30)  : sta $2116 : lda #$24F7 : sta $2118
     lda.w #($7400+16*32+30) : sta $2116 : lda #$24F9 : sta $2118
     lda.w #($7400+5*32+28)  : ldx #HudClTag : ldy #$2080 : jsr WriteHudStrVram
@@ -1098,7 +1094,7 @@ DrawStaticHud:
     lda.w #($7400+17*32+27) : ldx #HudModeWing : ldy #$2080 : jsr WriteHudStrVram
 
     ; ---- 5. Row 25: Pixel-Art Colored SNES Button Control Dock (Y=200..207) ----
-    ; (A)GO (L)(R)WD (+)SET (SL)OOD (X)ASM (Y)RPL (ST)MD
+    ; (A)GO (L)(R)AX (+)SET (SL)OOD (X)ASM (Y)RPL (ST)MD
     lda.w #($7400+25*32+0)  : sta $2116 : lda #$24EC : sta $2118 ; (A) crimson
     lda.w #($7400+25*32+1)  : ldx #HudBtnGo   : ldy #$2000 : jsr WriteHudStrVram
     lda.w #($7400+25*32+4)  : sta $2116 : lda #$28EF : sta $2118 ; (L) silver
@@ -1140,8 +1136,11 @@ WriteHudStrVram:
 ; Dynamic HUD Row Builders (WRAM staging -> fast VBlank DMA)
 ; ============================================================================
 
-; ---- Header Row 2 (3-Word Prompt Composer + [OOD] Badge) + Side Wing Badges ----
-; Row 2: [STYLE  ] [MAIN   ] [+WITH  ] [OOD]  (active slot highlighted in glowing gold!)
+; ---- Header Row 2 (4-Slot True Fusion Composer + [OOD] Badge) + Side Wings ----
+; Row 2 (32 cols):
+;   [SUBJ  ]+[ELEMENT]·[FORM ]·[ACCENT][OOD]
+;   0..5     6 7..13  14 15..19 20 21..26 27..31
+; Active slot gets warm amber BG1 pill ($0143) + bright gold text ($2040)!
 BuildHeaderRow:
     rep #$20
     jsr CalcPendPromptAndOod
@@ -1157,68 +1156,87 @@ BuildHeaderRow:
     cpx.w #64
     bne .clr
 
-    ; ---- Slot 0: STYLE (cols 0..8, text cols 1..7) ----
+    ; Separators: Col 6 = '+' (cyan), Col 14 = dot ($24FA), Col 20 = dot ($24FA)
+    lda.w #(('+'-$20)|$2400) : sta !HDR_ROW_BUF+6*2
+    lda #$24FA : sta !HDR_ROW_BUF+14*2
+    lda #$24FA : sta !HDR_ROW_BUF+20*2
+
+    ; ---- Slot 0: SUBJECT (cols 0..5, 6 chars) ----
     lda !CUR_SLOT
     bne .s0_inact
-    lda #$24F4 : sta !HDR_ROW_BUF+0*2
-    lda #$24F5 : sta !HDR_ROW_BUF+8*2
-    lda #$0143 : ldx.w #(1*2) : ldy.w #7 : jsr FillBg1BufSpan
+    lda #$0143 : ldx.w #(0*2) : ldy.w #6 : jsr FillBg1BufSpan
     lda #$2040               ; bright gold text
     bra .s0_txt
 .s0_inact:
-    lda #$0144 : ldx.w #(1*2) : ldy.w #7 : jsr FillBg1BufSpan
+    lda #$0144 : ldx.w #(0*2) : ldy.w #6 : jsr FillBg1BufSpan
     lda #$2000               ; crisp white text
 .s0_txt:
     pha
-    lda !PEND_STYLE
+    lda !PEND_SUBJ
     asl : asl : asl
-    clc : adc #StyleNameTbl
+    clc : adc #SubjNameTbl
     tax
-    ldy.w #(!HDR_ROW_BUF+1*2)
+    ldy.w #(!HDR_ROW_BUF+0*2)
     pla
     jsr WriteStrBuf
 
-    ; ---- Slot 1: MAIN (cols 9..17, text cols 10..16) ----
+    ; ---- Slot 1: ELEMENT (cols 7..13, 7 chars) ----
     lda !CUR_SLOT
     cmp #$0001
     bne .s1_inact
-    lda #$24F4 : sta !HDR_ROW_BUF+9*2
-    lda #$24F5 : sta !HDR_ROW_BUF+17*2
-    lda #$0143 : ldx.w #(10*2) : ldy.w #7 : jsr FillBg1BufSpan
+    lda #$0143 : ldx.w #(7*2) : ldy.w #7 : jsr FillBg1BufSpan
     lda #$2040               ; bright gold text
     bra .s1_txt
 .s1_inact:
-    lda #$0144 : ldx.w #(10*2) : ldy.w #7 : jsr FillBg1BufSpan
+    lda #$0144 : ldx.w #(7*2) : ldy.w #7 : jsr FillBg1BufSpan
     lda #$2000
 .s1_txt:
     pha
-    lda !PEND_MAIN
+    lda !PEND_ELEM
     asl : asl : asl
-    clc : adc #MainNameTbl
+    clc : adc #ElemNameTbl
     tax
-    ldy.w #(!HDR_ROW_BUF+10*2)
+    ldy.w #(!HDR_ROW_BUF+7*2)
     pla
     jsr WriteStrBuf
 
-    ; ---- Slot 2: WITH (cols 18..26, text cols 19..25) ----
+    ; ---- Slot 2: FORM (cols 15..19, 5 chars) ----
     lda !CUR_SLOT
     cmp #$0002
     bne .s2_inact
-    lda #$24F4 : sta !HDR_ROW_BUF+18*2
-    lda #$24F5 : sta !HDR_ROW_BUF+26*2
-    lda #$0143 : ldx.w #(19*2) : ldy.w #7 : jsr FillBg1BufSpan
-    lda #$2040               ; bright gold text
+    lda #$0143 : ldx.w #(15*2) : ldy.w #5 : jsr FillBg1BufSpan
+    lda #$2040
     bra .s2_txt
 .s2_inact:
-    lda #$0144 : ldx.w #(19*2) : ldy.w #7 : jsr FillBg1BufSpan
+    lda #$0144 : ldx.w #(15*2) : ldy.w #5 : jsr FillBg1BufSpan
     lda #$2000
 .s2_txt:
     pha
-    lda !PEND_WITH
+    lda !PEND_FORM
     asl : asl : asl
-    clc : adc #WithNameTbl
+    clc : adc #FormNameTbl
     tax
-    ldy.w #(!HDR_ROW_BUF+19*2)
+    ldy.w #(!HDR_ROW_BUF+15*2)
+    pla
+    jsr WriteStrBuf
+
+    ; ---- Slot 3: ACCENT (cols 21..26, 6 chars) ----
+    lda !CUR_SLOT
+    cmp #$0003
+    bne .s3_inact
+    lda #$0143 : ldx.w #(21*2) : ldy.w #6 : jsr FillBg1BufSpan
+    lda #$2040
+    bra .s3_txt
+.s3_inact:
+    lda #$0144 : ldx.w #(21*2) : ldy.w #6 : jsr FillBg1BufSpan
+    lda #$2000
+.s3_txt:
+    pha
+    lda !PEND_ACC
+    asl : asl : asl
+    clc : adc #AccNameTbl
+    tax
+    ldy.w #(!HDR_ROW_BUF+21*2)
     pla
     jsr WriteStrBuf
 
@@ -1239,9 +1257,10 @@ BuildHeaderRow:
 
     ; ---- Left Wing Row 19 cols 1..4: A:GO (edited) / GEN. / DRAW / DONE ----
     ldy.w #!WING_STAT_BUF
-    lda !PEND_STYLE : cmp !TEL_STYLE : bne .st_ago
-    lda !PEND_MAIN  : cmp !TEL_MAIN  : bne .st_ago
-    lda !PEND_WITH  : cmp !TEL_WITH  : bne .st_ago
+    lda !PEND_SUBJ : cmp !TEL_SUBJ : bne .st_ago
+    lda !PEND_ELEM : cmp !TEL_ELEM : bne .st_ago
+    lda !PEND_FORM : cmp !TEL_FORM : bne .st_ago
+    lda !PEND_ACC  : cmp !TEL_ACC  : bne .st_ago
     lda !TEL_STATE
     beq .st_gen
     cmp #$0001
@@ -1359,7 +1378,7 @@ BuildAsmRows:
     beq .cmp_gen
     ; Show active opcode mnemonic in gold
     lda !LAST_OP_W
-    cmp.w #50
+    cmp.w #56
     bcc .cmp_op_ok
     lda.w #49
 .cmp_op_ok:
@@ -1394,13 +1413,10 @@ BuildAsmRows:
     rts
 
 .full_listing:
-    ; Choose window start so active instruction (or latest generated token) stays visible!
-    ; ~15 opcodes fit cleanly across 3 rows (3 x 30 cols = 90 chars).
     lda !TEL_STATE
     beq .win_gen
     cmp #$0001
     beq .win_exec
-    ; Finished: show from start (or page 0)
     stz !ASM_WIN_ST
     bra .win_ready
 .win_gen:
@@ -1413,7 +1429,6 @@ BuildAsmRows:
     lda !LAST_PC_W
     cmp.w #15
     bcc .win_zero
-    ; Page in blocks of 15: 15, 30, 45, 60 (supports max_len = 64!)
     cmp.w #30
     bcc .win_15
     cmp.w #45
@@ -1437,7 +1452,6 @@ BuildAsmRows:
     sta !ASM_WIN_ST
 .win_ready:
 
-    ; Write label prefix at Row 21 Col 1: Pal 1 play arrow (drawing) or Pal 1 turtle emblem
     lda !TEL_STATE
     cmp #$0001
     beq .pfx_cyan
@@ -1461,13 +1475,12 @@ BuildAsmRows:
     bcc .have_tok
     jmp .asm_done
 .have_tok:
-    ; Fetch opcode byte from Cart SRAM $70:0100 + ASM_IDX
     tax
     sep #$20
     lda $700100,x
     rep #$20
     and #$00FF
-    cmp.w #50
+    cmp.w #56
     bcc .op_ok
     lda.w #49
 .op_ok:
@@ -1475,19 +1488,16 @@ BuildAsmRows:
     clc : adc #OpMnemTbl
     tax                      ; X -> [len, c0, c1, c2, c3, c4]
 
-    ; Read mnemonic length
     sep #$20
     lda $0000,x
     rep #$20
     and #$00FF
     sta !TMP0                ; TMP0 = len (3..5)
 
-    ; Check if it fits on current row (col + len <= 30, preserving Col 31 right rail!)
     lda !ASM_CUR_COL
     clc : adc !TMP0
     cmp.w #31
     bcc .fits_row
-    ; Advance to next row (0 -> 1 -> 2)
     inc !ASM_CUR_ROW
     lda !ASM_CUR_ROW
     cmp #$0003
@@ -1498,7 +1508,6 @@ BuildAsmRows:
     sta !ASM_CUR_COL
 
 .fits_row:
-    ; Compute WRAM destination ptr = !ASM_BUF + (row*32 + col)*2
     lda !ASM_CUR_ROW
     asl : asl : asl : asl : asl
     clc : adc !ASM_CUR_COL
@@ -1506,12 +1515,7 @@ BuildAsmRows:
     clc : adc #!ASM_BUF
     tay
 
-    ; Choose tile color:
-    ;   - If TEL_STATE == 1 and ASM_IDX == LAST_PC_W: GLOWING CYAN ($2400)!!
-    ;   - If TEL_STATE == 0 and ASM_IDX == PROGLEN-1: GLOWING CYAN ($2400)!!
-    ;   - Else if op == 48 (HALT): GOLD ($2040)
-    ;   - Else if op >= 40 (COL_*): EMERALD ($2440)
-    ;   - Else: WHITE ($2000)
+    ; Syntax coloring: active=CYAN, HALT/REP/ENDR/MIRRX=GOLD, COL_*=EMERALD, others=WHITE
     lda !TEL_STATE
     beq .col_gen
     cmp #$0001
@@ -1526,7 +1530,6 @@ BuildAsmRows:
     cmp !ASM_IDX
     beq .col_hi
 .col_norm:
-    ; Re-check opcode class for subtle syntax coloring!
     phx
     ldx !ASM_IDX
     sep #$20
@@ -1534,12 +1537,17 @@ BuildAsmRows:
     rep #$20
     plx
     and #$00FF
+    cmp.w #54
+    beq .col_gold            ; MIRROR_X in gold!
+    cmp.w #50
+    bcs .col_white           ; DIAM8/DIA14/STAR8/ITR14/RNG16 in white!
     cmp.w #48
-    beq .col_gold
+    beq .col_gold            ; HALT in gold
     cmp.w #40
-    bcs .col_em
+    bcs .col_em              ; COL_0..7 in emerald
     cmp.w #35
-    bcs .col_gold            ; REP/ENDR in gold!
+    bcs .col_gold            ; REP/ENDR in gold
+.col_white:
     lda #$2000               ; default white
     bra .col_set
 .col_hi:
@@ -1549,11 +1557,10 @@ BuildAsmRows:
     lda #$2440               ; emerald for COL_*
     bra .col_set
 .col_gold:
-    lda #$2040               ; gold for REP/HALT
+    lda #$2040               ; gold for REP/HALT/MIRRX
 .col_set:
     sta !TMP2
 
-    ; Copy TMP0 characters from X+1
     inx
     lda !TMP0
     sta !TMP1
@@ -1570,7 +1577,6 @@ BuildAsmRows:
     dec !TMP1
     bne .ch_lp
 
-    ; Advance col by len + 1 space
     lda !ASM_CUR_COL
     clc : adc !TMP0
     inc a
@@ -1602,52 +1608,47 @@ BuildTelemetryRow:
     cpx.w #64
     bne .clr
 
-    ; Stamp Dev Monitor bottom frame joints at Col 0 & Col 31
     lda #$24DB : sta !TEL_ROW_BUF+0
     lda #$24DC : sta !TEL_ROW_BUF+62
 
-    ; Build 8-segment vertical live progress gauge in !GAUGE_BUF (filled bottom-to-top!)
     lda !TEL_STATE
     beq .g_llm
     cmp #$0002
     beq .g_done
-    ; VM sketching live: emerald fill proportional to LAST_PC_W (0..63 -> 1..8)
     lda !LAST_PC_W
     lsr : lsr : lsr
     inc a
     cmp.w #8 : bcc .g_vm_c
     lda.w #8
 .g_vm_c:
-    sta !TMP0                ; lit count (1..8)
-    lda #$24CB               ; glowing emerald segment
+    sta !TMP0
+    lda #$24CB
     bra .g_fill
 .g_llm:
-    ; LLM generating: cyan fill proportional to TEL_PROGLEN (0..64 -> 0..8)
     lda !TEL_PROGLEN
     lsr : lsr : lsr
     cmp.w #8 : bcc .g_lm_c
     lda.w #8
 .g_lm_c:
     sta !TMP0
-    lda #$24CA               ; glowing cyan segment
+    lda #$24CA
     bra .g_fill
 .g_done:
     lda.w #8 : sta !TMP0
-    lda #$24CB               ; full glowing emerald!
+    lda #$24CB
 .g_fill:
-    sta !TMP1                ; lit tile
-    ; Row index k = 0 (top, row 7) .. 7 (bottom, row 14); lit when (8 - k) <= TMP0, i.e. k >= (8 - TMP0)
+    sta !TMP1
     lda.w #8 : sec : sbc !TMP0
-    sta !TMP2                ; threshold: k < TMP2 -> empty, k >= TMP2 -> lit
-    ldx #$0000               ; k = 0..7
-    ldy #$0000               ; byte offset 0..14
+    sta !TMP2
+    ldx #$0000
+    ldy #$0000
 .g_lp:
     cpx !TMP2
     bcc .g_em
     lda !TMP1
     bra .g_st
 .g_em:
-    lda #$24C9               ; empty recessed gauge slot
+    lda #$24C9
 .g_st:
     sta !GAUGE_BUF,y
     iny : iny
@@ -1655,7 +1656,6 @@ BuildTelemetryRow:
     cpx.w #8
     bne .g_lp
 
-    ; Col 1: "LLM:" (gray) + time or token count
     ldy.w #(!TEL_ROW_BUF+1*2)
     ldx #HudLlmLbl
     lda #$2080
@@ -1663,7 +1663,6 @@ BuildTelemetryRow:
 
     lda !TEL_STATE
     beq .t_gen_tok
-    ; Show X.XXS in white
     ldy.w #(!TEL_ROW_BUF+5*2)
     lda !LLM_CS100
     jsr WriteCentisecBuf
@@ -1676,7 +1675,6 @@ BuildTelemetryRow:
     sta $0000,y
 
 .t_op_cnt:
-    ; Col 11: "OP:" + 2-digit prog_len
     ldy.w #(!TEL_ROW_BUF+11*2)
     ldx #HudOpLbl
     lda #$2080
@@ -1685,7 +1683,6 @@ BuildTelemetryRow:
     lda !TEL_PROGLEN
     jsr WriteDec2Buf
 
-    ; Col 17: "ST:" + 3-digit VM steps
     ldy.w #(!TEL_ROW_BUF+17*2)
     ldx #HudStLbl
     lda #$2080
@@ -1694,13 +1691,12 @@ BuildTelemetryRow:
     lda !TEL_VMSTEPS
     jsr WriteDec3Buf
 
-    ; Col 25: Active opcode mnemonic in CYAN (while drawing) or "READY" (done)
     lda !TEL_STATE
     beq .t_end
     cmp #$0002
     beq .t_done_ok
     lda !LAST_OP_W
-    cmp.w #50
+    cmp.w #56
     bcc .t_op_ok
     lda.w #49
 .t_op_ok:
@@ -1708,13 +1704,13 @@ BuildTelemetryRow:
     clc : adc #OpMnemTbl
     tax
     ldy.w #(!TEL_ROW_BUF+25*2)
-    lda #$2400               ; glowing cyan!
+    lda #$2400
     jsr WriteOpMnemBuf
     rts
 .t_done_ok:
     ldy.w #(!TEL_ROW_BUF+25*2)
     ldx #HudReadyStr
-    lda #$2440               ; emerald
+    lda #$2440
     jsr WriteStrBuf
 .t_end:
     rts
@@ -1728,26 +1724,23 @@ DmaTelemetryRow:
     lda.w #64 : sta $4305
     sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
 
-    ; Vertical column DMA (+32 word increment!) for 8-segment live progress gauge (Col 2, Rows 7..14)
     lda #$81 : sta $2115
     rep #$20
     lda.w #($7400+7*32+2) : sta $2116
     lda #!GAUGE_BUF : sta $4302
     lda.w #16 : sta $4305
     sep #$20 : lda #$01 : sta $420B
-    lda #$80 : sta $2115     ; restore +1 increment!
+    lda #$80 : sta $2115
     rts
 
 ; ---- Helpers ----
-; Mul6A: returns A * 6 in A (16-bit)
 Mul6A:
-    asl                      ; 2*A
+    asl
     sta !TMP3
-    asl                      ; 4*A
-    clc : adc !TMP3          ; 6*A
+    asl
+    clc : adc !TMP3
     rts
 
-; WriteOpMnemBuf: A=tile base, X=ptr to [len, chars...], Y=WRAM dest
 WriteOpMnemBuf:
     rep #$20
     sta !TMP2
@@ -1771,7 +1764,6 @@ WriteOpMnemBuf:
     bne .lp
     rts
 
-; WriteStrBuf: A=tile base, X=null-term str ptr, Y=WRAM dest
 WriteStrBuf:
     rep #$20
     sta !TMP2
@@ -1833,31 +1825,20 @@ WriteDigitDiv:
 ZeroWord:
     dw $0000
 
-; BG2 Palette 1 (CGRAM 16..31): Cyan/Emerald/Coral text + Beveled Studio Chrome + SNES Buttons!
-;   0=bg, 1=cyan, 2=emerald, 3=coral, 4=recessed chassis, 5=elevated header,
-;   6=steel-dark, 7=steel-mid, 8=steel-bright, 9=chrome, A=gold, B=gold-dark,
-;   C=(A)crimson, D=(X)blue, E=(Y)emerald, F=pure white
 Bg2Pal1Data:
     dw $0821, $7FA7, $3FA9, $3D7F, $1862, $2083, $30E5, $4989
     dw $6EB1, $7FBA, $273F, $0DB4, $2D1E, $7DE7, $2F26, $7FFF
 
-; BG2 Palette 2 (CGRAM 32..47): Gold text + Recessed Terminal/Pill Fills + L/R/B Buttons!
-;   32=bg, 33=gold, 34=terminal navy, 35=footer bar, 36=amber pill, 37=emerald pill,
-;   38=cyan pill, 39=slate badge, 40=(A)dark, 41=(X)dark, 42=(Y)dark, 43=(B)gold,
-;   44=(B)dark, 45=(L/R)silver, 46=(L/R)shadow, 47=white
 Bg2Pal2Data:
     dw $0821, $275F, $1041, $2083, $0887, $10C2, $20A2, $1C83
     dw $1473, $4D03, $19C3, $1B1F, $0992, $66D3, $418A, $7FFF
 
-; OBJ Palette 0 (CGRAM 128..135): Glowing 8-dir Turtle/Pen Cursor
 ObjPal0Data:
     dw $0000, $7FFF, $57E0, $2324, $1042, $7F64, $273F, $7FFF
 
-; 4-frame pulsing neon glow colors for CGRAM 130
 CursorPulsePal:
     dw $57E0, $7FE8, $7F64, $3FE4
 
-; Map 24 directions (15-deg steps, 0=UP) -> 8 directional sprite offsets (0..7)
 DirToSpr8:
     db 0, 0, 1, 1, 1, 2, 2, 2
     db 3, 3, 3, 4, 4, 4, 5, 5
@@ -1888,43 +1869,52 @@ HudReadyStr:    db "READY", 0
 HudVmTag:       db "VM", 0
 HudClTag:       db "CL", 0
 HudBtnGo:       db "GO", 0
-HudBtnWd:       db "WD", 0
+HudBtnWd:       db "AX", 0
 HudBtnSet:      db "SET", 0
 HudBtnOod:      db "OOD", 0
 HudBtnAsm:      db "ASM", 0
 HudBtnRpl:      db "RPL", 0
 HudBtnMd:       db "MD", 0
 
-; 4 STYLE names centered in 7-char pill (8 bytes stride, null-terminated!)
-StyleNameTbl:
-    db "CLASSIC", 0  ; 0
-    db " NEON  ", 0  ; 1
-    db " GOLD  ", 0  ; 2
-    db "  ICE  ", 0  ; 3
+; 10 SUBJECT names centered in 6-char pill (8-byte stride, null-terminated!)
+SubjNameTbl:
+    db " CAT  ", 0, 0  ; 0
+    db "CASTLE", 0, 0  ; 1
+    db "ROCKET", 0, 0  ; 2
+    db " TREE ", 0, 0  ; 3
+    db "FLOWER", 0, 0  ; 4
+    db "ROBOT ", 0, 0  ; 5
+    db " SHIP ", 0, 0  ; 6
+    db " OWL  ", 0, 0  ; 7
+    db "DRAGON", 0, 0  ; 8
+    db "CROWN ", 0, 0  ; 9
 
-; 6 MAIN subject names centered in 7-char pill (8 bytes stride, null-terminated!)
-MainNameTbl:
-    db "CASTLE ", 0  ; 0
-    db " TREE  ", 0  ; 1
-    db "ROCKET ", 0  ; 2
-    db "FLOWER ", 0  ; 3
-    db "  CAT  ", 0  ; 4
-    db "MANDALA", 0  ; 5
+; 8 ELEMENT names centered in 7-char pill (8-byte stride, null-terminated!)
+ElemNameTbl:
+    db "CLASSIC", 0    ; 0
+    db "  ICE  ", 0    ; 1
+    db " FIRE  ", 0    ; 2
+    db " CYBER ", 0    ; 3
+    db "FLORAL ", 0    ; 4
+    db " ROYAL ", 0    ; 5
+    db "SPOOKY ", 0    ; 6
+    db "COSMIC ", 0    ; 7
 
-; 10 WITH modifier/co-subject names centered in 7-char pill (8 bytes stride!)
-WithNameTbl:
-    db " SOLO  ", 0  ; 0
-    db " +MOON ", 0  ; 1
-    db "+STARS ", 0  ; 2
-    db " +RING ", 0  ; 3
-    db " +TWIN ", 0  ; 4
-    db "+CASTLE", 0  ; 5
-    db " +TREE ", 0  ; 6
-    db "+ROCKET", 0  ; 7
-    db "+FLOWER", 0  ; 8
-    db " +CAT  ", 0  ; 9
+; 4 FORM names centered in 5-char pill (8-byte stride, null-terminated!)
+FormNameTbl:
+    db "BALNC", 0, 0, 0 ; 0
+    db "CHIBI", 0, 0, 0 ; 1
+    db "TALL ", 0, 0, 0 ; 2
+    db "WIDE ", 0, 0, 0 ; 3
 
-; 50-Opcode Disassembly Table (6 bytes each: len, 5 ASCII chars)
+; 4 ACCENT names centered in 6-char pill (8-byte stride, null-terminated!)
+AccNameTbl:
+    db " PURE ", 0, 0  ; 0
+    db " HALO ", 0, 0  ; 1
+    db "SHARDS", 0, 0  ; 2
+    db "CREST ", 0, 0  ; 3
+
+; 56-Opcode Disassembly Table (6 bytes each: len, 5 ASCII chars)
 OpMnemTbl:
     db 4, "FWD4 " ; 0
     db 4, "FWD8 " ; 1
@@ -1976,6 +1966,12 @@ OpMnemTbl:
     db 4, "COL7 " ; 47
     db 4, "HALT " ; 48
     db 3, "NOP  " ; 49
+    db 5, "DIAM8" ; 50
+    db 5, "DIA14" ; 51
+    db 5, "STAR8" ; 52
+    db 5, "ITR14" ; 53
+    db 5, "MIRRX" ; 54
+    db 5, "RNG16" ; 55
 
 ; ============================================================================
 ; Relocatable WRAM Routines (copied to $7E:0200 — runs while SuperFX RON=1!)
@@ -2012,24 +2008,21 @@ WramNmiDest:
     bne .nmi_has
     jmp .nmi_done
 .nmi_has:
-    ; ---- L ($0020): Move highlight cursor left across 3 word slots (0<-1<-2) ----
+    ; ---- L ($0020): Move highlight cursor left across 4 slots (0<-1<-2<-3) ----
     and #$0020
     beq .nj_r
     lda !CUR_SLOT
-    bne .nj_ld
-    lda #$0003
-.nj_ld:
     dec a
+    and #$0003
     sta !CUR_SLOT
     lda #$0001 : sta !HUD_DIRTY
 .nj_r:
-    ; ---- R ($0010): Move highlight cursor right across 3 word slots (0->1->2) ----
+    ; ---- R ($0010): Move highlight cursor right across 4 slots (0->1->2->3) ----
     lda !JOY_NEW : and #$0010
     beq .nj_up
-    lda !CUR_SLOT : inc a
-    cmp #$0003 : bcc .nj_rs
-    lda #$0000
-.nj_rs:
+    lda !CUR_SLOT
+    inc a
+    and #$0003
     sta !CUR_SLOT
     lda #$0001 : sta !HUD_DIRTY
 .nj_up:
@@ -2037,25 +2030,25 @@ WramNmiDest:
     lda !JOY_NEW : and #$0800
     beq .nj_down
     lda !CUR_SLOT
-    beq .up_st
-    cmp #$0001
-    beq .up_mn
-    ; Slot 2: WITH (0..9)
-    lda !PEND_WITH : bne .up_w0 : lda.w #10
-.up_w0:
-    dec a : sta !PEND_WITH
+    beq .up_s0
+    cmp #$0001 : beq .up_s1
+    cmp #$0002 : beq .up_s2
+    ; Slot 3: ACCENT (0..3)
+    lda !PEND_ACC : dec a : and #$0003 : sta !PEND_ACC
     bra .up_done
-.up_st:
-    ; Slot 0: STYLE (0..3)
-    lda !PEND_STYLE : bne .up_s0 : lda.w #4
 .up_s0:
-    dec a : sta !PEND_STYLE
+    ; Slot 0: SUBJECT (0..9)
+    lda !PEND_SUBJ : bne .up_su0 : lda.w #10
+.up_su0:
+    dec a : sta !PEND_SUBJ
     bra .up_done
-.up_mn:
-    ; Slot 1: MAIN (0..5)
-    lda !PEND_MAIN : bne .up_m0 : lda.w #6
-.up_m0:
-    dec a : sta !PEND_MAIN
+.up_s1:
+    ; Slot 1: ELEMENT (0..7)
+    lda !PEND_ELEM : dec a : and #$0007 : sta !PEND_ELEM
+    bra .up_done
+.up_s2:
+    ; Slot 2: FORM (0..3)
+    lda !PEND_FORM : dec a : and #$0003 : sta !PEND_FORM
 .up_done:
     lda #$0001 : sta !HUD_DIRTY
 .nj_down:
@@ -2063,32 +2056,30 @@ WramNmiDest:
     lda !JOY_NEW : and #$0400
     beq .nj_sel
     lda !CUR_SLOT
-    beq .dn_st
-    cmp #$0001
-    beq .dn_mn
-    ; Slot 2: WITH (0..9)
-    lda !PEND_WITH : inc a
-    cmp.w #10 : bcc .dn_ws : lda #$0000
-.dn_ws:
-    sta !PEND_WITH
+    beq .dn_s0
+    cmp #$0001 : beq .dn_s1
+    cmp #$0002 : beq .dn_s2
+    ; Slot 3: ACCENT (0..3)
+    lda !PEND_ACC : inc a : and #$0003 : sta !PEND_ACC
     bra .dn_done
-.dn_st:
-    ; Slot 0: STYLE (0..3)
-    lda !PEND_STYLE : inc a
-    cmp.w #4 : bcc .dn_ss : lda #$0000
-.dn_ss:
-    sta !PEND_STYLE
+.dn_s0:
+    ; Slot 0: SUBJECT (0..9)
+    lda !PEND_SUBJ : inc a
+    cmp.w #10 : bcc .dn_su0 : lda #$0000
+.dn_su0:
+    sta !PEND_SUBJ
     bra .dn_done
-.dn_mn:
-    ; Slot 1: MAIN (0..5)
-    lda !PEND_MAIN : inc a
-    cmp.w #6 : bcc .dn_ms : lda #$0000
-.dn_ms:
-    sta !PEND_MAIN
+.dn_s1:
+    ; Slot 1: ELEMENT (0..7)
+    lda !PEND_ELEM : inc a : and #$0007 : sta !PEND_ELEM
+    bra .dn_done
+.dn_s2:
+    ; Slot 2: FORM (0..3)
+    lda !PEND_FORM : inc a : and #$0003 : sta !PEND_FORM
 .dn_done:
     lda #$0001 : sta !HUD_DIRTY
 .nj_sel:
-    ; ---- SELECT ($2000): Jump straight to next held-out [OOD] showcase mashup! ----
+    ; ---- SELECT ($2000): Jump straight to next held-out [OOD] true fusion! ----
     lda !JOY_NEW : and #$2000
     beq .nj_right
     lda !SHOW_IDX : inc a
@@ -2102,22 +2093,20 @@ WramNmiDest:
     rep #$20
     and #$00FF
     sta !PEND_SEED
-    sep #$20
-    lda !OOD_SHOW_RAM,x
-    rep #$20
-    and #$00FF
+    lda !SHOW_IDX
+    asl
+    tax
+    lda !OOD_SHOW_RAM,x      ; uint16 LE prompt_idx (0..1279)
     sta !PEND_PROMPT
-    ; Fast division-free decode prompt_idx (0..239) -> (style, main, with) in WRAM!
-    stz !PEND_STYLE
-    stz !PEND_MAIN
-.sel_d1:
-    cmp.w #60 : bcc .sel_d2
-    sec : sbc.w #60 : inc !PEND_STYLE : bra .sel_d1
-.sel_d2:
-    cmp.w #10 : bcc .sel_d3
-    sec : sbc.w #10 : inc !PEND_MAIN : bra .sel_d2
-.sel_d3:
-    sta !PEND_WITH
+    ; Pure shift/mask decode in WRAM: acc=idx&3, form=(idx>>2)&3, elem=(idx>>4)&7, subj=idx>>7
+    pha
+    and #$0003 : sta !PEND_ACC
+    pla : lsr : lsr : pha
+    and #$0003 : sta !PEND_FORM
+    pla : lsr : lsr : pha
+    and #$0007 : sta !PEND_ELEM
+    pla : lsr : lsr : lsr
+    sta !PEND_SUBJ
     lda #$0001 : sta !REGEN_REQ : sta !HUD_DIRTY
 .nj_right:
     ; ---- Right ($0100): seed += 1 & regenerate! ----
@@ -2132,15 +2121,16 @@ WramNmiDest:
     dec !PEND_SEED
     lda #$0001 : sta !REGEN_REQ : sta !HUD_DIRTY
 .nj_a:
-    ; ---- A ($0080): Generate composed prompt (or seed + 1 if unchanged)! ----
+    ; ---- A ($0080): Generate composed fusion (or seed + 1 if unchanged)! ----
     lda !JOY_NEW : and #$0080
     beq .nj_x
     lda !REGEN_REQ
-    bne .a_go                ; already regenerating a new selection
-    lda !PEND_STYLE : cmp !TEL_STYLE : bne .a_go
-    lda !PEND_MAIN  : cmp !TEL_MAIN  : bne .a_go
-    lda !PEND_WITH  : cmp !TEL_WITH  : bne .a_go
-    inc !PEND_SEED           ; unchanged prompt -> fresh seed + 1!
+    bne .a_go
+    lda !PEND_SUBJ : cmp !TEL_SUBJ : bne .a_go
+    lda !PEND_ELEM : cmp !TEL_ELEM : bne .a_go
+    lda !PEND_FORM : cmp !TEL_FORM : bne .a_go
+    lda !PEND_ACC  : cmp !TEL_ACC  : bne .a_go
+    inc !PEND_SEED           ; unchanged fusion -> fresh seed + 1!
 .a_go:
     lda #$0001 : sta !REGEN_REQ : sta !HUD_DIRTY
 .nj_x:
@@ -2154,7 +2144,7 @@ WramNmiDest:
     lda !JOY_NEW : and #$4000
     beq .nj_st
     lda !TEL_STATE
-    beq .nj_st               ; ignore during LLM generation
+    beq .nj_st
     lda #$0001 : sta !REDRAW_REQ
 .nj_st:
     ; ---- START ($1000): Toggle step-by-step animation [ANM] vs instant [FST] ----
@@ -2187,12 +2177,12 @@ WramRunGsuDest:
 base off
 WramCodeEnd:
 
-; Include 4bpp HUD font + chrome + 8-dir OBJ turtle cursor sprites (6,912 B)
+; Include 4bpp HUD font + chrome + 8-dir OBJ turtle cursor sprites + 8bpp BG1 panels (8,704 B)
 HudAssetsData:
     incbin "../out/hud_assets.bin"
 
 ; ============================================================================
-; Bank $01: SuperFX GSU-2 Live Turtle / Vector Engine ($01:8000..$01:91FF)
+; Bank $01: SuperFX GSU-2 True Fusion Turtle Engine ($01:8000..$01:95FF)
 ; ============================================================================
 incsrc "gsu_turtle.asm"
 

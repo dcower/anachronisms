@@ -1,27 +1,27 @@
 ; ============================================================================
-; SNES SuperFX (GSU-2 @ 21.47 MHz) Compositional Turtle / Vector Engine (TRTL v2)
+; SNES SuperFX (GSU-2 @ 21.47 MHz) True Conceptual Fusion Turtle Engine (TRTL v3)
 ; ============================================================================
 ; Implements snes-ai-turtle/ml/SPEC.md bit-for-bit on genuine 1993 SuperFX
-; GSU-2 hardware in ONE single ROM bank (ROMB = $41, 45,474 B) and 64 KB SRAM:
+; GSU-2 hardware in ONE single ROM bank (ROMB = $41, 46,904 B) and 64 KB SRAM:
 ;
 ;   V_CMD = 0: Engine A LLM Init (zero h[3][96], Galois LFSR from prompt_idx,
-;              start 3-token prompt prefill: STYLE -> MAIN -> WITH)
-;   V_CMD = 1: Engine A LLM Step (prefill STYLE/MAIN or generate 1 opcode via
-;              3-layer 1.58-bit MinGRU + ReLU FFN + Top-8 UMULT+HIB sampler)
+;              start 4-token prefill: SUBJECT -> ELEMENT -> FORM -> ACCENT)
+;   V_CMD = 1: Engine A LLM Step (prefill SUBJ/ELEM/FORM or generate 1 opcode
+;              via 3-layer 1.58-bit MinGRU + ReLU FFN + Top-8 sampler, M_out=56)
 ;   V_CMD = 2: Engine B VM Init (clear 160x128 Mode 3 FB to color 7 via PLOT,
-;              init Q10.6 turtle at (80,64) heading UP, stack/loop reset)
+;              init Q10.6 turtle at (80,64) heading UP, mirror_x=0, stack/loop=0)
 ;   V_CMD = 3: Engine B VM Step (execute up to V_BUDGET ops or 1 draw primitive
-;              of the 50-opcode Turtle/Vector ISA up to MAX_VM_STEPS = 640!)
+;              of the 56-opcode Turtle/Vector ISA up to MAX_VM_STEPS = 640!)
 ; ============================================================================
 
 ; ---- Cart SRAM Mailbox ($70:0000..$70:001F, RAMBR = $00) ----
 !V_CMD        = $0000    ; 0=LLM_INIT, 1=LLM_STEP, 2=VM_INIT, 3=VM_STEP
-!V_PROMPT     = $0002    ; uint16 prompt_idx = (style*6 + main)*10 + with (0..239)
+!V_PROMPT     = $0002    ; uint16 prompt_idx = (((subj*8+elem)*4+form)*4+acc) (0..1279)
 !V_SEED       = $0004    ; uint16 seed (0..65535)
 !V_BUDGET     = $0006    ; uint16 ops budget; bit 15 ($8000) = stop after 1 draw op
 !V_STEP       = $0008    ; uint16 current LLM token step (0..64)
-!V_CUR_TOK    = $000A    ; uint16 current LLM input token (0..69)
-!V_LAST_TOK   = $000C    ; uint16 last emitted LLM token (0..49)
+!V_CUR_TOK    = $000A    ; uint16 current LLM input token (0..81)
+!V_LAST_TOK   = $000C    ; uint16 last emitted LLM token (0..55)
 !V_RNG        = $000E    ; uint16 Galois LFSR state
 !V_PROG_LEN   = $0010    ; uint16 generated program length (0..64)
 !V_LLM_DONE   = $0012    ; uint16 0=generating, 1=HALT emitted
@@ -50,7 +50,7 @@
 !V_SUM_W      = $003C
 !V_THRESH     = $003E
 
-; ---- Engine B Persistent State & Primitive Scratch ($0040..$006A) ----
+; ---- Engine B Persistent State & Primitive Scratch ($0040..$0076) ----
 !V_X_FP       = $0040    ; int16 Q10.6 turtle X (home = 5120)
 !V_Y_FP       = $0042    ; int16 Q10.6 turtle Y (home = 4096)
 !V_COL_IDX    = $0044    ; uint16 0..7 (plots CGRAM 8 + col_idx)
@@ -58,7 +58,7 @@
 !V_LOOP_ACT   = $0048    ; uint16 0 or 1
 !V_LOOP_PC    = $004A    ; uint16 loop body start PC
 !V_LOOP_REM   = $004C    ; uint16 remaining iterations
-!V_LAST_OP    = $004E    ; uint16 last executed opcode (0..49) for HUD
+!V_LAST_OP    = $004E    ; uint16 last executed opcode (0..55) for HUD
 !V_LAST_PC    = $0050    ; uint16 PC of last executed opcode for HUD highlight
 !V_OPS_LEFT   = $0052    ; uint16 remaining ops in current VM_STEP call
 !V_STOP_DRAW  = $0054    ; uint16 1 = stop after 1 visible draw op
@@ -68,14 +68,19 @@
 !V_TMP_B      = $005C    ; scratch y1 / cy / x1
 !V_TMP_C      = $005E    ; scratch r / h / row
 !V_TMP_D      = $0060    ; scratch y / y_end
-!V_VM_RET     = $0062    ; saved return PC for GsuHline
-!V_STYLE      = $0064    ; uint16 style_id (0..3 -> tok 50..53)
-!V_MAIN       = $0066    ; uint16 main_id (0..5 -> tok 54..59)
-!V_WITH       = $0068    ; uint16 with_id (0..9 -> tok 60..69)
-!V_PHASE      = $006A    ; uint16 0=prefill STYLE, 1=prefill MAIN, 2=gen from WITH
+!V_VM_RET     = $0062    ; saved return PC
+!V_SUBJ       = $0064    ; uint16 subj_id (0..9 -> tok 56..65)
+!V_ELEM       = $0066    ; uint16 elem_id (0..7 -> tok 66..73)
+!V_FORM       = $0068    ; uint16 form_id (0..3 -> tok 74..77)
+!V_ACC        = $006A    ; uint16 acc_id  (0..3 -> tok 78..81)
+!V_PHASE      = $006C    ; uint16 0=SUBJ, 1=ELEM, 2=FORM, 3=gen from ACC
+!V_MIRROR_X   = $006E    ; uint16 0 or 1 (horizontal mirror around x=80: 160-x)
+!V_TMP_E      = $0070    ; scratch mirror pass flag for hline
+!V_HL_X0      = $0072    ; saved unclipped x0 for mirrored hline
+!V_HL_X1      = $0074    ; saved unclipped x1 for mirrored hline
 
 ; ---- Cart SRAM Buffers ($70:0100..$70:54FF) ----
-!PROG_BUF     = $0100    ; 64 B: generated turtle bytecode (0..49)
+!PROG_BUF     = $0100    ; 64 B: generated turtle bytecode (0..55)
 !VM_STACK     = $0140    ; 32 B: 4 x 8B (x_fp, y_fp, ang, col_idx)
 !LLM_H        = $0200    ; 288 B: h[3][96] int8 ($0200, $0260, $02C0)
 !LLM_X        = $0320    ; 96 B:  x[96] int8
@@ -87,22 +92,22 @@
 !TOP_IDX      = $5460    ; 16 B:  8 x int16 top-k token indices
 !TOP_VAL      = $5470    ; 16 B:  8 x int16 top-k logit values
 !TOP_W        = $5480    ; 16 B:  8 x int16 top-k exp weights
-!LLM_LOGITS   = $54C0    ; 50 B:  logits[50] int8
+!LLM_LOGITS   = $54C0    ; 56 B:  logits[56] int8
 
-; ---- Bank $41 TRTL v2 Fixed Offsets (SPEC.md §6.2) ----
+; ---- Bank $41 TRTL v3 Fixed Offsets (SPEC.md §6.2) ----
 !TRTL_BANK    = $41
 !OFF_SIGMOID  = $0100    ; 256 B uint8
 !OFF_TANH     = $0200    ; 256 B int8
 !OFF_EXP      = $0300    ; 256 B uint8
 !OFF_DX_Q6    = $0400    ; 24 B int8
 !OFF_DY_Q6    = $0418    ; 24 B int8
-!OFF_PALETTES = $0430    ; 128 B (4 x 16 uint16 LE BGR555)
-!OFF_OOD_MASK = $04B0    ; 30 B (240-bit LSB-first OOD bitmap)
-!OFF_OOD_SHOW = $04D0    ; 16 B (0xFF-terminated showcase prompt_idx list)
-!OFF_OOD_SEED = $04E0    ; 16 B (uint8 recommended showcase seed)
-!OFF_EMB      = $0500    ; 6,720 B int8 (70 x 96)
-!OFF_LAYERS   = $2000    ; 36,030 B (3 x 12,010 B)
-!OFF_LM_HEAD  = $ACBE    ; 1,252 B (50 x 96 ternary block)
+!OFF_PALETTES = $0430    ; 256 B (8 x 16 uint16 LE BGR555)
+!OFF_OOD_MASK = $0530    ; 160 B (1,280-bit LSB-first OOD bitmap)
+!OFF_OOD_SHOW = $05D0    ; 32 B (16 x uint16 LE showcase prompt_idx, $FFFF-term)
+!OFF_OOD_SEED = $05F0    ; 16 B (uint8 recommended showcase seed)
+!OFF_EMB      = $0600    ; 7,872 B int8 (82 x 96)
+!OFF_LAYERS   = $2500    ; 36,030 B (3 x 12,010 B)
+!OFF_LM_HEAD  = $B1BE    ; 1,402 B (56 x 96 ternary block)
 
 macro gsu_call(target)
     iwt r11, #?ret
@@ -123,7 +128,7 @@ GsuEntry:
     ibt r0, #$00
     ramb                     ; RAMBR = $00 (64 KB single-bank SRAM)
     ibt r0, #!TRTL_BANK
-    romb                     ; ROMBR = $41 (entire TRTL v1 binary!)
+    romb                     ; ROMBR = $41 (entire TRTL v3 binary!)
     ibt r0, #$01
     cmode                    ; POR = $01 (plot color 0 normally)
 
@@ -166,9 +171,9 @@ GsuLlmInit:
 .rng_ok:
     sms (!V_RNG), r0
 
-    ; 3. Start 3-token prefill: phase=0, cur_tok = 50 + style_id, step = 0
-    lms r0, (!V_STYLE)
-    iwt r1, #50
+    ; 3. Start 4-token prefill: phase=0, cur_tok = 56 + subj_id, step = 0
+    lms r0, (!V_SUBJ)
+    ibt r1, #56
     add r1
     sms (!V_CUR_TOK), r0
     sub r0
@@ -201,7 +206,7 @@ GsuVmInit:
     nop
     rpix                     ; flush final 8px plot cache!
 
-    ; 2. Reset Turtle VM state to HOME (80<<6, 64<<6), ang=0, col=0
+    ; 2. Reset Turtle VM state to HOME (80<<6, 64<<6), ang=0, col=0, mirror_x=0
     iwt r0, #5120            ; 80 << 6
     sms (!V_X_FP), r0
     iwt r0, #4096            ; 64 << 6
@@ -213,6 +218,7 @@ GsuVmInit:
     sub r0
     sms (!V_TURTLE_ANG), r0
     sms (!V_COL_IDX), r0
+    sms (!V_MIRROR_X), r0
     sms (!V_SP), r0
     sms (!V_LOOP_ACT), r0
     sms (!V_LOOP_PC), r0
@@ -228,15 +234,15 @@ GsuVmInit:
 GsuBlock0End:
 
 ; ============================================================================
-; BLOCK 1 ($01:8200): Engine A LLM Step Orchestrator (1 token per call!)
+; BLOCK 1 ($01:8200): Engine A LLM Step Orchestrator (4-Slot Prefill + 1 Tok)
 ; ============================================================================
 org $018200
 GsuBlock1Start:
 GsuLlmStep:
     cache
-    ; Check forced HALT at phase == 2 and step == 63 (SPEC.md §5: no forward or rng!)
+    ; Check forced HALT at phase == 3 and step == 63 (SPEC.md §5: no forward or rng!)
     lms r0, (!V_PHASE)
-    ibt r1, #2
+    ibt r1, #3
     cmp r1
     bne .run_fwd
     nop
@@ -368,35 +374,51 @@ GsuLlmStep:
     nop
 
 .do_lm_head:
-    ; Check 3-token prompt prefill phase (0=STYLE done -> MAIN, 1=MAIN done -> WITH, 2=gen!)
+    ; Check 4-token prompt prefill phase:
+    ;   0 = SUBJ done -> load ELEM (66 + elem), phase = 1, stop
+    ;   1 = ELEM done -> load FORM (74 + form), phase = 2, stop
+    ;   2 = FORM done -> load ACC  (78 + acc),  phase = 3, stop
+    ;   3 = generation step -> run LM_HEAD (M=56) + Top-8 sampler!
     lms r0, (!V_PHASE)
     moves r0, r0
     bne .chk_ph1
     nop
     ibt r0, #1
     sms (!V_PHASE), r0
-    lms r0, (!V_MAIN)
-    ibt r1, #54
+    lms r0, (!V_ELEM)
+    ibt r1, #66
     add r1
     sms (!V_CUR_TOK), r0
     stop
     nop
 .chk_ph1:
     dec r0
-    bne .run_lm_head
+    bne .chk_ph2
     nop
     ibt r0, #2
     sms (!V_PHASE), r0
-    lms r0, (!V_WITH)
-    ibt r1, #60
+    lms r0, (!V_FORM)
+    ibt r1, #74
+    add r1
+    sms (!V_CUR_TOK), r0
+    stop
+    nop
+.chk_ph2:
+    dec r0
+    bne .run_lm_head
+    nop
+    ibt r0, #3
+    sms (!V_PHASE), r0
+    lms r0, (!V_ACC)
+    ibt r1, #78
     add r1
     sms (!V_CUR_TOK), r0
     stop
     nop
 
 .run_lm_head:
-    ; 3. logits[0..49] = LM_HEAD(x) (M=50, mode=0 plain)
-    ibt r0, #50
+    ; 3. logits[0..55] = LM_HEAD(x) (M=56, mode=0 plain)
+    ibt r0, #56
     sms (!V_M_ROWS), r0
     iwt r0, #!OFF_LM_HEAD
     sms (!V_WPTR), r0
@@ -611,7 +633,7 @@ GsuMinGruCombine:
 GsuBlock3End:
 
 ; ============================================================================
-; BLOCK 4 ($01:8800): Top-8 Division-Free Sampler (M_out=50, min_len=16)
+; BLOCK 4 ($01:8800): Top-8 Division-Free Sampler (M_out=56, min_len=16)
 ; ============================================================================
 org $018800
 GsuBlock4Start:
@@ -645,7 +667,7 @@ GsuSampleTop8:
     loop
     inc r2
 
-    ; 3. Insert v = 0..49 into descending Top-8 (strict >)
+    ; 3. Insert v = 0..55 into descending Top-8 (strict >)
     sub r0
     sms (!V_V_IDX), r0
 .v_lp:
@@ -714,7 +736,7 @@ GsuSampleTop8:
     lms r0, (!V_V_IDX)
     inc r0
     sms (!V_V_IDX), r0
-    ibt r1, #50
+    ibt r1, #56              ; M_out = 56!
     cmp r1
     bne .v_lp
     nop
@@ -784,7 +806,7 @@ GsuSampleTop8:
     nop
     dec r2 : dec r2
 .picked:
-    ldw (r2)                 ; r0 = next_tok (0..49)
+    ldw (r2)                 ; r0 = next_tok (0..55)
     move r4, r0
 
     ; 8. Append next_tok to PROG_BUF[step], update step/prog_len/cur_tok/done
@@ -810,7 +832,7 @@ GsuSampleTop8:
 GsuBlock4End:
 
 ; ============================================================================
-; BLOCK 5 ($01:8A00): Engine B Turtle VM Step Loop & Control/Turn/Stack Ops
+; BLOCK 5 ($01:8A00): Engine B Turtle VM Step Loop & 56-Opcode Dispatch
 ; ============================================================================
 org $018A00
 GsuBlock5Start:
@@ -884,7 +906,7 @@ GsuVmStepLoop:
     lob
     sms (!V_CUR_OP), r0
     sms (!V_LAST_OP), r0
-    move r4, r0              ; r4 = opcode (0..49)
+    move r4, r0              ; r4 = opcode (0..55)
 
     ; Advance PC, VM_STEPS, decrement OPS_LEFT
     inc r2
@@ -896,7 +918,7 @@ GsuVmStepLoop:
     dec r0
     sms (!V_OPS_LEFT), r0
 
-    ; ---- Dispatch opcode r4 (0..49) ----
+    ; ---- Dispatch opcode r4 (0..55) ----
     ibt r1, #9
     from r4 : cmp r1
     blt .go_move             ; 0..8: FWD_4..32, JMP_4..24
@@ -923,20 +945,40 @@ GsuVmStepLoop:
     nop
     beq .vm_set_done         ; 48: HALT
     nop
-    iwt r15, #GsuVmStepLoop  ; 49: NOP
+    ibt r1, #49
+    from r4 : cmp r1
+    beq .go_loop             ; 49: NOP
     nop
-
+    ibt r1, #54
+    from r4 : cmp r1
+    blt .go_newgeo           ; 50..53: DIAM_8, DIAM_14, STAR_8, INV_TRI_14
+    nop
+    beq .do_mirror           ; 54: MIRROR_X
+    nop
+    ; 55: RING_16 -> handled in GsuVmCirc (double-thick r=16 & r=15!)
+.go_circ:
+    iwt r15, #GsuVmCirc
+    nop
 .go_move:
     iwt r15, #GsuVmMove
     nop
 .go_ctrl:
     iwt r15, #GsuVmCtrl
     nop
-.go_circ:
-    iwt r15, #GsuVmCirc
-    nop
 .go_filled:
     iwt r15, #GsuVmFilled
+    nop
+.go_newgeo:
+    iwt r15, #GsuVmNewGeo
+    nop
+
+.do_mirror:
+    lms r0, (!V_MIRROR_X)
+    ibt r1, #1
+    xor r1
+    sms (!V_MIRROR_X), r0
+.go_loop:
+    iwt r15, #GsuVmStepLoop
     nop
 
 .do_col:
@@ -965,7 +1007,7 @@ GsuVmStepLoop:
 GsuBlock5End:
 
 ; ============================================================================
-; BLOCK 6 ($01:8C00): FWD_4..32 / JMP_4..24 + Exact Integer Bresenham Line
+; BLOCK 6 ($01:8C00): FWD_4..32 / JMP_4..24 + Clipped/Mirrored Bresenham Line
 ; ============================================================================
 org $018C00
 GsuBlock6Start:
@@ -1058,7 +1100,6 @@ GsuVmMove:
     bpl .sx_pos
     nop
 .sx_neg:
-    ; x1 <= x0 -> sx = -1, dx = -(x1 - x0)
     iwt r8, #-1
     not : inc r0
     move r6, r0              ; r6 = dx (>= 0)
@@ -1077,7 +1118,6 @@ GsuVmMove:
     bpl .sy_pos
     nop
 .sy_neg:
-    ; y1 <= y0 -> sy = -1, dy = y1 - y0 (already <= 0!)
     iwt r9, #-1
     move r7, r0              ; r7 = dy (<= 0)
     bra .line_go
@@ -1091,16 +1131,28 @@ GsuVmMove:
     from r6 : to r5 : add r7 ; r5 = err = dx + dy
     iwt r10, #160
     iwt r11, #128
+    lms r12, (!V_MIRROR_X)   ; cache mirror_x in R12!
 
 .ln_lp:
-    ; Clipped hardware PLOT at (r3, r4)
-    from r3 : cmp r10
-    bcs .ln_skip
-    nop
+    ; Clipped hardware PLOT at (r3, r4) + optional MIRROR_X at (160 - r3, r4)
     from r4 : cmp r11
     bcs .ln_skip
     nop
+    from r3 : cmp r10
+    bcs .ln_mir
+    nop
     move r1, r3
+    move r2, r4
+    plot
+.ln_mir:
+    moves r12, r12
+    beq .ln_skip
+    nop
+    from r10 : sub r3        ; r0 = 160 - r3
+    cmp r10
+    bcs .ln_skip
+    nop
+    move r1, r0
     move r2, r4
     plot
 .ln_skip:
@@ -1138,17 +1190,13 @@ GsuVmMove:
 GsuBlock6End:
 
 ; ============================================================================
-; BLOCK 7 ($01:8E00): CIRC_6, CIRC_12, CIRC_20 (Exact Integer Midpoint Circle)
+; BLOCK 7 ($01:8E00): CIRC_6, CIRC_12, CIRC_20 & RING_16 (r=16 + r=15)
 ; ============================================================================
-macro plot_xy_clip()
-    from r1 : cmp r10
-    bcs ?sk
+macro call_cp()
+    iwt r11, #?ret
+    iwt r15, #.circ_plot
     nop
-    from r2 : cmp r11
-    bcs ?sk
-    nop
-    plot
-?sk:
+?ret:
 endmacro
 
 org $018E00
@@ -1162,8 +1210,19 @@ GsuVmCirc:
     add r1
     color
 
-    ; r = {6, 12, 20}[op - 24]
+    ; Dispatch CIRC_6 (24), CIRC_12 (25), CIRC_20 (26), RING_16 (55 -> r=16 then r=15!)
+    sub r0
+    move r12, r0             ; r12 = 0 (single circle pass)
     lms r0, (!V_CUR_OP)
+    ibt r1, #55
+    cmp r1
+    bne .not_ring
+    nop
+    ibt r3, #16
+    ibt r12, #1              ; r12 = 1 -> second pass with r=15!
+    bra .cr_go
+    nop
+.not_ring:
     ibt r1, #24
     sub r1
     beq .cr6
@@ -1181,7 +1240,7 @@ GsuVmCirc:
     ibt r3, #12
 
 .cr_go:
-    ; cx -> r6, cy -> r7
+    ; cx -> r6, cy -> r7, mirror_x -> r8, 128 -> r9, 160 -> r10
     lms r0, (!V_X_FP)
     iwt r1, #32 : add r1
     asr : asr : asr : asr : asr : asr
@@ -1190,30 +1249,32 @@ GsuVmCirc:
     iwt r1, #32 : add r1
     asr : asr : asr : asr : asr : asr
     move r7, r0
+    lms r8, (!V_MIRROR_X)
+    iwt r9, #128
+    iwt r10, #160
 
+.cr_pass:
     ; x = r (r3), y = 0 (r4), err = 1 - r (r5)
     sub r0 : move r4, r0
     ibt r0, #1
     to r5 : sub r3
-    iwt r10, #160
-    iwt r11, #128
 
 .c_lp:
     from r3 : cmp r4         ; while x >= y
     bge .c_body
     nop
-    iwt r15, #.c_done
+    iwt r15, #.c_pass_done
     nop
 .c_body:
     ; 8 octants: (cx±x, cy±y), (cx±y, cy±x)
-    from r6 : to r1 : add r3 : from r7 : to r2 : add r4 : %plot_xy_clip()
-    from r6 : to r1 : sub r3 : from r7 : to r2 : add r4 : %plot_xy_clip()
-    from r6 : to r1 : add r3 : from r7 : to r2 : sub r4 : %plot_xy_clip()
-    from r6 : to r1 : sub r3 : from r7 : to r2 : sub r4 : %plot_xy_clip()
-    from r6 : to r1 : add r4 : from r7 : to r2 : add r3 : %plot_xy_clip()
-    from r6 : to r1 : sub r4 : from r7 : to r2 : add r3 : %plot_xy_clip()
-    from r6 : to r1 : add r4 : from r7 : to r2 : sub r3 : %plot_xy_clip()
-    from r6 : to r1 : sub r4 : from r7 : to r2 : sub r3 : %plot_xy_clip()
+    from r6 : to r1 : add r3 : from r7 : to r2 : add r4 : %call_cp()
+    from r6 : to r1 : sub r3 : from r7 : to r2 : add r4 : %call_cp()
+    from r6 : to r1 : add r3 : from r7 : to r2 : sub r4 : %call_cp()
+    from r6 : to r1 : sub r3 : from r7 : to r2 : sub r4 : %call_cp()
+    from r6 : to r1 : add r4 : from r7 : to r2 : add r3 : %call_cp()
+    from r6 : to r1 : sub r4 : from r7 : to r2 : add r3 : %call_cp()
+    from r6 : to r1 : add r4 : from r7 : to r2 : sub r3 : %call_cp()
+    from r6 : to r1 : sub r4 : from r7 : to r2 : sub r3 : %call_cp()
 
     ; y += 1; if err < 0: err += (y<<1)+1 else: x -= 1; err += ((y-x)<<1)+1
     inc r4
@@ -1234,13 +1295,46 @@ GsuVmCirc:
     iwt r15, #.c_lp
     nop
 
+.c_pass_done:
+    moves r12, r12
+    beq .c_done
+    nop
+    sub r0 : move r12, r0
+    ibt r3, #15
+    iwt r15, #.cr_pass
+    nop
+
 .c_done:
     iwt r15, #GsuVmStepLoop
+    nop
+
+; Local clipped + mirrored pixel plot: inputs r1=x, r2=y; uses r0, r13; returns r11
+.circ_plot:
+    from r2 : cmp r9
+    bcs .cp_ret
+    nop
+    move r13, r1             ; save original x before PLOT auto-increments r1!
+    from r1 : cmp r10
+    bcs .cp_mir
+    nop
+    plot
+.cp_mir:
+    moves r8, r8
+    beq .cp_ret
+    nop
+    from r10 : sub r13       ; r0 = 160 - orig_x
+    cmp r10
+    bcs .cp_ret
+    nop
+    move r1, r0
+    plot
+.cp_ret:
+    jmp r11
     nop
 GsuBlock7End:
 
 ; ============================================================================
-; BLOCK 8 ($01:9000): DISC_4/8/14, RECT_12/20/32, TRI_14/24 + Fast Hline
+; BLOCK 8 ($01:9000): DISC_4/8/14, RECT_12/20/32, TRI_14/24 + Mirrored Hline
 ; ============================================================================
 macro call_hl()
     iwt r11, #?ret
@@ -1307,7 +1401,6 @@ GsuVmFilled:
 .dr8:
     ibt r3, #8
 .dr_go:
-    ; Use V_TMP_A=x, V_TMP_B=y, V_TMP_C=err (since GsuHline uses r3, r4, r2!)
     sms (!V_TMP_A), r3
     sub r0 : sms (!V_TMP_B), r0
     ibt r0, #1 : sub r3 : sms (!V_TMP_C), r0
@@ -1321,7 +1414,6 @@ GsuVmFilled:
     iwt r15, #.fill_done
     nop
 .d_body:
-    ; 4 horizontal spans: (cx-x..cx+x, cy±y), (cx-y..cx+y, cy±x)
     from r6 : to r3 : sub r5 : from r6 : to r4 : add r5
     from r7 : to r2 : add r10 : %call_hl()
     from r6 : to r3 : sub r5 : from r6 : to r4 : add r5
@@ -1331,7 +1423,6 @@ GsuVmFilled:
     from r6 : to r3 : sub r10 : from r6 : to r4 : add r10
     from r7 : to r2 : sub r5 : %call_hl()
 
-    ; y += 1; midpoint err update
     inc r10
     sms (!V_TMP_B), r10
     lms r0, (!V_TMP_C)
@@ -1370,7 +1461,6 @@ GsuVmFilled:
 .r20:
     ibt r5, #20 : ibt r10, #20
 .r_go:
-    ; x0 = cx - (w>>1), x1 = x0 + w - 1, y = cy - (h>>1), rows = h
     from r5 : asr
     move r1, r0
     from r6 : sub r1
@@ -1424,46 +1514,61 @@ GsuVmFilled:
     iwt r15, #GsuVmStepLoop
     nop
 
-; ---- GsuHline: clipped horizontal span r3=x0 .. r4=x1 at r2=y ----
+; ---- GsuHline: clipped + mirrored horizontal span r3=x0..r4=x1 at r2=y ----
 ; Preserves r2, r5, r6, r7, r8 (=160), r9 (=128), r10! Returns via r11.
 GsuHline:
-    ; if (uint16)y >= 128: return
-    from r2 : cmp r9
+    from r2 : cmp r9         ; (uint16)y >= 128?
     bcs .hl_ret
     nop
-    ; if x1 < x0: return
-    from r4 : cmp r3
+    from r4 : cmp r3         ; x1 < x0?
     blt .hl_ret
     nop
-    ; if x1 < 0: return
-    moves r4, r4
-    bmi .hl_ret
+    lms r0, (!V_MIRROR_X)
+    sms (!V_TMP_E), r0
+    moves r0, r0
+    beq .hl_raw
     nop
-    ; if x0 >= 160: return (signed!)
-    from r3 : cmp r8
-    bge .hl_ret
+    sms (!V_HL_X0), r3
+    sms (!V_HL_X1), r4
+.hl_raw:
+    moves r4, r4             ; x1 < 0?
+    bmi .hl_after
     nop
-    ; xa = max(0, x0)
+    from r3 : cmp r8         ; x0 >= 160 (signed)?
+    bge .hl_after
+    nop
     moves r3, r3
     bpl .hl_xa_ok
     nop
     sub r0 : move r3, r0
 .hl_xa_ok:
-    ; xb = min(159, x1)
     iwt r0, #159
     cmp r4
     bge .hl_xb_ok
     nop
     move r4, r0
 .hl_xb_ok:
-    move r1, r3              ; R1 = xa
+    move r1, r3
     from r4 : sub r3
     inc r0
-    move r12, r0             ; R12 = xb - xa + 1
+    move r12, r0
     move r13, r15
 .hl_lp:
     loop
-    plot                     ; hardware PLOT auto-increments R1!
+    plot
+.hl_after:
+    lms r0, (!V_TMP_E)
+    moves r0, r0
+    beq .hl_ret
+    nop
+    sub r0
+    sms (!V_TMP_E), r0
+    lms r1, (!V_HL_X1)
+    from r8 : to r3 : sub r1 ; mirrored x0 = 160 - x1
+    lms r1, (!V_HL_X0)
+    from r8 : to r4 : sub r1 ; mirrored x1 = 160 - x0
+    bra .hl_raw
+    nop
 .hl_ret:
     jmp r11
     nop
@@ -1672,3 +1777,227 @@ GsuVmCtrl:
     iwt r15, #GsuVmStepLoop
     nop
 GsuBlock9End:
+
+; ============================================================================
+; BLOCK 10 ($01:9400): New TRTL v3 Opcodes: DIAM_8, DIAM_14, STAR_8, INV_TRI_14
+; ============================================================================
+macro call_ng_hl()
+    iwt r11, #?ret
+    iwt r15, #.ng_hline
+    nop
+?ret:
+endmacro
+
+macro call_ng_pt()
+    iwt r11, #?ret
+    iwt r15, #.ng_plot
+    nop
+?ret:
+endmacro
+
+org $019400
+GsuBlock10Start:
+GsuVmNewGeo:
+    cache
+    ibt r0, #1
+    sms (!V_DREW_ANY), r0
+    lms r0, (!V_COL_IDX)
+    ibt r1, #8
+    add r1
+    color
+
+    ; cx -> r6, cy -> r7, 160 -> r8, 128 -> r9
+    lms r0, (!V_X_FP)
+    iwt r1, #32 : add r1
+    asr : asr : asr : asr : asr : asr
+    move r6, r0
+    lms r0, (!V_Y_FP)
+    iwt r1, #32 : add r1
+    asr : asr : asr : asr : asr : asr
+    move r7, r0
+    iwt r8, #160
+    iwt r9, #128
+
+    ; Dispatch: 50=DIAM_8 (r=4), 51=DIAM_14 (r=7), 52=STAR_8, 53=INV_TRI_14
+    lms r0, (!V_CUR_OP)
+    ibt r1, #50
+    sub r1
+    beq .do_d8
+    dec r0
+    beq .do_d14
+    dec r0
+    beq .go_star8
+    nop
+    iwt r15, #.do_inv_tri
+    nop
+.go_star8:
+    iwt r15, #.do_star8
+    nop
+
+; ---- DIAM_8 (r=4) & DIAM_14 (r=7): zero-mult horizontal spans ----
+.do_d8:
+    ibt r10, #4
+    bra .diam_go
+    nop
+.do_d14:
+    ibt r10, #7
+.diam_go:
+    ; Top + middle: y = cy - r .. cy, span = 0 .. r
+    from r7 : to r2 : sub r10
+    sub r0 : move r5, r0
+.dm_up:
+    from r6 : to r3 : sub r5
+    from r6 : to r4 : add r5
+    %call_ng_hl()
+    inc r2
+    inc r5
+    from r10 : cmp r5        ; continue while r5 <= r10 (i.e. r10 >= r5)
+    bge .dm_up
+    nop
+    ; Bottom: y = cy + 1 .. cy + r, span = r - 1 .. 0
+    move r5, r10
+    dec r5
+.dm_dn:
+    from r6 : to r3 : sub r5
+    from r6 : to r4 : add r5
+    %call_ng_hl()
+    inc r2
+    dec r5
+    bpl .dm_dn
+    nop
+    iwt r15, #GsuVmStepLoop
+    nop
+
+; ---- INV_TRI_14 (h=8, y0=cy-4, span = 7..0) ----
+.do_inv_tri:
+    ibt r1, #4
+    from r7 : to r2 : sub r1 ; y = cy - 4
+    ibt r5, #7               ; span = 7 down to 0
+.it_lp:
+    from r6 : to r3 : sub r5
+    from r6 : to r4 : add r5
+    %call_ng_hl()
+    inc r2
+    dec r5
+    bpl .it_lp
+    nop
+    iwt r15, #GsuVmStepLoop
+    nop
+
+; ---- STAR_8: hline(cx-4..cx+4, cy) + vert d=1..4 + diag d=1..2 ----
+.do_star8:
+    ibt r5, #4
+    from r6 : to r3 : sub r5
+    from r6 : to r4 : add r5
+    move r2, r7
+    %call_ng_hl()
+
+    ; Vertical rays d = 1..4: (cx, cy-d), (cx, cy+d)
+    ibt r5, #1
+    ibt r10, #5
+.st_v:
+    move r1, r6 : from r7 : to r2 : sub r5 : %call_ng_pt()
+    move r1, r6 : from r7 : to r2 : add r5 : %call_ng_pt()
+    inc r5
+    from r5 : cmp r10
+    bne .st_v
+    nop
+
+    ; Diagonal rays d = 1..2: (cx±d, cy±d)
+    ibt r5, #1
+    ibt r10, #3
+.st_d:
+    from r6 : to r1 : sub r5 : from r7 : to r2 : sub r5 : %call_ng_pt()
+    from r6 : to r1 : add r5 : from r7 : to r2 : sub r5 : %call_ng_pt()
+    from r6 : to r1 : sub r5 : from r7 : to r2 : add r5 : %call_ng_pt()
+    from r6 : to r1 : add r5 : from r7 : to r2 : add r5 : %call_ng_pt()
+    inc r5
+    from r5 : cmp r10
+    bne .st_d
+    nop
+    iwt r15, #GsuVmStepLoop
+    nop
+
+; Local clipped + mirrored pixel plot (r1=x, r2=y; r8=160, r9=128; returns r11)
+.ng_plot:
+    from r2 : cmp r9
+    bcs .np_ret
+    nop
+    move r13, r1
+    from r1 : cmp r8
+    bcs .np_mir
+    nop
+    plot
+.np_mir:
+    lms r0, (!V_MIRROR_X)
+    moves r0, r0
+    beq .np_ret
+    nop
+    from r8 : sub r13
+    cmp r8
+    bcs .np_ret
+    nop
+    move r1, r0
+    plot
+.np_ret:
+    jmp r11
+    nop
+
+; Local clipped + mirrored horizontal span (r3=x0, r4=x1, r2=y; r8=160, r9=128; returns r11)
+.ng_hline:
+    from r2 : cmp r9
+    bcs .nh_ret
+    nop
+    from r4 : cmp r3
+    blt .nh_ret
+    nop
+    lms r0, (!V_MIRROR_X)
+    sms (!V_TMP_E), r0
+    moves r0, r0
+    beq .nh_raw
+    nop
+    sms (!V_HL_X0), r3
+    sms (!V_HL_X1), r4
+.nh_raw:
+    moves r4, r4
+    bmi .nh_after
+    nop
+    from r3 : cmp r8
+    bge .nh_after
+    nop
+    moves r3, r3
+    bpl .nh_xa
+    nop
+    sub r0 : move r3, r0
+.nh_xa:
+    iwt r0, #159
+    cmp r4
+    bge .nh_xb
+    nop
+    move r4, r0
+.nh_xb:
+    move r1, r3
+    from r4 : sub r3
+    inc r0
+    move r12, r0
+    move r13, r15
+.nh_lp:
+    loop
+    plot
+.nh_after:
+    lms r0, (!V_TMP_E)
+    moves r0, r0
+    beq .nh_ret
+    nop
+    sub r0
+    sms (!V_TMP_E), r0
+    lms r1, (!V_HL_X1)
+    from r8 : to r3 : sub r1
+    lms r1, (!V_HL_X0)
+    from r8 : to r4 : sub r1
+    bra .nh_raw
+    nop
+.nh_ret:
+    jmp r11
+    nop
+GsuBlock10End:
