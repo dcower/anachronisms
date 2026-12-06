@@ -1,0 +1,12 @@
+{
+  "format": "PFDF v1",
+  "architecture": "Patchified DS-AdaRes U-Net (64x64 <-> 32x32x12, ch=16-32-48-96, 10 blks)",
+  "pfdf_bytes": 187720,
+  "pfdf_kb": 183.32,
+  "pfdf_sha256": "ddd862a4798634e367eb0b3f544c99b6647c004f12a0f492cdbd624f1c63dd8a",
+  "strip_tiled_bit_exact": true,
+  "fp32_vs_int8_raw_psnr_db": 24.3,
+  "fp32_vs_int8_raw_ssim": 0.8998,
+  "fp32_vs_snes_mode3_psnr_db": 23.6,
+  "fp32_vs_snes_mode3_ssim": 0.8916
+}

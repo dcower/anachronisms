@@ -1,0 +1,17 @@
+[
+  {
+    "stage": "Stage1-Teacher",
+    "steps": 4000,
+    "elapsed_sec": 1238.0
+  },
+  {
+    "stage": "Stage3A-ReflowFP32",
+    "steps": 3600,
+    "elapsed_sec": 475.1
+  },
+  {
+    "stage": "Stage3B-QAT",
+    "steps": 2200,
+    "elapsed_sec": 368.6
+  }
+]
