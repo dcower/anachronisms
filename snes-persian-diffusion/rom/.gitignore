@@ -1,0 +1,4 @@
+out/*.tmp
+out/*.ppm
+out/*.bin
+out/*.sym
