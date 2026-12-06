@@ -1,0 +1,272 @@
+{
+  "rom_audit": {
+    "title": "SUPERFX ARC SOLVER",
+    "rom_bytes": 131072,
+    "rom_kb": 128,
+    "sram_kb": 64,
+    "map_mode": "0x20",
+    "cart_type": "0x15",
+    "rom_size_code": "0x07",
+    "checksum": "0xC11B",
+    "complement": "0x3EE4",
+    "checksum_valid": true,
+    "gsu2_opcodes": {
+      "CACHE (0x02)": 48,
+      "FMULT (0x9F)": 4,
+      "GETB (0xEF)": 9,
+      "LOOP (0x3C)": 36,
+      "STOP (0x00)": 3076
+    },
+    "icache_blocks_bytes": {
+      "GsuBlock0": 177,
+      "GsuBlock10": 229,
+      "GsuBlock11": 425,
+      "GsuBlock12": 425,
+      "GsuBlock1": 252,
+      "GsuBlock2": 173,
+      "GsuBlock3": 331,
+      "GsuBlock4": 355,
+      "GsuBlock5": 327,
+      "GsuBlock6": 277,
+      "GsuBlock7": 88,
+      "GsuBlock8": 306,
+      "GsuBlock9": 304
+    },
+    "max_icache_bytes": 425
+  },
+  "arcs_file": "arc_llm.bin",
+  "golden_file": "golden_manifest.json",
+  "vm_unit_vectors": {
+    "cases_passed": 81,
+    "cases_total": 81,
+    "cells_exact": 2916
+  },
+  "puzzles": [
+    {
+      "puzzle_idx": 0,
+      "name": "OOD-3OP#01",
+      "solved": true,
+      "tries_used": 3,
+      "best_score": 72,
+      "best_prog": [
+        18,
+        9,
+        11,
+        27
+      ],
+      "best_disasm": "SWAP_1_2 -> GRAV_R -> SHIFT_D -> HALT",
+      "search_vbl": 300,
+      "search_sec": 4.992,
+      "ctx0_sha256": "663bdec2994751717f43ff1ac193a8c86f402ed9329c6f167ea41ec6c88ef112",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 1,
+      "name": "OOD-3OP#02",
+      "solved": true,
+      "tries_used": 1,
+      "best_score": 72,
+      "best_prog": [
+        21,
+        6,
+        12,
+        27
+      ],
+      "best_disasm": "C1_TO_C2 -> GRAV_D -> MIRROR_L2R -> HALT",
+      "search_vbl": 89,
+      "search_sec": 1.481,
+      "ctx0_sha256": "8b500511edc09d5d7293b0c8305625e37c70924cea34e2eaafae31d9206f97b9",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 2,
+      "name": "OOD-3OP#03",
+      "solved": true,
+      "tries_used": 3,
+      "best_score": 72,
+      "best_prog": [
+        17,
+        4,
+        12,
+        27
+      ],
+      "best_disasm": "TILE_2X2 -> FLIP_V -> MIRROR_L2R -> HALT",
+      "search_vbl": 300,
+      "search_sec": 4.992,
+      "ctx0_sha256": "e178161b6495b39fa80b299e4cfcb4d52d24d1f60210abeb28eb8736a60bc04b",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 3,
+      "name": "OOD-3OP#04",
+      "solved": true,
+      "tries_used": 1,
+      "best_score": 72,
+      "best_prog": [
+        15,
+        13,
+        20,
+        27
+      ],
+      "best_disasm": "OUTLINE -> MIRROR_T2B -> SWAP_1_3 -> HALT",
+      "search_vbl": 89,
+      "search_sec": 1.481,
+      "ctx0_sha256": "dd3fc58fda646aca8942edb72b47a83f82b1e6d57a6ad750d8c321cc3e2ee217",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 4,
+      "name": "OOD-3OP#05",
+      "solved": true,
+      "tries_used": 3,
+      "best_score": 72,
+      "best_prog": [
+        16,
+        23,
+        7,
+        27
+      ],
+      "best_disasm": "HOLLOW_INNER -> C3_TO_C1 -> GRAV_U -> HALT",
+      "search_vbl": 300,
+      "search_sec": 4.992,
+      "ctx0_sha256": "713991059ab936c97dace7686ef969fe0988cb01414b004b16d6ca6ef613cc09",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 5,
+      "name": "OOD-3OP#06",
+      "solved": true,
+      "tries_used": 1,
+      "best_score": 72,
+      "best_prog": [
+        22,
+        3,
+        7,
+        27
+      ],
+      "best_disasm": "C2_TO_C3 -> FLIP_H -> GRAV_U -> HALT",
+      "search_vbl": 89,
+      "search_sec": 1.481,
+      "ctx0_sha256": "7b5520a259ac36dc69a7da3c12d9ffba3f44262d443bd1f876421d0dae111174",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 6,
+      "name": "OOD-3OP#07",
+      "solved": true,
+      "tries_used": 3,
+      "best_score": 72,
+      "best_prog": [
+        8,
+        1,
+        18,
+        27
+      ],
+      "best_disasm": "GRAV_L -> ROT180 -> SWAP_1_2 -> HALT",
+      "search_vbl": 300,
+      "search_sec": 4.992,
+      "ctx0_sha256": "8e02fbb6f9009ed2ffe9aadcac914c972a17506b55776b6f5ded4e57b436be54",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 7,
+      "name": "OOD-2OP#08",
+      "solved": true,
+      "tries_used": 1,
+      "best_score": 72,
+      "best_prog": [
+        21,
+        12,
+        27
+      ],
+      "best_disasm": "C1_TO_C2 -> MIRROR_L2R -> HALT",
+      "search_vbl": 59,
+      "search_sec": 0.982,
+      "ctx0_sha256": "cc72b0ed37618f6cae928f365783cb8c8f1572017910b2a3502cdd3070c13131",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 8,
+      "name": "OOD-2OP#09",
+      "solved": true,
+      "tries_used": 3,
+      "best_score": 72,
+      "best_prog": [
+        10,
+        15,
+        27
+      ],
+      "best_disasm": "SHIFT_R -> OUTLINE -> HALT",
+      "search_vbl": 271,
+      "search_sec": 4.509,
+      "ctx0_sha256": "c5dfe41f43747909f2694bd2006ea668e2132b00e76e41bd32462c97fb46f9d4",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 9,
+      "name": "OOD-2OP#10",
+      "solved": true,
+      "tries_used": 1,
+      "best_score": 72,
+      "best_prog": [
+        15,
+        3,
+        27
+      ],
+      "best_disasm": "OUTLINE -> FLIP_H -> HALT",
+      "search_vbl": 59,
+      "search_sec": 0.982,
+      "ctx0_sha256": "f1fa3e60b0319a44b4e4fafff3ec26bbf3acd5a91ff1d935184fb43edeba0eb2",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 10,
+      "name": "OOD-2OP#11",
+      "solved": true,
+      "tries_used": 3,
+      "best_score": 72,
+      "best_prog": [
+        2,
+        8,
+        27
+      ],
+      "best_disasm": "ROT270 -> GRAV_L -> HALT",
+      "search_vbl": 271,
+      "search_sec": 4.509,
+      "ctx0_sha256": "5b0e231086985ee46cbffa63010f5c19f64e28eb1ec4ecf317577ebda0d5fe48",
+      "bsnes_mae": 0.0
+    },
+    {
+      "puzzle_idx": 11,
+      "name": "OOD-2OP#12",
+      "solved": true,
+      "tries_used": 3,
+      "best_score": 72,
+      "best_prog": [
+        18,
+        4,
+        18,
+        6,
+        27
+      ],
+      "best_disasm": "SWAP_1_2 -> FLIP_V -> SWAP_1_2 -> GRAV_D -> HALT",
+      "search_vbl": 212,
+      "search_sec": 3.528,
+      "ctx0_sha256": "6efd46cfdc9bc45ba8fe8ce0824c691c57a91b54d831565dcb18d12e43e4cf3b",
+      "bsnes_mae": 0.0
+    }
+  ],
+  "interactive": {
+    "step_code_exact": true,
+    "custom_edit_exact": true,
+    "custom_solved": true,
+    "custom_tries": 3,
+    "custom_score": 72,
+    "custom_prog": [
+      18,
+      27
+    ],
+    "custom_disasm": "SWAP_1_2 -> HALT",
+    "custom_bsnes_mae": 0.0
+  }
+}
