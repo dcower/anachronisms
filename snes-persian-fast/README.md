@@ -36,6 +36,14 @@ The model (`PCFT` v1, `108,696 B` total binary) runs pure-integer `uint8`/`int8`
 - **`Left` / `Right`**: Step seed `-1` / `+1` (`Up` / `Down`: `±16`)
 - **`START`**: Toggle `AUTO` gallery mode
 
+## Interactive Browser Demo
+
+Open `index.html` over any local static server (e.g. `uv run python -m http.server` from the repository root, then visit `/snes-persian-fast/`) to run the pure-integer JavaScript Turbo GAN directly on `ml/out/persian_fast_snes.bin` and `rom/out/hud_font.bin`:
+
+- **Live Mode 3 Turbo Deck & Gamepad**: Watch the coarse `16×16` preview snap in first (`1.28s` hardware time) and sharpen across 16 horizontal slices into crisp `64×64` Mode 3 (`5.24s` hardware time) in **Live Sweep**, **Instant**, or **Hardware 1× (5.2s)** pace across all 6 coats.
+- **Progressive Reveal Inspector**: Drag the split curtain or scrub slices `0..16` to compare the `16×16` preview directly against the sharpened `64×64` portrait, or pick curated seeds from the quick gallery.
+- **Visual Pipeline & Assembly Walkthrough**: Explore the interactive Depthwise-Separable Conv MAC calculator (`3.1×` speedup), live 16-slice 64 KB SRAM breakdown, side-by-side comparison of all 3 SNES cat engines, and a verbatim `rom/src/gsu_fastgan.asm` assembly walkthrough.
+
 ## Build & Verify
 
 ```bash
