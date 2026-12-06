@@ -1,0 +1,28 @@
+[
+  {
+    "stage": "Stage2-PersianVGG",
+    "step": 2200,
+    "total_steps": 2200,
+    "kimg": 140.8,
+    "l1": 0.1715,
+    "vgg": 0.9173,
+    "prev16": 0.145,
+    "mmd": 0.0214,
+    "adv": 0.0,
+    "coat": 0.0,
+    "elapsed_sec": 339.7
+  },
+  {
+    "stage": "Stage3-QAT",
+    "step": 1000,
+    "total_steps": 1000,
+    "kimg": 64.0,
+    "l1": 0.1785,
+    "vgg": 0.9408,
+    "prev16": 0.1536,
+    "mmd": 0.0208,
+    "adv": 0.0,
+    "coat": 0.0,
+    "elapsed_sec": 97.8
+  }
+]

@@ -1,0 +1,64 @@
+{
+  "architecture": "TurboFast-PersianGAN (PCFT v1: DS-AdaRes + ConvNeXt + 2x2 PixelShuffle)",
+  "z_dim": 32,
+  "w_dim": 64,
+  "map_layers": 3,
+  "num_classes": 7,
+  "channels": [
+    64,
+    32,
+    32,
+    32
+  ],
+  "mids": [
+    0,
+    0,
+    0,
+    32
+  ],
+  "blk_counts": [
+    2,
+    2,
+    1,
+    1
+  ],
+  "n_strips": 16,
+  "params": 66351,
+  "pcft_bytes": 108696,
+  "pcft_kb": 106.15,
+  "pcft_sha256": "e93358e4a977fa11b652b6085fbe6ea8493f47ff0301d1cf138190d8b2de7dff",
+  "prev16_fp32_vs_int8_psnr_db": 33.77,
+  "fp32_vs_int8_raw_psnr_db": 32.98,
+  "fp32_vs_int8_raw_ssim": 0.9913,
+  "fp32_vs_snes_mode3_psnr_db": 30.46,
+  "fp32_vs_snes_mode3_ssim": 0.9703,
+  "strip_tiled_bit_exact": true,
+  "train_history": [
+    {
+      "stage": "Stage2-PersianVGG",
+      "step": 2200,
+      "total_steps": 2200,
+      "kimg": 140.8,
+      "l1": 0.1715,
+      "vgg": 0.9173,
+      "prev16": 0.145,
+      "mmd": 0.0214,
+      "adv": 0.0,
+      "coat": 0.0,
+      "elapsed_sec": 339.7
+    },
+    {
+      "stage": "Stage3-QAT",
+      "step": 1000,
+      "total_steps": 1000,
+      "kimg": 64.0,
+      "l1": 0.1785,
+      "vgg": 0.9408,
+      "prev16": 0.1536,
+      "mmd": 0.0208,
+      "adv": 0.0,
+      "coat": 0.0,
+      "elapsed_sec": 97.8
+    }
+  ]
+}
