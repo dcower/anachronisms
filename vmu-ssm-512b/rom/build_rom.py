@@ -11,7 +11,7 @@ from pathlib import Path
 from vmu_emu import calc_vms_crc16, validate_vms_header
 
 ROM_DIR = Path(__file__).resolve().parent
-WEIGHTS_OFFSET = 0x2000
+WEIGHTS_OFFSET = 0x1800
 MAX_ROM_BYTES = 65536
 
 
@@ -34,7 +34,7 @@ def build_vms(weights_path: Path, out_vms: Path) -> Path:
         raise RuntimeError(f"waterbear assembly failed:\n{res.stdout}\n{res.stderr}")
     kernel = kernel_bin.read_bytes()
     assert len(kernel) <= WEIGHTS_OFFSET, (
-        f"Kernel ({len(kernel)}B) exceeds $2000 ({WEIGHTS_OFFSET}B)!"
+        f"Kernel ({len(kernel)}B) exceeds $1800 ({WEIGHTS_OFFSET}B)!"
     )
 
     # 3. Validate & embed ssm_weights.bin at exact $2000 offset

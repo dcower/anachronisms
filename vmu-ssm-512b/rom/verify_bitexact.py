@@ -1,5 +1,8 @@
-"""Bit-exact verification harness for `r/VMU` (VSSM v1 & v2: L<=3, D<=64, D_ff<=48,
-V<=255, tok_bytes=4|6, top_k=4|12, Bank 0 h[2] at $C0..$FF, subreddit conditioning).
+"""Bit-exact verification harness for `r/VMU` (VSSM v1, v2, and v3):
+- VSSM v3: L<=3 (192B state across Bank 1 & Bank 0 $C0..$FF), D=64, D_ff=48,
+  n_ffn=1..3 sequential FFN tiles (0B extra WRAM!), V<=512 (u16 token IDs),
+  tok_bytes=4|6|8, top_k=4|12, INT4 embeddings w/ 16B EMB_LUT, INT4 sign-magnitude
+  lm_head w/ x>>1 pre-shift.
 """
 
 from __future__ import annotations
@@ -51,6 +54,41 @@ def pack_ternary_matrix(mat: List[List[int]]) -> bytes:
     return bytes(out)
 
 
+def encode_signmag_int4(v: int) -> int:
+    """Encode signed int in [-7..+7] into 4-bit sign-magnitude: 0..7 -> 0..7, -1..-7 -> 9..15."""
+    assert -7 <= v <= 7
+    if v >= 0:
+        return v & 0x07
+    return 0x08 | ((-v) & 0x07)
+
+
+def decode_signmag_int4(nib: int) -> int:
+    mag = nib & 0x07
+    if mag == 0:
+        return 0
+    return -mag if (nib & 0x08) else mag
+
+
+def pack_int4_signmag_matrix(mat: List[List[int]]) -> bytes:
+    out = bytearray()
+    for row in mat:
+        assert len(row) % 2 == 0
+        for i in range(0, len(row), 2):
+            lo = encode_signmag_int4(row[i])
+            hi = encode_signmag_int4(row[i + 1])
+            out.append((hi << 4) | lo)
+    return bytes(out)
+
+
+def unpack_int4_signmag_row(buf: bytes, offset: int, k: int) -> List[int]:
+    out = []
+    for bi in range(k // 2):
+        b = buf[offset + bi]
+        out.append(decode_signmag_int4(b & 0x0F))
+        out.append(decode_signmag_int4((b >> 4) & 0x0F))
+    return out
+
+
 def scaled_ternary_dot(
     buf: bytes, w_off: int, x: List[int], bias: int, scale_u8: int, shift_u8: int
 ) -> int:
@@ -67,17 +105,39 @@ def scaled_ternary_dot(
     return clamp_i7(val + bias)
 
 
+def scaled_int4_dot(
+    buf: bytes, w_off: int, x_s7: List[int], bias: int, scale_u8: int, shift_u8: int
+) -> int:
+    w = unpack_int4_signmag_row(buf, w_off, len(x_s7))
+    acc = 0
+    for wi, xi in zip(w, x_s7):
+        acc += wi * xi
+    assert -32768 <= acc <= 32767, f"INT4 acc overflow: {acc}"
+    mag = abs(acc)
+    q = (mag * scale_u8) >> shift_u8
+    val = -q if acc < 0 else q
+    return clamp_i7(val + bias)
+
+
 class RefSSM:
     def __init__(self, data: bytes):
         self.data = data
         assert data[:4] == b"VSSM"
+        self.ver = data[4]
+        self.L = data[5]
+        self.D = data[6]
+        self.D_ff = data[7]
+        if self.ver >= 3:
+            self.V = struct.unpack_from("<H", data, 8)[0]
+            self.tok_bytes = data[0x19] or 6
+            self.n_ffn = data[0x1A] or 1
+            self.flags = data[0x1B]
+        else:
+            self.V = data[8]
+            self.tok_bytes = data[9] or 4
+            self.n_ffn = 1
+            self.flags = 0
         (
-            self.ver,
-            self.L,
-            self.D,
-            self.D_ff,
-            self.V,
-            tok_bytes_raw,
             self.off_vocab,
             self.off_luts,
             self.off_emb,
@@ -85,10 +145,8 @@ class RefSSM:
             self.off_lm_head,
             self.total_bytes,
             self.crc16,
-        ) = struct.unpack_from("<BBBBBBHHHHHHH", data, 4)
-        self.tok_bytes = tok_bytes_raw if tok_bytes_raw > 0 else 4
-        top_k_raw = data[0x18]
-        self.top_k = top_k_raw if top_k_raw > 0 else 4
+        ) = struct.unpack_from("<HHHHHHH", data, 10)
+        self.top_k = data[0x18] or 4
 
         self.vocab = []
         for v in range(self.V):
@@ -97,14 +155,30 @@ class RefSSM:
         self.sig_lut = list(data[self.off_luts : self.off_luts + 256])
         self.tanh_lut = [i8(b) for b in data[self.off_luts + 256 : self.off_luts + 512]]
         self.exp_lut = list(data[self.off_luts + 512 : self.off_luts + 768])
+        if self.flags & 0x01:
+            self.emb_lut = [i8(b) for b in data[self.off_emb : self.off_emb + 16]]
+        else:
+            self.emb_lut = None
 
-    def _parse_mat(self, off: int, m: int, k: int) -> Tuple[int, int, int, int, int]:
+    def _parse_mat(self, off: int, m: int, row_bytes: int) -> Tuple[int, int, int, int, int]:
         w_off = off
-        b_off = off + m * (k // 4)
+        b_off = off + m * row_bytes
         scale_u8 = self.data[b_off + m]
         shift_u8 = self.data[b_off + m + 1]
         next_off = b_off + m + 2
         return w_off, b_off, scale_u8, shift_u8, next_off
+
+    def _load_emb(self, tok: int) -> List[int]:
+        if self.flags & 0x01:
+            base = self.off_emb + 16 + tok * (self.D // 2)
+            out = []
+            for bi in range(self.D // 2):
+                b = self.data[base + bi]
+                out.append(self.emb_lut[b & 0x0F])
+                out.append(self.emb_lut[(b >> 4) & 0x0F])
+            return out
+        e_off = self.off_emb + tok * self.D
+        return [i8(self.data[e_off + i]) for i in range(self.D)]
 
     def generate(
         self, seed: int, temp_mul: int = 2, start_tok: int = 4, max_steps: int = 48, max_chars: int = 48
@@ -116,16 +190,15 @@ class RefSSM:
         tok = start_tok
         tokens = []
         text = ""
-        col, row, chars = 0, 1, 0  # Rows 1..4 on LCD!
+        chars = 0
 
         for _ in range(max_steps):
-            e_off = self.off_emb + tok * self.D
-            x = [i8(self.data[e_off + i]) for i in range(self.D)]
+            x = self._load_emb(tok)
 
             cur = self.off_layers
             for l in range(self.L):
-                wz_w, wz_b, wz_s, wz_sh, cur = self._parse_mat(cur, self.D, self.D)
-                wh_w, wh_b, wh_s, wh_sh, cur = self._parse_mat(cur, self.D, self.D)
+                wz_w, wz_b, wz_s, wz_sh, cur = self._parse_mat(cur, self.D, self.D // 4)
+                wh_w, wh_b, wh_s, wh_sh, cur = self._parse_mat(cur, self.D, self.D // 4)
                 for i in range(self.D):
                     pre_z = scaled_ternary_dot(
                         self.data, wz_w + i * (self.D // 4), x, i8(self.data[wz_b + i]), wz_s, wz_sh
@@ -140,35 +213,46 @@ class RefSSM:
                     h_new_u = ((((255 - z) * hu + z * htu + 128) >> 8) ^ 0x80) & 0xFF
                     h[l][i] = i8(h_new_u)
 
-                wo_w, wo_b, wo_s, wo_sh, cur = self._parse_mat(cur, self.D, self.D)
+                wo_w, wo_b, wo_s, wo_sh, cur = self._parse_mat(cur, self.D, self.D // 4)
                 for j in range(self.D):
                     d = scaled_ternary_dot(
                         self.data, wo_w + j * (self.D // 4), h[l], i8(self.data[wo_b + j]), wo_s, wo_sh
                     )
                     x[j] = clamp_i7(x[j] + d)
 
-                wup_w, wup_b, wup_s, wup_sh, cur = self._parse_mat(cur, self.D_ff, self.D)
-                tmp = [0] * self.D_ff
-                for m in range(self.D_ff):
-                    d = scaled_ternary_dot(
-                        self.data, wup_w + m * (self.D // 4), x, i8(self.data[wup_b + m]), wup_s, wup_sh
-                    )
-                    tmp[m] = max(0, d)
+                for _f in range(self.n_ffn):
+                    wup_w, wup_b, wup_s, wup_sh, cur = self._parse_mat(cur, self.D_ff, self.D // 4)
+                    tmp = [0] * self.D_ff
+                    for m in range(self.D_ff):
+                        d = scaled_ternary_dot(
+                            self.data, wup_w + m * (self.D // 4), x, i8(self.data[wup_b + m]), wup_s, wup_sh
+                        )
+                        tmp[m] = max(0, d)
 
-                wdn_w, wdn_b, wdn_s, wdn_sh, cur = self._parse_mat(cur, self.D, self.D_ff)
-                for j in range(self.D):
-                    d = scaled_ternary_dot(
-                        self.data, wdn_w + j * (self.D_ff // 4), tmp, i8(self.data[wdn_b + j]), wdn_s, wdn_sh
-                    )
-                    x[j] = clamp_i7(x[j] + d)
+                    wdn_w, wdn_b, wdn_s, wdn_sh, cur = self._parse_mat(cur, self.D, self.D_ff // 4)
+                    for j in range(self.D):
+                        d = scaled_ternary_dot(
+                            self.data, wdn_w + j * (self.D_ff // 4), tmp, i8(self.data[wdn_b + j]), wdn_s, wdn_sh
+                        )
+                        x[j] = clamp_i7(x[j] + d)
 
             # LM head + Top-K
-            lm_w, lm_b, lm_s, lm_sh, _ = self._parse_mat(self.off_lm_head, self.V, self.D)
+            if self.flags & 0x02:
+                x = [v >> 1 for v in x]
+                lm_row_b = self.D // 2
+            else:
+                lm_row_b = self.D // 4
+            lm_w, lm_b, lm_s, lm_sh, _ = self._parse_mat(self.off_lm_head, self.V, lm_row_b)
             top: List[Tuple[int, int]] = []
             for v in range(self.V):
-                logit = scaled_ternary_dot(
-                    self.data, lm_w + v * (self.D // 4), x, i8(self.data[lm_b + v]), lm_s, lm_sh
-                )
+                if self.flags & 0x02:
+                    logit = scaled_int4_dot(
+                        self.data, lm_w + v * lm_row_b, x, i8(self.data[lm_b + v]), lm_s, lm_sh
+                    )
+                else:
+                    logit = scaled_ternary_dot(
+                        self.data, lm_w + v * lm_row_b, x, i8(self.data[lm_b + v]), lm_s, lm_sh
+                    )
                 if len(top) < self.top_k:
                     top.append((logit, v))
                     top.sort(key=lambda t: (-t[0], t[1]))
@@ -220,11 +304,19 @@ class RefSSM:
         }
 
 
-def make_synthetic_v2_weights(
-    L: int = 3, D: int = 64, D_ff: int = 48, V: int = 255, tok_bytes: int = 6, top_k: int = 12
+def make_synthetic_v3_weights(
+    L: int = 3,
+    D: int = 64,
+    D_ff: int = 48,
+    n_ffn: int = 2,
+    V: int = 448,
+    tok_bytes: int = 6,
+    top_k: int = 12,
+    ver: int = 3,
+    flags: int = 0x03,
 ) -> bytes:
-    """Create a synthetic VSSM v2 weights binary matching #33/#40 for ROM smoke testing."""
-    rng = random.Random(19982026)
+    """Create a synthetic VSSM v3 (or v2) binary for ROM smoke testing."""
+    rng = random.Random(19982026 + V + n_ffn)
     vocab_tokens = ["", "", "\n", " ", "", "", "", ""]
     single = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?'-:/")
     vocab_tokens.extend(single[:44])
@@ -248,23 +340,35 @@ def make_synthetic_v2_weights(
     exp_lut = bytes(round(exp_max * math.exp(-d / 16.0)) for d in range(256))
     luts_bytes = sig_lut + tanh_lut + exp_lut
 
-    emb_bytes = bytes(rng.randint(-96, 96) & 0xFF for _ in range(V * D))
+    if flags & 0x01:
+        emb_lut = bytes((int(round(-112 + i * (224 / 15.0)))) & 0xFF for i in range(16))
+        emb_nib = bytes((rng.randint(0, 15) << 4) | rng.randint(0, 15) for _ in range(V * (D // 2)))
+        emb_bytes = emb_lut + emb_nib
+    else:
+        emb_bytes = bytes(rng.randint(-96, 96) & 0xFF for _ in range(V * D))
 
-    def rand_mat(m: int, k: int, scale: int = 140, shift: int = 11) -> bytes:
+    def rand_tern(m: int, k: int, scale: int = 140, shift: int = 11) -> bytes:
         mat = [[rng.choice([-1, 0, 0, 1]) for _ in range(k)] for _ in range(m)]
         w = pack_ternary_matrix(mat)
         b = bytes(rng.randint(-12, 12) & 0xFF for _ in range(m))
         return w + b + bytes([scale, shift])
 
+    def rand_int4(m: int, k: int, scale: int = 180, shift: int = 12) -> bytes:
+        mat = [[rng.randint(-7, 7) for _ in range(k)] for _ in range(m)]
+        w = pack_int4_signmag_matrix(mat)
+        b = bytes(rng.randint(-12, 12) & 0xFF for _ in range(m))
+        return w + b + bytes([scale, shift])
+
     layers_bytes = bytearray()
     for _ in range(L):
-        layers_bytes.extend(rand_mat(D, D, scale=160, shift=10))
-        layers_bytes.extend(rand_mat(D, D, scale=160, shift=10))
-        layers_bytes.extend(rand_mat(D, D, scale=130, shift=11))
-        layers_bytes.extend(rand_mat(D_ff, D, scale=150, shift=10))
-        layers_bytes.extend(rand_mat(D, D_ff, scale=130, shift=11))
+        layers_bytes.extend(rand_tern(D, D, scale=160, shift=10))
+        layers_bytes.extend(rand_tern(D, D, scale=160, shift=10))
+        layers_bytes.extend(rand_tern(D, D, scale=130, shift=11))
+        for _f in range(n_ffn):
+            layers_bytes.extend(rand_tern(D_ff, D, scale=150, shift=10))
+            layers_bytes.extend(rand_tern(D, D_ff, scale=130, shift=11))
 
-    lm_bytes = rand_mat(V, D, scale=180, shift=10)
+    lm_bytes = rand_int4(V, D, scale=180, shift=12) if (flags & 0x02) else rand_tern(V, D, scale=180, shift=10)
 
     off_vocab = 32
     off_luts = off_vocab + len(vocab_bytes)
@@ -273,11 +377,20 @@ def make_synthetic_v2_weights(
     off_lm = off_layers + len(layers_bytes)
     total = off_lm + len(lm_bytes)
 
-    hdr = struct.pack(
-        "<4sBBBBBBHHHHHHHB7s",
-        b"VSSM", 2, L, D, D_ff, V, tok_bytes,
-        off_vocab, off_luts, off_emb, off_layers, off_lm, total, 0, top_k, b"\x00" * 7,
-    )
+    if ver >= 3:
+        hdr = struct.pack(
+            "<4sBBBBHHHHHHHHBBBB4s",
+            b"VSSM", 3, L, D, D_ff, V,
+            off_vocab, off_luts, off_emb, off_layers, off_lm, total, 0,
+            top_k, tok_bytes, n_ffn, flags, b"\x00" * 4,
+        )
+    else:
+        hdr = struct.pack(
+            "<4sBBBBBBHHHHHHHB7s",
+            b"VSSM", ver, L, D, D_ff, V, tok_bytes,
+            off_vocab, off_luts, off_emb, off_layers, off_lm, total, 0,
+            top_k, b"\x00" * 7,
+        )
     payload = bytearray(hdr + vocab_bytes + luts_bytes + emb_bytes + layers_bytes + lm_bytes)
     crc = calc_vms_crc16(bytes(payload), zero_offset=22)
     payload[22:24] = crc.to_bytes(2, "little")
@@ -292,7 +405,7 @@ def read_full_h(emu: VMUEmulator, L: int, D: int) -> bytes:
     return h
 
 
-def verify_v2(
+def verify_model(
     weights_path: Path,
     out_vms: Path,
     cases: List[Tuple[int, int, int]],
@@ -305,24 +418,14 @@ def verify_v2(
 
     ref = RefSSM(weights_path.read_bytes())
     print(
-        f"Model: v{ref.ver} L={ref.L}, D={ref.D}, D_ff={ref.D_ff}, V={ref.V}, "
-        f"tok_bytes={ref.tok_bytes}, top_k={ref.top_k}, weights={len(ref.data)}B"
+        f"Model: v{ref.ver} L={ref.L}, D={ref.D}, D_ff={ref.D_ff}x{ref.n_ffn}, V={ref.V}, "
+        f"tok_bytes={ref.tok_bytes}, top_k={ref.top_k}, flags=0x{ref.flags:02X}, weights={len(ref.data)}B"
     )
-
-    # First verify boot splash renders cleanly and halts in ROM_STATUS=0!
-    emu = VMUEmulator(rom_bytes)
-    assert emu.run(500_000) == 2
-    assert emu.read_ram(0, 0x68) == 0  # ROM_STATUS == splash
-    if screenshot_dir is not None:
-        screenshot_dir.mkdir(parents=True, exist_ok=True)
-        emu.save_lcd_png(screenshot_dir / "vmu_splash.png", scale=10, bezel=True)
-        print(f"  Saved boot splash: {screenshot_dir / 'vmu_splash.png'}")
 
     for seed, temp_mul, sub_idx in cases:
         start_tok = SUB_START_TOKS[sub_idx]
         ref_out = ref.generate(seed=seed, temp_mul=temp_mul, start_tok=start_tok)
 
-        # Boot -> set SEED/TEMP/SUB -> press A to generate authentically!
         emu = VMUEmulator(rom_bytes)
         assert emu.run(500_000) == 2
         emu.state.ram[0][0x5E] = seed & 0xFF
@@ -334,7 +437,7 @@ def verify_v2(
         emu.state.ldc_count = 0
         emu.state.buzz_count = 0
         emu.set_buttons(BTN_A)
-        assert emu.run(80_000_000) == 2, f"Generation timed out for seed=0x{seed:04X}"
+        assert emu.run(120_000_000) == 2, f"Generation timed out for seed=0x{seed:04X}"
         emu.set_buttons(0)
 
         h_emu = read_full_h(emu, ref.L, ref.D)
@@ -352,39 +455,39 @@ def verify_v2(
         rr = emu.ram_usage_report()
         assert rr["total_wram_touched"] <= 512, f"WRAM overflow: {rr['total_wram_touched']}"
         assert rr["vtrbf_used"] is False
-        assert rr["stack_max_sp"] <= 0xBF
+        assert rr["stack_max_sp"] <= 0x9F, f"Stack overflow past $9F: SP_max=0x{rr['stack_max_sp']:02X}"
 
         cyc_per_tok = emu.cycles / max(1, steps_emu)
         secs = emu.cycles / 100_000.0
         cps = chars_emu / secs if secs > 0 else 0.0
         print(
-            f"  [BIT-EXACT V2 PASS] sub={sub_idx}(tok={start_tok}) seed=0x{seed:04X} t={temp_mul} | "
+            f"  [BIT-EXACT V{ref.ver} PASS] sub={sub_idx}(tok={start_tok}) seed=0x{seed:04X} t={temp_mul} | "
             f"toks={steps_emu} chars={chars_emu} | {cyc_per_tok:,.0f} cyc/tok ({cps:.2f} c/s @600kHz) | "
             f"WRAM={rr['total_wram_touched']}/512B (B0={rr['bank0_bytes_touched']}B B1={rr['bank1_bytes_touched']}B SP={rr['stack_depth_bytes']}B) | "
-            f"buzz={len(emu.buzz_events())} | {ref_out['text']!r}"
+            f"MUL={emu.state.mul_count:,} | {ref_out['text']!r}"
         )
         if screenshot_dir is not None:
-            p = screenshot_dir / f"vmu_v2_sub{sub_idx}_seed_{seed:04x}.png"
-            emu.save_lcd_png(p, scale=10, bezel=True)
+            screenshot_dir.mkdir(parents=True, exist_ok=True)
+            emu.save_lcd_png(screenshot_dir / f"vmu_v3_sub{sub_idx}_seed_{seed:04x}.png", scale=10, bezel=True)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", type=Path, default=None)
-    ap.add_argument("--out", type=Path, default=ROM_DIR / "build" / "smoke_v2.vms")
-    ap.add_argument("--screenshots", type=Path, default=ROM_DIR / "build" / "smoke_v2_png")
+    ap.add_argument("--out", type=Path, default=ROM_DIR / "build" / "smoke_v3.vms")
+    ap.add_argument("--screenshots", type=Path, default=None)
     args = ap.parse_args()
 
     if args.weights is None:
-        w = ROM_DIR / "build" / "smoke_v2_weights.bin"
+        w = ROM_DIR / "build" / "smoke_v3_weights.bin"
         w.parent.mkdir(exist_ok=True)
-        w.write_bytes(make_synthetic_v2_weights(L=3, D=64, D_ff=48, V=255, tok_bytes=6, top_k=12))
+        w.write_bytes(make_synthetic_v3_weights(L=3, D=64, D_ff=48, n_ffn=2, V=448, tok_bytes=6, top_k=12))
         weights_path = w
     else:
         weights_path = args.weights
 
     cases = [(0x1998, 2, 0), (0x1999, 0, 1), (0x0042, 4, 2), (0xBEEF, 1, 3), (0x0000, 2, 4)]
-    verify_v2(weights_path, args.out, cases, screenshot_dir=args.screenshots)
+    verify_model(weights_path, args.out, cases, screenshot_dir=args.screenshots)
 
 
 if __name__ == "__main__":

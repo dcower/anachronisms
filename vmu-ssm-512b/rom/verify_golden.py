@@ -1,9 +1,9 @@
-"""Verify the real assembled `r/VMU` VSSM v2 `.vms` binary on the cycle-accurate
+"""Verify the real assembled `r/VMU` VSSM v2/v3 `.vms` binary on the cycle-accurate
 Sanyo LC8670 emulator against ALL golden test cases in `vmu-ssm-512b/ml/out/golden_tests.json`.
 
 Checks EVERY SINGLE STEP for 100% bit-exact agreement on:
-  - out_tok (generated token ID)
-  - top_k (all top-4 / top-12 candidate (token, logit) pairs)
+  - out_tok (u16 generated token ID)
+  - top_k (all top-12 candidate (u16 token, logit) pairs)
   - rng_after (16-bit Galois LFSR state)
   - state_crc16 (CRC-16 of the 192-byte 3-layer hidden state h[0..2] across Bank 1 & Bank 0)
   - full end-to-end ROM execution (boot splash, subreddit conditioning, WRAM <= 512B audit,
@@ -31,7 +31,6 @@ def i8(x: int) -> int:
 
 
 def find_ssm_step_return_pc(rom_bytes: bytes) -> int:
-    """Locate the exact PC immediately after `callf ssm_step` inside `run_generation`."""
     pat_before = bytes([0x23, 0x25, 0x02, 0x23, 0x84, 0x01, 0x23, 0x25, 0x00, 0x20])
     pat_after = bytes([0x23, 0x25, 0x02, 0x23, 0x84, 0x00])
     idx = rom_bytes.find(pat_before)
@@ -44,7 +43,21 @@ def find_ssm_step_return_pc(rom_bytes: bytes) -> int:
 def start_tok_to_sub_idx(start_tok: int) -> int:
     if start_tok in SUB_START_TOKS:
         return SUB_START_TOKS.index(start_tok)
-    return 4  # <ANY>
+    return 4
+
+
+def read_u16_tok(emu: VMUEmulator) -> int:
+    return emu.read_ram(0, 0x62) | (emu.read_ram(0, 0xA4) << 8)
+
+
+def read_topk(emu: VMUEmulator, k_check: int) -> List[List[int]]:
+    return [
+        [
+            emu.read_ram(0, 0x40 + k) | (emu.read_ram(0, 0xA8 + k) << 8),
+            i8(emu.read_ram(0, 0x4C + k)),
+        ]
+        for k in range(k_check)
+    ]
 
 
 def run_unprompted_golden(
@@ -57,11 +70,9 @@ def run_unprompted_golden(
     trace = case["trace"]
 
     emu = VMUEmulator(rom_bytes)
-    # 1. Cold boot through boot splash -> idle HALT at ROM_STATUS == 0
     assert emu.run(500_000) == 2
     assert emu.read_ram(0, 0x68) == 0
 
-    # 2. Configure seed/temp/subreddit and press Button A to trigger generation
     emu.state.ram[0][0x5E] = seed & 0xFF
     emu.state.ram[0][0x5F] = (seed >> 8) & 0xFF
     emu.state.ram[0][0x60] = temp_mul & 0xFF
@@ -75,17 +86,15 @@ def run_unprompted_golden(
 
     cfg_L = emu.read_ram(0, 0x04)
     cfg_D = emu.read_ram(0, 0x05)
-    cfg_topk = emu.read_ram(0, 0x0B)
 
     for step_idx, exp in enumerate(trace):
-        status = emu.run(5_000_000, stop_pc=ret_pc)
+        status = emu.run(10_000_000, stop_pc=ret_pc)
         assert status == 1, f"{case['name']} step {step_idx}: failed to reach ssm_step return (status={status})"
-        out_tok = emu.read_ram(0, 0x62)
+        out_tok = read_u16_tok(emu)
         rng_after = emu.read_ram(0, 0x5C) | (emu.read_ram(0, 0x5D) << 8)
         topk_key = "topk" if "topk" in exp else "top4"
         exp_topk = exp[topk_key]
-        k_check = len(exp_topk)
-        got_topk = [[emu.read_ram(0, 0x40 + k), i8(emu.read_ram(0, 0x4C + k))] for k in range(k_check)]
+        got_topk = read_topk(emu, len(exp_topk))
         h_bytes = read_full_h(emu, cfg_L, cfg_D)
         state_crc = calc_vms_crc16(h_bytes)
 
@@ -122,7 +131,7 @@ def run_unprompted_golden(
     rr = emu.ram_usage_report()
     assert rr["total_wram_touched"] <= 512
     assert rr["vtrbf_used"] is False
-    assert rr["stack_max_sp"] <= 0xBF
+    assert rr["stack_max_sp"] <= 0x9F
 
     for p in save_pngs:
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -180,19 +189,20 @@ def run_prompted_golden(rom_bytes: bytes, ret_pc: int, case: Dict[str, object]) 
     cfg_D = emu.read_ram(0, 0x05)
 
     for p_tok in prompt_tokens:
-        assert emu.run(5_000_000, stop_pc=ret_pc) == 1
+        assert emu.run(10_000_000, stop_pc=ret_pc) == 1
         emu.state.ram[0][0x62] = p_tok & 0xFF
+        emu.state.ram[0][0xA4] = (p_tok >> 8) & 0xFF
         emu.state.ram[0][0x63] = 0
         emu.step()
     emu.state.ram[0][0x60] = temp_mul & 0xFF
 
     for step_idx, exp in enumerate(trace):
-        assert emu.run(5_000_000, stop_pc=ret_pc) == 1
-        out_tok = emu.read_ram(0, 0x62)
+        assert emu.run(10_000_000, stop_pc=ret_pc) == 1
+        out_tok = read_u16_tok(emu)
         rng_after = emu.read_ram(0, 0x5C) | (emu.read_ram(0, 0x5D) << 8)
         topk_key = "topk" if "topk" in exp else "top4"
         exp_topk = exp[topk_key]
-        got_topk = [[emu.read_ram(0, 0x40 + k), i8(emu.read_ram(0, 0x4C + k))] for k in range(len(exp_topk))]
+        got_topk = read_topk(emu, len(exp_topk))
         h_bytes = read_full_h(emu, cfg_L, cfg_D)
         state_crc = calc_vms_crc16(h_bytes)
 
@@ -228,7 +238,6 @@ def main() -> None:
     assert hdr["crc16_valid"], "VMS CRC-16 invalid!"
     ret_pc = find_ssm_step_return_pc(rom_bytes)
 
-    # Save Boot Splash screenshot!
     emu_sp = VMUEmulator(rom_bytes)
     assert emu_sp.run(500_000) == 2
     out_shots.mkdir(parents=True, exist_ok=True)
@@ -261,7 +270,6 @@ def main() -> None:
             )
         results.append(r)
 
-    # Direct live cross-check against @vmu-ml's ref_infer.py!
     sys.path.insert(0, str(ML_DIR))
     import ref_infer  # type: ignore
 
@@ -276,8 +284,9 @@ def main() -> None:
     assert py_res["text"] == results[0]["text"], "Direct ref_infer.py mismatch!"
     assert py_res["final_state_crc16"] == results[0]["final_state_crc16"]
 
+    ver = golden["model"].get("ver", 2)
     report = {
-        "project": "r/VMU — 2020s Reddit SSM in 512B Dreamcast VMU WRAM (VSSM v2)",
+        "project": f"r/VMU — 2020s Reddit SSM in 512B Dreamcast VMU WRAM (VSSM v{ver})",
         "vms_file": str(out_vms.relative_to(ROM_DIR.parent.parent)),
         "vms_header": hdr,
         "weights_meta": golden["model"],

@@ -1,6 +1,7 @@
 ; =============================================================================
 ; r/VMU — 2020s Reddit Titles Hallucinated Inside a 1998 Sega Dreamcast VMU!
-; Powered by a 2024 3-Layer MinGRU + BitNet b1.58 SSM (VSSM v2) in <= 512B WRAM
+; Powered by a 2024 3-Layer MinGRU + BitNet b1.58 + INT4 SSM (VSSM v3)
+; Strictly Inside 512 Bytes of WRAM & <= 64 KB Single-Bank LDC Flash ROM
 ;
 ; Hardware Budget Strictly Enforced (ZERO host-side cheats):
 ;   - CPU:   Sanyo LC8670 ("Potato", 600 kHz RC / 6 = 100 kHz cyc; 6 MHz docked)
@@ -8,8 +9,8 @@
 ;            Includes 192B persistent 3-layer SSM state: h[0..1] in Bank 1 (128B)
 ;            + h[2] in Bank 0 $C0..$FF (64B)!
 ;   - XRAM:  192 bytes (48x32 1-bit monochrome LCD across XBNK 0 & 1 + icons)
-;   - Flash: <= 64 KB single-bank LDC execution (0x0000..0x1FFF kernel,
-;            0x2000..0xFFFF ssm_weights.bin)
+;   - Flash: <= 64 KB single-bank LDC execution (0x0000..0x17FF kernel,
+;            0x1800..0xFFFF ssm_weights.bin — up to 59,392 B weights!)
 ;   - Audio: Timer 1 (T1CNT/T1LR/T1LC) 1-bit piezo buzzer blips & upvote chirp
 ;   - Input: Port 3 active-low: A=new post, B=cycle subreddit, Up=upvote!,
 ;            Down=cycle temp, Left/Right=prev/next seed, Mode=splash screen
@@ -22,7 +23,7 @@ B       = $102
 C       = $103
 TRL     = $104
 TRH     = $105
-SP      = $106          ; Hardware stack pointer (Bank 0, grows up $80..$BF)
+SP      = $106          ; Hardware stack pointer (Bank 0, grows up $80..$9F)
 PCON    = $107          ; Power control (b0:HALT, b1:HOLD)
 IE      = $108
 OCR     = $10E          ; Oscillation Control ($81 = 600kHz RC / 6)
@@ -35,10 +36,10 @@ VCCR    = $127          ; LCD Display Enable ($80 = ON)
 P3      = $14C          ; Active-low buttons: b0:U b1:D b2:L b3:R b4:A b5:B b6:M b7:S
 
 ; =============================================================================
-; COMPLETE 512-BYTE WRAM MAP (VSSM v2 — EVERY SINGLE BYTE DOCUMENTED)
+; COMPLETE 512-BYTE WRAM MAP (VSSM v3 — EVERY SINGLE BYTE DOCUMENTED)
 ; =============================================================================
 ;
-; --- WRAM BANK 0 ($00..$FF = 256 bytes): System, Config, Top-12, UI, Stack, h[2] ---
+; --- WRAM BANK 0 ($00..$FF = 256 bytes): System, Config, Top-12 (u16), UI, Stack, h[2] ---
 B0_R0       = $00       ; Indirect pointer R0 (RAM)
 B0_R1       = $01       ; Indirect pointer R1 (RAM)
 B0_R2       = $02       ; Indirect pointer R2 (SFR / XRAM $180..$1FB)
@@ -47,11 +48,11 @@ B0_R3       = $03       ; Indirect pointer R3 (SFR)
 CFG_L       = $04       ; Number of SSM layers (1..3)
 CFG_D       = $05       ; Model/state dimension D (multiple of 4, <= 64)
 CFG_D4      = $06       ; D / 4 (packed ternary bytes per row)
-CFG_DFF     = $07       ; FFN hidden dimension D_ff (multiple of 4, <= 48 when D=64)
+CFG_DFF     = $07       ; FFN tile dimension D_ff (multiple of 4, <= 48 when D=64)
 CFG_DFF4    = $08       ; D_ff / 4
-CFG_V       = $09       ; Vocabulary size V (<= 255)
-CFG_TOK_B   = $0A       ; Bytes per vocab entry (4 for v1, 6 for v2)
-CFG_TOPK    = $0B       ; Top-K sampling width (4 for v1, 12 for v2)
+CFG_V_L     = $09       ; Vocabulary size V low byte (u16 V <= 512)
+CFG_TOK_B   = $0A       ; Bytes per vocab entry (4, 6, or 8)
+CFG_TOPK    = $0B       ; Top-K sampling width (4 for v1, 12 for v2/v3)
 B1_H0       = $0C       ; Bank 1 base of h[0] ($10)
 B1_H1       = $0D       ; Bank 1 base of h[1] ($10 + D)
 B1_X        = $0E       ; Bank 1 base of x    ($10 + 2*D)
@@ -65,7 +66,7 @@ PTR_TANH_L  = $14       ; ROM pointer to TANH_LUT[256]
 PTR_TANH_H  = $15
 PTR_EXP_L   = $16       ; ROM pointer to EXP_LUT[256]
 PTR_EXP_H   = $17
-PTR_EMB_L   = $18       ; ROM pointer to emb[V * D]
+PTR_EMB_L   = $18       ; ROM pointer to off_emb (EMB_LUT[16] + INT4 emb[V*D/2] in v3)
 PTR_EMB_H   = $19
 PTR_LAY_L   = $1A       ; ROM pointer to layers[0]
 PTR_LAY_H   = $1B
@@ -91,8 +92,8 @@ MAT_SH      = $2D       ; Active matrix shift_u8 - 8
 CUR_LAYER   = $2E       ; Active layer index (0..L-1)
 CUR_H_BASE  = $2F       ; Base addr of h[CUR_LAYER] (Bank 1 for l=0,1; Bank 0 $C0 for l=2)
 
-ROW_IDX     = $30       ; Row loop index (0..ROW_MAX-1)
-ROW_MAX     = $31       ; Row loop bound
+ROW_IDX     = $30       ; Row loop index low byte
+ROW_MAX     = $31       ; Row loop bound (<= 255 for layers/FFN)
 PRE_Z       = $32       ; Scalar pre_z (i8)
 PRE_H       = $33       ; Scalar pre_h (i8)
 GATE_Z      = $34       ; Scalar z = SIGMOID[pre_z^$80] (u8)
@@ -105,15 +106,15 @@ MUL_LO2     = $3A       ; Unsigned MUL temp lo2
 DOT_BIAS    = $3B       ; Active row bias (i8)
 DOT_RES     = $3C       ; Active scaled dot result (i8)
 VEC_BASE    = $3D       ; Input vector base address
-VEC_K4      = $3E       ; Input packed byte count (K/4)
+VEC_K4      = $3E       ; Input packed byte count (K/4 for ternary, K/2 for INT4)
 VEC_BANK    = $3F       ; Input vector RAM bank (1 for Bank 1, 0 for Bank 0 h[2])
 
-TOP_TOK0    = $40       ; $40..$4B (12B): Top-K candidate token IDs (sorted best-first)
+TOP_TOK0    = $40       ; $40..$4B (12B): Top-K candidate token IDs (LOW byte)
 TOP_LOG0    = $4C       ; $4C..$57 (12B): Top-K candidate logits (i8, highest-first)
 
 TOP_SUM     = $58       ; Sum of Top-K exp weights (u8 <= 252; 2-pass, zero TOP_W RAM!)
 TOP_THRESH  = $59       ; Sample threshold ((RNG_L * TOP_SUM) >> 8)
-CAND_TOK    = $5A       ; Candidate token ID during Top-K insert
+CAND_TOK    = $5A       ; Candidate token ID low byte during Top-K insert
 CAND_LOG    = $5B       ; Candidate logit during Top-K insert
 RNG_L       = $5C       ; 16-bit Galois LFSR low byte
 RNG_H       = $5D       ; 16-bit Galois LFSR high byte
@@ -122,9 +123,9 @@ SEED_H      = $5F       ; User seed high byte (default $19 -> $1998)
 
 TEMP_MUL    = $60       ; Sampling temp_mul: 2=BAL, 4=CALM, 1=WILD, 0=GRDY
 SUB_IDX     = $61       ; Active subreddit index: 0..3 = subs (toks 4..7), 4 = ALL (tok 0)
-CUR_TOK     = $62       ; Current token ID
+CUR_TOK     = $62       ; Current token ID low byte
 GEN_STEP    = $63       ; Tokens generated in current sequence
-CHAR_COUNT  = $64       ; Characters rendered on LCD (Rows 1..4, max 48)
+CHAR_COUNT  = $64       ; Characters rendered on LCD (max 48)
 CUR_COL     = $65       ; LCD text column (0..11)
 CUR_ROW     = $66       ; LCD text row (0..4; Row 0 = header, Rows 1..4 = title)
 PREV_P3     = $67       ; Previous P3 button state (edge detection)
@@ -142,7 +143,7 @@ DOT_SIGN    = $71       ; Sign flag for 16-bit accumulator scaling
 TMP16_L     = $72       ; General 16-bit scratch low
 TMP16_H     = $73       ; General 16-bit scratch high
 KARMA_VAL   = $74       ; Fake Reddit karma counter (0..99, incremented by Up button!)
-HDR_INV     = $75       ; 0 = normal text, $0F = invert glyph nibble (Row 0 header bar!)
+HDR_INV     = $75       ; 0 = normal text, $0F = invert glyph nibble
 B0_DOT_ACCL = $76       ; Bank-0 dot_ternary_row_b0 accumulator low
 B0_DOT_ACCH = $77       ; Bank-0 dot_ternary_row_b0 accumulator high
 B0_DOT_IDX  = $78       ; Bank-0 dot_ternary_row_b0 byte index
@@ -152,8 +153,19 @@ B0_DOT_VAL  = $7B       ; Bank-0 dot_ternary_row_b0 current activation
 K_IDX       = $7C       ; Loop index for Top-K insertion / sampling
 K_MAXM1     = $7D       ; CFG_TOPK - 1
 UPV_FLASH   = $7E       ; Upvote flash toggle flag
-; $7F (1B): Spare
-; $80..$BF (64B): Hardware CPU Stack (SP starts at $7F, grows upward)
+CFG_VER     = $7F       ; VSSM format version (1, 2, or 3)
+
+; $80..$9F (32B): Hardware CPU Stack (SP starts at $7F, grows upward; observed max ~12B!)
+CFG_V_H     = $A0       ; Vocabulary size V high byte (0 for V<=255, 1..2 for V<=512)
+CFG_NFFN    = $A1       ; Sequential FFN tiles per layer (1 for v1/v2, 2..3 for v3)
+CFG_FLAGS   = $A2       ; Feature flags: b0=INT4_emb_lut, b1=INT4_lm_head
+FFN_IDX     = $A3       ; Current FFN tile counter (0..CFG_NFFN-1)
+CUR_TOK_H   = $A4       ; Current token ID high byte (for V > 255)
+CAND_TOK_H  = $A5       ; Candidate token ID high byte during Top-K insert
+ROW_IDX_H   = $A6       ; Row loop index high byte (for V > 255 LM head)
+CFG_D2      = $A7       ; D / 2 (packed INT4 bytes per row = 32 for D=64)
+TOP_TOK_H0  = $A8       ; $A8..$B3 (12B): Top-K candidate token IDs (HIGH byte)
+; $B4..$BF (12B): Spare Bank 0 headroom (0 bytes touched)
 B0_H2       = $C0       ; $C0..$FF (64B): Layer 2 persistent SSM hidden state h[2]!
 
 ; --- WRAM BANK 1 ($00..$FF = 256 bytes): Dedicated SSM Neural Engine ---
@@ -161,17 +173,17 @@ B1_R0       = $00       ; Bank 1 indirect pointer R0 (input vector walk)
 B1_R1       = $01       ; Bank 1 indirect pointer R1 (read/write helper)
 B1_R2       = $02       ; Bank 1 indirect pointer R2 (unused)
 B1_R3       = $03       ; Bank 1 indirect pointer R3 (unused)
-DOT_ACC_L   = $04       ; 16-bit signed ternary dot accumulator (low)
-DOT_ACC_H   = $05       ; 16-bit signed ternary dot accumulator (high)
-DOT_IDX     = $06       ; Byte index within packed weight row (0..K/4-1)
-DOT_K4      = $07       ; Packed weight byte count (K/4)
-DOT_TRITS   = $08       ; Current packed byte (4 trits, LSB-first)
-DOT_VAL     = $09       ; Current signed int8 activation @R0
+DOT_ACC_L   = $04       ; 16-bit signed dot accumulator (low)
+DOT_ACC_H   = $05       ; 16-bit signed dot accumulator (high)
+DOT_IDX     = $06       ; Byte index within packed weight row
+DOT_K4      = $07       ; Packed weight byte count (K/4 ternary or K/2 INT4)
+DOT_TRITS   = $08       ; Current packed byte (4 trits or 2 INT4 nibbles)
+DOT_VAL     = $09       ; Current activation / INT4 nibble scratch
 ; $0A..$0F (6B): Reserved Bank 1 scratch
 ; $10..$FF (240B): Dynamic SSM vectors (for L=3, D=64, D_ff=48):
 ;   h[0] = $10..$4F (64B), h[1] = $50..$8F (64B), x = $90..$CF (64B), tmp = $D0..$FF (48B)
 
-WEIGHTS_BASE = $2000    ; Fixed ROM base of ssm_weights.bin (<= 56 KB)
+WEIGHTS_BASE = $1800    ; Fixed ROM base of ssm_weights.bin (up to 59,392 B <= 64 KB LDC!)
 
 ; =============================================================================
 ; RESET & INTERRUPT VECTORS ($0000..$01FF)
@@ -219,13 +231,13 @@ VMS_HEADER:
     .include "icon_data.inc"                ; $0260..$027F palette + $0280..$047F 32x32 icon
 
 ; =============================================================================
-; MAIN KERNEL CODE ($0480..$1FFF)
+; MAIN KERNEL CODE ($0480..$17FF)
 ; =============================================================================
     .org $0480
 
 start:
     mov #$00, IE                ; Disable interrupts for deterministic timing
-    mov #$7F, SP                ; Reset hardware stack in Bank 0 ($80..$BF)
+    mov #$7F, SP                ; Reset hardware stack in Bank 0 ($80..$9F)
     clr1 PSW, 1                 ; Select WRAM Bank 0 as default control bank
     clr1 PSW, 3                 ; IRBK0 = 0
     clr1 PSW, 4                 ; IRBK1 = 0
@@ -240,7 +252,7 @@ start:
     mov #$00, $184
     mov #$00, XBNK
 
-    ; Default interactive parameters: seed = $1998, temp_mul = 2 (BAL), sub = 0 (r/SHOWER)
+    ; Default interactive parameters: seed = $1998, temp_mul = 2 (BAL), sub = 0 (r/ASKRED)
     mov #$00, ROM_STATUS
     mov #$98, SEED_L
     mov #$19, SEED_H
@@ -251,7 +263,7 @@ start:
     mov #$00, UPV_FLASH
     mov #$FF, PREV_P3
 
-    ; Parse ssm_weights.bin 32-byte header at $2000 into Bank 0 config cache
+    ; Parse ssm_weights.bin 32-byte header at $1800 into Bank 0 config cache
     callf load_model_header
 
     ; Display crisp 48x32 r/VMU Snoo + Upvote Boot Splash & startup chime!
@@ -264,29 +276,22 @@ main_idle_loop:
 
 poll_buttons:
     ld P3
-    st TMP16_L                  ; current P3
-    xor #$FF                    ; active-high pressed mask
-    and PREV_P3                 ; newly pressed bits = (~cur) & prev
-    st TMP16_H                  ; edge-triggered press mask
+    st TMP16_L
+    xor #$FF
+    and PREV_P3
+    st TMP16_H
     ld TMP16_L
     st PREV_P3
 
     ld TMP16_H
     bz main_idle_loop
 
-    ; Button A (bit 4): Draw/generate post (from splash use current seed; from post seed += 1)
     bp TMP16_H, 4, .btn_a
-    ; Button B (bit 5): Cycle subreddit (0->1->2->3->4->0) and generate
     bp TMP16_H, 5, .btn_b
-    ; D-pad Up (bit 0): Upvote! (+1 karma, flash ^, happy ascending 2-tone chirp!)
     bp TMP16_H, 0, .btn_up
-    ; D-pad Down (bit 1): Cycle temperature (2->4->1->0->2) and generate
     bp TMP16_H, 1, .btn_down
-    ; D-pad Right (bit 3): Next seed (+1) and generate
     bp TMP16_H, 3, .btn_right
-    ; D-pad Left (bit 2): Prev seed (-1) and generate
     bp TMP16_H, 2, .btn_left
-    ; Button MODE (bit 6): Return to r/VMU boot splash
     bp TMP16_H, 6, .btn_mode
     jmpf main_idle_loop
 
@@ -295,10 +300,8 @@ poll_buttons:
     jmpf main_idle_loop
 
 .btn_a:
-    ; If currently on boot splash (ROM_STATUS == 0), generate with current seed ($1998)
     ld ROM_STATUS
     bz .do_gen
-    ; Otherwise advance seed + 1 for a fresh post
 .btn_right:
     inc SEED_L
     ld SEED_L
@@ -315,7 +318,6 @@ poll_buttons:
     br .do_gen
 
 .btn_b:
-    ; Cycle SUB_IDX: 0 -> 1 -> 2 -> 3 -> 4 -> 0
     inc SUB_IDX
     ld SUB_IDX
     bne #$05, .do_gen
@@ -323,7 +325,6 @@ poll_buttons:
     br .do_gen
 
 .btn_up:
-    ; Upvote only on an active post (if on splash, generate first!)
     ld ROM_STATUS
     bz .do_gen
     inc KARMA_VAL
@@ -331,7 +332,6 @@ poll_buttons:
     bne #100, .karma_ok
     mov #$01, KARMA_VAL
 .karma_ok:
-    ; Flash ^ briefly + happy ascending 2-tone piezo upvote chirp!
     mov #$01, UPV_FLASH
     callf draw_subreddit_header
     mov #$C4, BUZZ_PITCH
@@ -343,7 +343,6 @@ poll_buttons:
     jmpf main_idle_loop
 
 .btn_down:
-    ; Cycle TEMP_MUL: 2 (BAL) -> 4 (CALM) -> 1 (WILD) -> 0 (GRDY) -> 2
     ld TEMP_MUL
     be #$02, .set_t4
     be #$04, .set_t1
@@ -372,10 +371,9 @@ show_boot_splash:
     mov #$00, ROM_STATUS
     mov #<SPLASH_48X32, CUR_PTR_L
     mov #>SPLASH_48X32, CUR_PTR_H
-    mov #$00, GLYPH_TMP         ; y = 0..31
+    mov #$00, GLYPH_TMP
 
 .sp_y_loop:
-    ; Select XBNK = (y >= 16) ? 1 : 0
     ld GLYPH_TMP
     mov #$00, DRAW_XBNK
     bn ACC, 4, .sp_top
@@ -403,7 +401,7 @@ show_boot_splash:
     st TRL
     ld CUR_PTR_H
     st TRH
-    mov #$00, ROW_IDX           ; col byte 0..5
+    mov #$00, ROW_IDX
 .sp_col_loop:
     ld ROW_IDX
     ldc
@@ -413,7 +411,6 @@ show_boot_splash:
     ld ROW_IDX
     bne #$06, .sp_col_loop
 
-    ; Advance CUR_PTR += 6
     ld CUR_PTR_L
     add #$06
     st CUR_PTR_L
@@ -428,7 +425,6 @@ show_boot_splash:
 
 .sp_done:
     mov #$00, XBNK
-    ; Subtle 2-note startup chime
     mov #$C0, BUZZ_PITCH
     callf piezo_blip
     mov #$D8, BUZZ_PITCH
@@ -436,11 +432,15 @@ show_boot_splash:
     ret
 
 ; =============================================================================
-; LOAD MODEL HEADER ($2000..$201F) -> Bank 0 Config & ROM Pointers (VSSM v1 & v2)
+; LOAD MODEL HEADER ($1800..$181F) -> Bank 0 Config & ROM Pointers (v1/v2/v3)
 ; =============================================================================
 load_model_header:
     mov #<WEIGHTS_BASE, TRL
     mov #>WEIGHTS_BASE, TRH
+
+    mov #$04, ACC               ; $04: ver (1, 2, or 3)
+    ldc
+    st CFG_VER
 
     mov #$05, ACC               ; $05: L (1..3)
     ldc
@@ -450,11 +450,13 @@ load_model_header:
     ldc
     st CFG_D
     ror
+    and #$7F
+    st CFG_D2                   ; D / 2 (INT4 packed bytes/row)
     ror
     and #$3F
-    st CFG_D4                   ; D / 4
+    st CFG_D4                   ; D / 4 (ternary packed bytes/row)
 
-    mov #$07, ACC               ; $07: D_ff
+    mov #$07, ACC               ; $07: D_ff (<= 48 per tile)
     ldc
     st CFG_DFF
     ror
@@ -462,28 +464,62 @@ load_model_header:
     and #$3F
     st CFG_DFF4                 ; D_ff / 4
 
-    mov #$08, ACC               ; $08: V (<= 255)
+    ; Version-aware parsing for V, tok_bytes, n_ffn, flags:
+    ; v1/v2: $08 = V (u8), $09 = tok_bytes (0->4), n_ffn=1, flags=0
+    ; v3:    $08..$09 = V (u16 LE <= 512), $19 = tok_bytes, $1A = n_ffn, $1B = flags
+    mov #$08, ACC
     ldc
-    st CFG_V
+    st CFG_V_L
 
-    mov #$09, ACC               ; $09: tok_bytes (0 -> 4 for v1 compat, else 6)
+    ld CFG_VER
+    be #$03, .hdr_v3
+
+    ; v1 / v2 path
+    mov #$00, CFG_V_H
+    mov #$09, ACC
     ldc
-    bnz .tokb_ok
+    bnz .v2_tb_ok
     mov #$04, ACC
-.tokb_ok:
+.v2_tb_ok:
+    st CFG_TOK_B
+    mov #$01, CFG_NFFN
+    mov #$00, CFG_FLAGS
+    br .hdr_common
+
+.hdr_v3:
+    mov #$09, ACC
+    ldc
+    st CFG_V_H
+
+    mov #$19, ACC               ; $19: tok_bytes (6 or 8)
+    ldc
+    bnz .v3_tb_ok
+    mov #$06, ACC
+.v3_tb_ok:
     st CFG_TOK_B
 
-    mov #$18, ACC               ; $18: top_k (0 -> 4 for v1 compat, else 12)
+    mov #$1A, ACC               ; $1A: n_ffn (1..3)
+    ldc
+    bnz .v3_nffn_ok
+    mov #$01, ACC
+.v3_nffn_ok:
+    st CFG_NFFN
+
+    mov #$1B, ACC               ; $1B: flags (b0=INT4_emb_lut, b1=INT4_lm_head)
+    ldc
+    st CFG_FLAGS
+
+.hdr_common:
+    mov #$18, ACC               ; $18: top_k (0->4, else 12)
     ldc
     bnz .topk_ok
     mov #$04, ACC
 .topk_ok:
     st CFG_TOPK
     dec ACC
-    st K_MAXM1                  ; CFG_TOPK - 1
+    st K_MAXM1
 
     ; Dynamic Bank 1 vector offsets: h0=$10, h1=$10+D, x=$10+2D, tmp=$10+3D
-    ; (Layer 2 hidden state h[2] lives in Bank 0 $C0..$FF!)
     mov #$10, B1_H0
     mov #$10, ACC
     add CFG_D
@@ -493,7 +529,7 @@ load_model_header:
     add CFG_D
     st B1_TMP
 
-    ; Load u16 LE offsets from header + WEIGHTS_BASE ($2000)
+    ; Load u16 LE offsets from header + WEIGHTS_BASE ($1800)
     mov #$0A, ACC
     ldc
     st PTR_VOC_L
@@ -545,11 +581,10 @@ load_model_header:
 ; DRAW CRISP ROW-0 SUBREDDIT + KARMA HEADER BAR ("R/ASKRED ^42") + Y=6 DIVIDER
 ; =============================================================================
 draw_subreddit_header:
-    mov #$00, HDR_INV           ; Crisp dark-on-light text!
+    mov #$00, HDR_INV
     mov #$00, CUR_ROW
     mov #$00, CUR_COL
 
-    ; Draw 8-char subreddit name from SUB_LABELS[SUB_IDX * 8]
     ld SUB_IDX
     st C
     mov #$08, B
@@ -577,7 +612,6 @@ draw_subreddit_header:
     ld ROW_IDX
     bne #$08, .sub_hdr_loop
 
-    ; Col 8: space, Col 9: '^' (or inverted flash block when UPV_FLASH == 1!)
     mov #$20, ACC
     callf draw_ascii_char
     inc CUR_COL
@@ -594,17 +628,17 @@ draw_subreddit_header:
     ld KARMA_VAL
     st C
     mov #10, B
-    mov #$00, ACC               ; High byte of 16-bit dividend MUST be 0 right before DIV!
-    div                         ; C = tens (0..9), B = ones (0..9)
+    mov #$00, ACC
+    div                         ; C = tens, B = ones
     ld B
     add #$30
-    st TMP16_L                  ; Save ones digit across draw_ascii_char
+    st TMP16_L
     push TMP16_L
     ld C
     add #$30
     callf draw_ascii_char
     inc CUR_COL
-    pop ACC                     ; Restore ones digit
+    pop ACC
     callf draw_ascii_char
 
     ; Solid 1-pixel horizontal divider line at y = 6 (XRAM Bank 0 $1B0..$1B5)
@@ -625,19 +659,16 @@ run_generation:
     callf clear_lcd
     callf clear_hidden_states
 
-    ; Deterministic initial karma from seed (10..98)
     ld SEED_L
     xor SEED_H
     and #$3F
     add #12
     st KARMA_VAL
 
-    ; Draw Row 0 inverted subreddit + karma header + bottom status bar
     mov #$00, UPV_FLASH
     callf draw_subreddit_header
     callf draw_status_bar
 
-    ; Initialize LFSR from SEED (ensure nonzero: 0 -> $ACE1)
     ld SEED_L
     st RNG_L
     ld SEED_H
@@ -648,26 +679,25 @@ run_generation:
     mov #$AC, RNG_H
 .seed_ok:
 
-    ; Select start token from SUB_START_TOKS[SUB_IDX]: 4, 5, 6, 7, or 0 (<ANY>)
     mov #<SUB_START_TOKS, TRL
     mov #>SUB_START_TOKS, TRH
     ld SUB_IDX
     ldc
     st CUR_TOK
+    mov #$00, CUR_TOK_H
 
     mov #$00, GEN_STEP
     mov #$00, CHAR_COUNT
     mov #$00, CUR_COL
-    mov #$01, CUR_ROW           ; Title streams on Rows 1..4 (48 chars)!
+    mov #$01, CUR_ROW
 
 .gen_loop:
-    ; Draw solid blinking cursor at (CUR_COL, CUR_ROW) if on-screen + FLASH icon ON
     ld CUR_ROW
     be #$05, .skip_cur_on
     ld CUR_COL
     be #12, .skip_cur_on
     mov #$0F, HDR_INV
-    mov #$20, ACC               ; solid inverted 4x5 block cursor
+    mov #$20, ACC
     callf draw_ascii_char
     mov #$00, HDR_INV
 .skip_cur_on:
@@ -675,10 +705,8 @@ run_generation:
     mov #$01, $184
     mov #$00, XBNK
 
-    ; Run one full 3-layer VSSM v2 forward + Top-K sampling step -> CUR_TOK
     callf ssm_step
 
-    ; FLASH icon OFF + erase cursor before drawing character
     mov #$02, XBNK
     mov #$00, $184
     mov #$00, XBNK
@@ -692,14 +720,15 @@ run_generation:
 
     inc GEN_STEP
 
-    ; Stop on <EOS> (token 1)
+    ; Stop on <EOS> (16-bit token == 1)
+    ld CUR_TOK_H
+    bnz .not_eos
     ld CUR_TOK
     be #$01, .gen_done
+.not_eos:
 
-    ; Render token's 1..6 ASCII characters onto Rows 1..4 + soft piezo clicks
     callf render_token
 
-    ; Stop strictly matching ref_infer.py: CHAR_COUNT >= 48 or GEN_STEP >= 48
     ld CHAR_COUNT
     be #48, .gen_done
     ld GEN_STEP
@@ -707,7 +736,6 @@ run_generation:
     jmpf .gen_loop
 
 .gen_done:
-    ; Subtle completion 2-note chime!
     mov #$BC, BUZZ_PITCH
     callf piezo_blip
     mov #$D6, BUZZ_PITCH
@@ -715,13 +743,11 @@ run_generation:
     ret
 
 ; =============================================================================
-; ONE BIT-EXACT VSSM v2 STEP: CUR_TOK -> L Layers (<=3) -> LM Head -> CUR_TOK
+; ONE BIT-EXACT VSSM v3 STEP: CUR_TOK -> L Layers (n_ffn tiles) -> LM Head
 ; =============================================================================
 ssm_step:
-    ; 1. Load token embedding x[0..D-1] = emb[CUR_TOK][0..D-1] into Bank 1
     callf load_embedding
 
-    ; 2. Iterate over L layers (CUR_LAYER = 0 .. CFG_L-1)
     ld PTR_LAY_L
     st CUR_PTR_L
     ld PTR_LAY_H
@@ -729,7 +755,6 @@ ssm_step:
     mov #$00, CUR_LAYER
 
 .layer_loop:
-    ; Set CUR_H_BASE & VEC_BANK for this layer (l=0: B1_H0, l=1: B1_H1, l=2: B0_H2)
     ld CUR_LAYER
     bz .set_h0
     be #$01, .set_h1
@@ -744,10 +769,10 @@ ssm_step:
     st CUR_H_BASE
 .h_base_ok:
 
-    ; 2a. Fused MinGRU Gate: W_z(D x D), W_h(D x D) -> update h[l] in-place
+    ; 2a. Fused MinGRU Gate: W_z, W_h -> update h[l] in-place
     callf run_mingru_gate
 
-    ; 2b. Residual Output Projection: x[j] = clamp(x[j] + dot(W_o[j], h[l]), -127, 127)
+    ; 2b. Residual Output Projection: x += W_o @ h[l]
     ld CUR_H_BASE
     st VEC_BASE
     mov #$01, VEC_BANK
@@ -761,10 +786,10 @@ ssm_step:
     st ROW_MAX
     callf run_matvec_add_x
 
-    ; 2c. ReLU FFN Up Projection: tmp[m] = max(0, dot(W_up[m], x))
+    ; 2c-2d. n_ffn Sequential ReLU FFN Tiles (reuses 48B tmp -> ZERO extra WRAM!)
+    mov #$00, FFN_IDX
+.ffn_tile_loop:
     callf run_ffn_up
-
-    ; 2d. ReLU FFN Down Residual: x[j] = clamp(x[j] + dot(W_dn[j], tmp), -127, 127)
     ld B1_TMP
     st VEC_BASE
     mov #$01, VEC_BANK
@@ -773,15 +798,16 @@ ssm_step:
     ld CFG_D
     st ROW_MAX
     callf run_matvec_add_x
+    inc FFN_IDX
+    ld FFN_IDX
+    bne CFG_NFFN, .ffn_tile_loop
 
-    ; Next layer
     inc CUR_LAYER
     ld CUR_LAYER
     be CFG_L, .layers_done
     jmpf .layer_loop
 
 .layers_done:
-    ; 3. Streaming LM Head (V x D) + Top-K LFSR sampling -> CUR_TOK
     callf run_lm_head_and_sample
     ret
 
@@ -793,7 +819,7 @@ clear_hidden_states:
     st B
     ld CFG_D
     add CFG_D
-    st C                        ; 2*D bytes in Bank 1
+    st C
     set1 PSW, 1
     ld B
     st B1_R0
@@ -805,7 +831,6 @@ clear_hidden_states:
     dbnz DOT_IDX, .clr_h_b1
     clr1 PSW, 1
 
-    ; If L >= 3, also clear h[2] in Bank 0 $C0..$C0+D-1
     ld CFG_L
     bne #$03, .clr_h_done
     mov #B0_H2, B0_R0
@@ -819,15 +844,19 @@ clear_hidden_states:
     ret
 
 ; =============================================================================
-; LOAD EMBEDDING emb[CUR_TOK][0..D-1] -> Bank 1 x[0..D-1]
+; LOAD EMBEDDING emb[CUR_TOK_H:CUR_TOK] -> Bank 1 x[0..D-1]
+; Supports BOTH v3 INT4+16B LUT (CFG_FLAGS bit 0 == 1) and v1/v2 INT8 (bit 0 == 0)
 ; =============================================================================
 load_embedding:
+    bp CFG_FLAGS, 0, .emb_int4
+
+    ; --- v1/v2 INT8 Embedding path ---
     ld CUR_TOK
     st C
     ld CFG_D
     st B
-    mov #$00, ACC
-    mul                         ; {ACC, C} = CUR_TOK * D (<= 254*64 = 16256)
+    ld CUR_TOK_H
+    mul
     st TMP16_H
     ld C
     add PTR_EMB_L
@@ -846,14 +875,117 @@ load_embedding:
     mov #$00, DOT_IDX
     ld C
     st DOT_K4
-.emb_loop:
+.emb8_loop:
     ld DOT_IDX
     ldc
     st @R0
     inc B1_R0
     inc DOT_IDX
     ld DOT_IDX
-    bne DOT_K4, .emb_loop
+    bne DOT_K4, .emb8_loop
+    clr1 PSW, 1
+    ret
+
+.emb_int4:
+    ; --- v3 INT4 Embedding + 16B EMB_LUT at PTR_EMB ---
+    ; CUR_PTR = PTR_EMB + 16 + CUR_TOK * (D/2)
+    ld CUR_TOK
+    st C
+    ld CFG_D2
+    st B
+    ld CUR_TOK_H
+    mul                         ; {ACC, C} = tok * (D/2) <= 511*32 = 16352
+    st TMP16_H
+    ld C
+    add #$10                    ; + 16 bytes for EMB_LUT[16]
+    st TMP16_L
+    ld TMP16_H
+    addc #$00
+    st TMP16_H
+
+    ld TMP16_L
+    add PTR_EMB_L
+    st CUR_PTR_L
+    ld TMP16_H
+    addc PTR_EMB_H
+    st CUR_PTR_H
+
+    mov #$00, ROW_IDX           ; bi = 0 .. CFG_D2-1
+    ld B1_X
+    st TMP16_L                  ; dest Bank 1 address in x[0..D-1]
+
+.emb4_loop:
+    ld CUR_PTR_L
+    st TRL
+    ld CUR_PTR_H
+    st TRH
+    ld ROW_IDX
+    ldc
+    st TMP16_H                  ; packed byte [hi_nib : lo_nib]
+
+    ; Unpack low nibble -> EMB_LUT[lo_nib] -> x[2*bi]
+    ld PTR_EMB_L
+    st TRL
+    ld PTR_EMB_H
+    st TRH
+    ld TMP16_H
+    and #$0F
+    ldc
+    st DOT_RES
+    ld TMP16_L
+    st B
+    ld DOT_RES
+    callf write_b1_byte
+    inc TMP16_L
+
+    ; Unpack high nibble -> EMB_LUT[hi_nib] -> x[2*bi + 1]
+    ld PTR_EMB_L
+    st TRL
+    ld PTR_EMB_H
+    st TRH
+    ld TMP16_H
+    ror
+    ror
+    ror
+    ror
+    and #$0F
+    ldc
+    st DOT_RES
+    ld TMP16_L
+    st B
+    ld DOT_RES
+    callf write_b1_byte
+    inc TMP16_L
+
+    inc ROW_IDX
+    ld ROW_IDX
+    bne CFG_D2, .emb4_loop
+    ret
+
+; =============================================================================
+; PRE-LM_HEAD ARITHMETIC RIGHT SHIFT: x[k] = x[k] >> 1 in Bank 1 ([-64..+63])
+; Guarantees |acc| <= 64 * 7 * 64 = 28,672 <= 32,767 (100% 16-bit safe!)
+; =============================================================================
+halve_x_s7:
+    ld B1_X
+    st B
+    ld CFG_D
+    st C
+    set1 PSW, 1
+    ld B
+    st B1_R0
+    ld C
+    st DOT_IDX
+.hx_loop:
+    ld @R0
+    clr1 PSW, 7
+    bn ACC, 7, .hx_pos
+    set1 PSW, 7                 ; sign-extend negative int8!
+.hx_pos:
+    rorc
+    st @R0
+    inc B1_R0
+    dbnz DOT_IDX, .hx_loop
     clr1 PSW, 1
     ret
 
@@ -878,7 +1010,6 @@ write_b1_byte:
     clr1 PSW, 1
     ret
 
-; read_cur_h: reads h[CUR_LAYER][ROW_IDX] -> ACC (Bank 1 for l=0,1; Bank 0 for l=2)
 read_cur_h:
     ld CUR_LAYER
     be #$02, .rh_b0
@@ -893,7 +1024,6 @@ read_cur_h:
     ld @R0
     ret
 
-; write_cur_h: writes ACC -> h[CUR_LAYER][ROW_IDX]
 write_cur_h:
     st C
     ld CUR_LAYER
@@ -912,9 +1042,99 @@ write_cur_h:
     ret
 
 ; =============================================================================
-; HOT INNER LOOP (BANK 1): dot_ternary_row (4x unrolled direct bit tests)
-; Inputs: TRH:TRL = ROM weight row, VEC_BASE = Bank 1 addr, VEC_K4 = K/4
-; Output: {B, C} = signed 16-bit ternary dot product (in Bank 0)
+; HOT INNER LOOP (INT4 LM_HEAD, BANK 1): dot_int4_row
+; Sign-magnitude INT4 weights (lo=k+0, hi=k+1; bit3=sign, bits2:0=wmag 0..7)
+; x_s7[0..D-1] already arithmetic right-shifted to [-64..+63] in Bank 1!
+; Uses hardware 8x8->16 MUL; returns exact signed 16-bit acc in {B, C}.
+; =============================================================================
+dot_int4_row:
+    ld VEC_BASE
+    st B
+    ld CFG_D2
+    st C
+    set1 PSW, 1                 ; === ENTER BANK 1 ===
+    ld B
+    st B1_R0
+    ld C
+    st DOT_K4
+    mov #$00, DOT_ACC_L
+    mov #$00, DOT_ACC_H
+    mov #$00, DOT_IDX
+
+.i4_byte_loop:
+    ld DOT_IDX
+    ldc                         ; ACC = packed INT4 byte [hi_nib : lo_nib]
+    bnz .i4_nonzero
+    inc B1_R0                   ; Fast-path: both nibbles are 0!
+    inc B1_R0
+    br .i4_next
+.i4_nonzero:
+    st DOT_TRITS
+
+    ; Low nibble (k+0)
+    and #$0F
+    callf .i4_one_nib
+
+    ; High nibble (k+1)
+    ld DOT_TRITS
+    ror
+    ror
+    ror
+    ror
+    and #$0F
+    callf .i4_one_nib
+
+.i4_next:
+    inc DOT_IDX
+    ld DOT_IDX
+    bne DOT_K4, .i4_byte_loop
+
+    ld DOT_ACC_H
+    st B
+    ld DOT_ACC_L
+    st C
+    clr1 PSW, 1                 ; === EXIT BANK 1 ===
+    ret
+
+; Process one sign-magnitude INT4 nibble in ACC against @R0 (x_s7[k])
+.i4_one_nib:
+    st DOT_VAL                  ; bit3 = w_sign, bits2:0 = wmag
+    and #$07
+    bz .i4_skip                 ; wmag == 0 -> skip!
+    st B                        ; B = wmag (1..7)
+    ld @R0                      ; ACC = x_s7[k] (-64..+63)
+    bz .i4_skip                 ; x == 0 -> skip!
+    bn ACC, 7, .i4_xpos
+    xor #$FF
+    inc ACC                     ; ACC = |x| (1..64)
+    not1 DOT_VAL, 3             ; flip result sign bit!
+.i4_xpos:
+    st C                        ; C = |x|
+    mov #$00, ACC
+    mul                         ; {ACC=hi (0..1), C=lo} = |x| * wmag (<= 448)
+    bp DOT_VAL, 3, .i4_sub
+    st DOT_VAL                  ; prod_hi
+    ld DOT_ACC_L
+    add C
+    st DOT_ACC_L
+    ld DOT_ACC_H
+    addc DOT_VAL
+    st DOT_ACC_H
+    br .i4_skip
+.i4_sub:
+    st DOT_VAL                  ; prod_hi
+    ld DOT_ACC_L
+    sub C
+    st DOT_ACC_L
+    ld DOT_ACC_H
+    subc DOT_VAL
+    st DOT_ACC_H
+.i4_skip:
+    inc B1_R0
+    ret
+
+; =============================================================================
+; HOT INNER LOOP (TERNARY, BANK 1): dot_ternary_row (4x unrolled direct bit tests)
 ; =============================================================================
 dot_ternary_row:
     ld VEC_BASE
@@ -932,9 +1152,9 @@ dot_ternary_row:
 
 .byte_loop:
     ld DOT_IDX
-    ldc                         ; ACC = ROM[TRH:TRL + DOT_IDX] (2 cycles!)
+    ldc
     bnz .do_trits
-    ld B1_R0                    ; 4 zero trits fast-path!
+    ld B1_R0
     add #$04
     st B1_R0
     jmpf .byte_next
@@ -1076,8 +1296,7 @@ dot_ternary_row:
     ret
 
 ; =============================================================================
-; HOT INNER LOOP (BANK 0): dot_ternary_row_b0 — Reads Layer 2 h[2] at $C0..$FF!
-; Zero copying, zero bank switching! Identical 4x unrolled ternary math.
+; HOT INNER LOOP (TERNARY, BANK 0): dot_ternary_row_b0 — Reads Layer 2 h[2]!
 ; =============================================================================
 dot_ternary_row_b0:
     ld VEC_BASE
@@ -1252,7 +1471,7 @@ scale_and_bias_dot:
     ld MAT_SC
     st B
     ld TMP16_H
-    mul                         ; prod >> 8 in {B, ACC}
+    mul
     st C
 
     ld MAT_SH
@@ -1314,7 +1533,7 @@ clamp_i16_to_i7:
     ret
 
 ; =============================================================================
-; 16-BIT SAFE MATRIX METADATA PARSER (Supports M = 1..255 with ZERO wrap!)
+; 16-BIT SAFE MATRIX METADATA PARSER (Supports M <= 255 for layer/FFN blocks)
 ; =============================================================================
 parse_matrix_meta:
     ld ROW_MAX
@@ -1322,7 +1541,7 @@ parse_matrix_meta:
     ld VEC_K4
     st B
     mov #$00, ACC
-    mul                         ; {ACC, C} = M * (K/4) <= 255*16 = 4080
+    mul
     st TMP16_H
     ld C
     add CUR_PTR_L
@@ -1331,7 +1550,6 @@ parse_matrix_meta:
     addc CUR_PTR_H
     st AUX_PTR_H
 
-    ; 16-bit scale_ptr = AUX_PTR + ROW_MAX -> TRH:TRL (safe even for ROW_MAX=255!)
     ld AUX_PTR_L
     add ROW_MAX
     st TRL
@@ -1347,7 +1565,6 @@ parse_matrix_meta:
     sub #$08
     st MAT_SH
 
-    ; TMP16 = scale_ptr + 2 (next matrix block)
     ld TRL
     add #$02
     st TMP16_L
@@ -1463,11 +1680,9 @@ run_mingru_gate:
     ldc
     st GATE_HT
 
-    ; Read h[CUR_LAYER][ROW_IDX] (Bank 1 for l=0,1; Bank 0 $C0..$FF for l=2)
     callf read_cur_h
     st GATE_H
 
-    ; Branchless unsigned hardware MUL MinGRU gate update
     mov #$FF, ACC
     sub GATE_Z
     st B
@@ -1661,7 +1876,7 @@ run_ffn_up:
     ret
 
 ; =============================================================================
-; STREAMING LM HEAD (V <= 255) -> TOP-K (K <= 12) -> 2-PASS LFSR SAMPLER
+; STREAMING LM HEAD (V <= 512, INT4 or Ternary) -> TOP-12 (u16) -> 2-PASS LFSR
 ; Zero V-sized RAM! Zero TOP_W RAM! Zero 16-bit DIV!
 ; =============================================================================
 run_lm_head_and_sample:
@@ -1671,17 +1886,54 @@ run_lm_head_and_sample:
     st CUR_PTR_H
     ld B1_X
     st VEC_BASE
-    ld CFG_D4
-    st VEC_K4
-    ld CFG_V
-    st ROW_MAX
-    callf parse_matrix_meta
 
-    ; Initialize TOP_TOK[0..K-1] = 0, TOP_LOG[0..K-1] = -128 ($80)
+    ; Choose row stride: CFG_D2 (D/2) if INT4 lm_head (flags bit 1), else CFG_D4 (D/4)
+    ld CFG_D4
+    bn CFG_FLAGS, 1, .lm_stride_ok
+    callf halve_x_s7            ; Pre-shift x[k] >>= 1 in-place for INT4 lm_head!
+    ld CFG_D2
+.lm_stride_ok:
+    st VEC_K4
+
+    ; 16-bit W_lm size = V * VEC_K4 via hardware MUL ({CFG_V_H, CFG_V_L} * VEC_K4)
+    ld CFG_V_L
+    st C
+    ld VEC_K4
+    st B
+    ld CFG_V_H
+    mul                         ; {ACC, C} = V * row_bytes (<= 512*32 = 16384)
+    st TMP16_H
+    ld C
+    add CUR_PTR_L
+    st AUX_PTR_L                ; AUX_PTR = b_lm[0..V-1]
+    ld TMP16_H
+    addc CUR_PTR_H
+    st AUX_PTR_H
+
+    ; scale_ptr = AUX_PTR + V (16-bit add -> TRH:TRL)
+    ld AUX_PTR_L
+    add CFG_V_L
+    st TRL
+    ld AUX_PTR_H
+    addc CFG_V_H
+    st TRH
+    mov #$00, ACC
+    ldc
+    st MAT_SC
+    mov #$01, ACC
+    ldc
+    sub #$08
+    st MAT_SH
+
+    ; Initialize TOP_TOK[0..K-1] = 0 (u16), TOP_LOG[0..K-1] = -128 ($80)
     mov #$00, K_IDX
 .init_tk:
     ld K_IDX
     add #TOP_TOK0
+    st B0_R0
+    mov #$00, @R0
+    ld K_IDX
+    add #TOP_TOK_H0
     st B0_R0
     mov #$00, @R0
     ld K_IDX
@@ -1693,17 +1945,25 @@ run_lm_head_and_sample:
     bne CFG_TOPK, .init_tk
 
     mov #$00, ROW_IDX
+    mov #$00, ROW_IDX_H
 
 .lm_loop:
     ld CUR_PTR_L
     st TRL
     ld CUR_PTR_H
     st TRH
+    bp CFG_FLAGS, 1, .lm_do_int4
     callf dot_ternary_row
+    br .lm_dot_done
+.lm_do_int4:
+    callf dot_int4_row
+.lm_dot_done:
 
+    ; Load b_lm[v] at AUX_PTR + {ROW_IDX_H, ROW_IDX}
     ld AUX_PTR_L
     st TRL
     ld AUX_PTR_H
+    add ROW_IDX_H
     st TRH
     ld ROW_IDX
     ldc
@@ -1713,8 +1973,11 @@ run_lm_head_and_sample:
     st CAND_LOG
     ld ROW_IDX
     st CAND_TOK
+    ld ROW_IDX_H
+    st CAND_TOK_H
     callf insert_topk
 
+    ; Advance CUR_PTR += VEC_K4
     ld CUR_PTR_L
     add VEC_K4
     st CUR_PTR_L
@@ -1722,21 +1985,29 @@ run_lm_head_and_sample:
     addc #$00
     st CUR_PTR_H
 
+    ; 16-bit increment ROW_IDX_H:ROW_IDX and compare against CFG_V_H:CFG_V_L
     inc ROW_IDX
     ld ROW_IDX
-    be CFG_V, .lm_done
+    bnz .lm_chk_end
+    inc ROW_IDX_H
+.lm_chk_end:
+    ld ROW_IDX
+    bne CFG_V_L, .lm_next
+    ld ROW_IDX_H
+    be CFG_V_H, .lm_done
+.lm_next:
     jmpf .lm_loop
 
 .lm_done:
-    ; Greedy mode (TEMP_MUL == 0): return TOP_TOK0 without advancing LFSR
     ld TEMP_MUL
     bnz .do_sample
     ld TOP_TOK0
     st CUR_TOK
+    ld TOP_TOK_H0
+    st CUR_TOK_H
     ret
 
 .do_sample:
-    ; 16-bit Galois LFSR step: rng = (rng >> 1) ^ (0xB400 if lsb else 0)
     clr1 PSW, 7
     ld RNG_H
     rorc
@@ -1750,7 +2021,7 @@ run_lm_head_and_sample:
     st RNG_H
 .lfsr_ok:
 
-    ; Pass 1: accumulate TOP_SUM = sum_{k=0..K-1} EXP_LUT[min(255, (L0-Lk)*TEMP_MUL)]
+    ; Pass 1: accumulate TOP_SUM (zero TOP_W RAM!)
     ld PTR_EXP_L
     st TRL
     ld PTR_EXP_H
@@ -1758,14 +2029,14 @@ run_lm_head_and_sample:
     mov #$00, TOP_SUM
     mov #$00, K_IDX
 .sum_loop:
-    callf calc_exp_weight_k     ; ACC = w[K_IDX] (0..21 for K=12, 0..63 for K=4)
+    callf calc_exp_weight_k
     add TOP_SUM
     st TOP_SUM
     inc K_IDX
     ld K_IDX
     bne CFG_TOPK, .sum_loop
 
-    ; thresh = ((RNG_L) * TOP_SUM) >> 8 via 8x8 hardware MUL!
+    ; thresh = ((RNG_L) * TOP_SUM) >> 8
     ld RNG_L
     st C
     ld TOP_SUM
@@ -1774,27 +2045,27 @@ run_lm_head_and_sample:
     mul
     st TOP_THRESH
 
-    ; Pass 2: pick first k in 0..K-1 with cum > TOP_THRESH (zero TOP_W RAM!)
+    ; Pass 2: pick first k in 0..K-1 with cum > TOP_THRESH
     ld PTR_EXP_L
     st TRL
     ld PTR_EXP_H
     st TRH
-    mov #$00, TMP16_H           ; cum = 0
+    mov #$00, TMP16_H
     mov #$00, K_IDX
 .pick_loop:
     callf calc_exp_weight_k
     add TMP16_H
-    st TMP16_H                  ; cum += w[k]
+    st TMP16_H
 
     ld TOP_THRESH
     bne TMP16_H, .chk_lt
     br .pick_next
 .chk_lt:
-    bp PSW, 7, .picked          ; CY=1 -> TOP_THRESH < cum -> PICKED!
+    bp PSW, 7, .picked
 .pick_next:
     inc K_IDX
     ld K_IDX
-    bne K_MAXM1, .pick_loop     ; fallback to K-1 on final slot
+    bne K_MAXM1, .pick_loop
 
 .picked:
     ld K_IDX
@@ -1802,10 +2073,13 @@ run_lm_head_and_sample:
     st B0_R0
     ld @R0
     st CUR_TOK
+    ld K_IDX
+    add #TOP_TOK_H0
+    st B0_R0
+    ld @R0
+    st CUR_TOK_H
     ret
 
-; Helper: compute EXP_LUT[min(255, (TOP_LOG0 - TOP_LOG[K_IDX]) * TEMP_MUL)] -> ACC
-; Expects TRH:TRL = PTR_EXP
 calc_exp_weight_k:
     ld K_IDX
     add #TOP_LOG0
@@ -1838,14 +2112,13 @@ calc_exp_weight_k:
     ret
 
 ; =============================================================================
-; GENERALIZED LOOPED TOP-K INSERTION (Supports K = 4..12, Lower tok wins ties)
+; GENERALIZED LOOPED TOP-K INSERTION (u16 token IDs, K = 4..12, Lower tok wins ties)
 ; =============================================================================
 insert_topk:
     ld CAND_LOG
     xor #$80
-    st TMP16_L                  ; cand_u = CAND_LOG ^ $80
+    st TMP16_L
 
-    ; Quick reject if cand_u <= TOP_LOG[K-1] ^ $80
     ld K_MAXM1
     add #TOP_LOG0
     st B0_R0
@@ -1854,30 +2127,29 @@ insert_topk:
     bne TMP16_L, .itk_chk_last
     ret
 .itk_chk_last:
-    bp PSW, 7, .itk_insert      ; CY=1 -> last_u < cand_u -> insert!
+    bp PSW, 7, .itk_insert
     ret
 
 .itk_insert:
     ld K_MAXM1
-    st K_IDX                    ; pos = K - 1
+    st K_IDX
 
 .itk_shift_loop:
     ld K_IDX
-    bz .itk_store               ; reached slot 0
+    bz .itk_store
 
-    ; Compare slot (K_IDX - 1) against cand_u
     dec ACC
     add #TOP_LOG0
     st B0_R0
     ld @R0
     xor #$80
     bne TMP16_L, .itk_cmp_prev
-    br .itk_store               ; equal -> lower tok stays ahead!
+    br .itk_store
 .itk_cmp_prev:
-    bn PSW, 7, .itk_store       ; CY=0 -> prev_u > cand_u -> insert at K_IDX!
+    bn PSW, 7, .itk_store
 
-    ; Shift (K_IDX - 1) -> K_IDX for both LOG and TOK
-    ld @R0                      ; prev log
+    ; Shift LOG (K_IDX - 1) -> K_IDX
+    ld @R0
     st TMP16_H
     ld K_IDX
     add #TOP_LOG0
@@ -1885,14 +2157,28 @@ insert_topk:
     ld TMP16_H
     st @R1
 
+    ; Shift TOK_L (K_IDX - 1) -> K_IDX
     ld K_IDX
     dec ACC
     add #TOP_TOK0
     st B0_R0
-    ld @R0                      ; prev tok
+    ld @R0
     st TMP16_H
     ld K_IDX
     add #TOP_TOK0
+    st B0_R1
+    ld TMP16_H
+    st @R1
+
+    ; Shift TOK_H (K_IDX - 1) -> K_IDX
+    ld K_IDX
+    dec ACC
+    add #TOP_TOK_H0
+    st B0_R0
+    ld @R0
+    st TMP16_H
+    ld K_IDX
+    add #TOP_TOK_H0
     st B0_R1
     ld TMP16_H
     st @R1
@@ -1907,6 +2193,11 @@ insert_topk:
     ld CAND_TOK
     st @R0
     ld K_IDX
+    add #TOP_TOK_H0
+    st B0_R0
+    ld CAND_TOK_H
+    st @R0
+    ld K_IDX
     add #TOP_LOG0
     st B0_R0
     ld CAND_LOG
@@ -1914,15 +2205,15 @@ insert_topk:
     ret
 
 ; =============================================================================
-; TOKEN -> 4x6 LCD RENDERER (Rows 1..4, 1..6 chars/token) + PIEZO TEXT CLICKS
+; TOKEN -> 4x6 LCD RENDERER (u16 CUR_TOK * CFG_TOK_B) + PIEZO TEXT CLICKS
 ; =============================================================================
 render_token:
     ld CUR_TOK
     st C
     ld CFG_TOK_B
     st B
-    mov #$00, ACC
-    mul                         ; {ACC, C} = CUR_TOK * CFG_TOK_B (<= 254*6 = 1524)
+    ld CUR_TOK_H
+    mul                         ; {ACC, C} = CUR_TOK * CFG_TOK_B (<= 511*8 = 4088)
     st TMP16_H
     ld C
     add PTR_VOC_L
@@ -1990,7 +2281,6 @@ render_token:
 
 ; =============================================================================
 ; DRAW ONE 4x6 ASCII GLYPH AT (CUR_COL 0..11, CUR_ROW 0..4) INTO XRAM
-; Supports HDR_INV ($00 normal, $0F inverted white-on-black header/cursor!)
 ; =============================================================================
 draw_ascii_char:
     st GLYPH_IDX
@@ -2026,7 +2316,6 @@ draw_ascii_char:
     addc #>FONT_4X6
     st AUX_PTR_H
 
-    ; Compute starting pixel y: Row 0 -> y=0, Rows 1..4 -> y = Row*6 + 2 (leaves y=6 divider!)
     ld CUR_ROW
     bz .y_is_zero
     st C
@@ -2062,7 +2351,6 @@ draw_ascii_char:
     xor HDR_INV
     st DRAW_NIB
 
-    ; Skip row 5 when GLYPH_TMP >= 31 (preserve y=31 bottom status bar!)
     ld GLYPH_TMP
     be #31, .draw_done
 
@@ -2187,21 +2475,21 @@ piezo_blip:
     and #$7F
     add #$80
     st T1LC
-    mov #$40, T1CNT             ; T1LRUN = 1
+    mov #$40, T1CNT
     mov #75, TMP16_H
 .blip_wait:
     nop
     dbnz TMP16_H, .blip_wait
-    mov #$00, T1CNT             ; T1LRUN = 0
+    mov #$00, T1CNT
     ret
 
 ; =============================================================================
-; SUBREDDIT TABLES & GRAPHICS ASSETS (All inside $0480..$1FFF)
+; SUBREDDIT TABLES & GRAPHICS ASSETS (All inside $0480..$17FF)
 ; =============================================================================
 SUB_START_TOKS:
     .byte $04, $05, $06, $07, $00   ; Start tokens for subs 0..3 + ALL (0)
 
-SUB_LABELS:                         ; 8 bytes each (matches #40 HuggingFace subreddits!)
+SUB_LABELS:                         ; 8 bytes each (4 HuggingFace subreddits + ALL)
     .byte "R/ASKRED"                ; SUB_IDX = 0 (tok 4: r/AskReddit)
     .byte "R/AITA  "                ; SUB_IDX = 1 (tok 5: r/AmItheAsshole)
     .byte "R/ELI5  "                ; SUB_IDX = 2 (tok 6: r/explainlikeimfive)
