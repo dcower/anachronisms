@@ -19,6 +19,7 @@ import {
   BTN_SLEEP,
 } from './lc8670.js';
 import { VMUPiezoAudio } from './audio.js';
+import { initThemeToggle } from './theme.js';
 import { WramXrayView } from './wram_xray.js';
 import { initVisualExplainer } from './explainer.js';
 import { createVmuCodeTour } from './code_tour.js';
@@ -572,56 +573,10 @@ class VMUCodeApp {
   }
 
   _initThemeToggle() {
-    const btn = document.getElementById('btn-theme-toggle');
-    const mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-
-    const getSaved = () => {
-      try {
-        const v = localStorage.getItem('anach-theme');
-        return v === 'light' || v === 'dark' ? v : null;
-      } catch (_) {
-        return null;
-      }
-    };
-
-    const applyTheme = (theme, persist) => {
-      document.documentElement.dataset.theme = theme;
-      if (persist) {
-        try {
-          localStorage.setItem('anach-theme', theme);
-        } catch (_) {}
-      }
-      if (btn) {
-        const isDark = theme === 'dark';
-        btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-        btn.setAttribute('aria-pressed', String(isDark));
-        const lbl = btn.querySelector('.theme-toggle-label');
-        if (lbl) lbl.textContent = isDark ? 'Light' : 'Dark';
-      }
-      this.xray?.refreshTheme();
-    };
-
-    const initial =
-      document.documentElement.dataset.theme === 'dark' ||
-      document.documentElement.dataset.theme === 'light'
-        ? document.documentElement.dataset.theme
-        : (getSaved() || (mql && mql.matches ? 'dark' : 'light'));
-    applyTheme(initial, false);
-
-    if (btn) {
-      btn.addEventListener('click', () => {
-        const cur = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-        applyTheme(cur === 'dark' ? 'light' : 'dark', true);
-      });
-    }
-
-    if (mql && typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', (e) => {
-        if (!getSaved()) {
-          applyTheme(e.matches ? 'dark' : 'light', false);
-        }
-      });
-    }
+    initThemeToggle({
+      button: '#btn-theme-toggle',
+      onChange: () => this.xray?.refreshTheme(),
+    });
   }
 
   _renderSampleShaders() {

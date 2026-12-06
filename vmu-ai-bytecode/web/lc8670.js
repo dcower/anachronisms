@@ -1,11 +1,13 @@
+// Synced from shared/vmu/lc8670.js — edit there and run: uv run shared/sync.py
 /**
  * Cycle-accurate Sanyo LC8670 ("Potato") / Sega Dreamcast VMU Emulator (ES6)
  *
  * Bit-exact JavaScript port of `rom/lc8670_emu.c`.
- * Executes real compiled `.vms` binaries (`vmu_bytecode.vms`) natively in the
- * browser with 512-byte WRAM (Bank 0 + Bank 1), 192-byte XRAM LCD + icons,
- * 64 KB Flash ROM (`LDC`), hardware `MUL`/`DIV`, Port 3 buttons, and Timer 1
- * piezo buzzer telemetry for live Bytebeat playback.
+ * Executes real compiled `.vms` binaries (`vmu_ssm.vms`, `vmu_cats.vms`,
+ * `vmu_bytecode.vms`, or generic `.vms`) natively in the browser with strict
+ * 512-byte WRAM (Bank 0 + Bank 1), 192-byte XRAM LCD + icons, 64 KB Flash ROM
+ * (`LDC`), hardware `MUL`/`DIV`, Port 3 buttons, and Timer 1 piezo telemetry
+ * (discrete blips + continuous Bytebeat pitch modulation).
  */
 
 export const SFR_ACC    = 0x00;
@@ -65,8 +67,16 @@ export const BTN_B     = 1 << 5;
 export const BTN_MODE  = 1 << 6;
 export const BTN_SLEEP = 1 << 7;
 
-export const VIBE_NAMES = ['PLASMA', 'RADAR', 'WAVES', 'MATRIX'];
+export const SUB_NAMES = ['r/ASKRED', 'r/AITA', 'r/ELI5', 'r/DADJOK', 'r/ALL'];
+export const SUB_START_TOKS = [4, 5, 6, 7, 0];
+export const TEMP_LABELS = { 2: 'BAL', 4: 'CALM', 1: 'WILD', 0: 'GRDY' };
 
+export const COAT_NAMES = ['ANY', 'WHT', 'GNG', 'SLV', 'BLK', 'CAL'];
+export const COAT_FULL = ['Any Coat', 'White', 'Ginger', 'Silver', 'Black', 'Calico'];
+export const COAT_START_TOKS = [256, 257, 258, 259, 260, 261];
+const CAT_TEMP_LABELS = { 2: 'BAL', 4: 'CLM', 1: 'WLD', 0: 'GRD' };
+
+export const VIBE_NAMES = ['PLASMA', 'RADAR', 'WAVES', 'MATRIX'];
 export const OPCODE_MNEMS = [
   'X', 'Y', 'T', 'CX', 'CY', 'DIST', 'ANG',
   'K1', 'K2', 'K3', 'K4', 'K7', 'K15',
@@ -89,6 +99,22 @@ export function toSigned8(u) {
   return u >= 128 ? u - 256 : u;
 }
 
+export function calcVmsCrc16(data, zeroOffset = -1) {
+  let n = 0;
+  for (let i = 0; i < data.length; i++) {
+    const b = (zeroOffset >= 0 && (i === zeroOffset || i === zeroOffset + 1)) ? 0 : data[i];
+    n ^= (b << 8);
+    for (let bit = 0; bit < 8; bit++) {
+      if (n & 0x8000) {
+        n = ((n << 1) ^ 0x1021) & 0xFFFF;
+      } else {
+        n = (n << 1) & 0xFFFF;
+      }
+    }
+  }
+  return n & 0xFFFF;
+}
+
 export function parseVmsHeader(romBytes) {
   const dec = (start, len) => {
     let s = '';
@@ -100,6 +126,8 @@ export function parseVmsHeader(romBytes) {
     return s.trimEnd();
   };
   const h = 0x0200;
+  const crcStored = romBytes[h + 0x46] | (romBytes[h + 0x47] << 8);
+  const crcCalc = calcVmsCrc16(romBytes, h + 0x46);
   const dataSize =
     romBytes[h + 0x48] |
     (romBytes[h + 0x49] << 8) |
@@ -111,6 +139,9 @@ export function parseVmsHeader(romBytes) {
     shortDesc: dec(h + 0x00, 16),
     longDesc: dec(h + 0x10, 32),
     appId: dec(h + 0x30, 16),
+    crc16Stored: crcStored,
+    crc16Calc: crcCalc,
+    crc16Valid: crcStored === crcCalc,
     dataSize,
   };
 }
@@ -141,7 +172,12 @@ export class LC8670 {
     this.buzzActive = 0;
     this.buzzQueue = [];
     this.buzzTotalCount = 0;
+    this.onBuzzEvent = null;
 
+    // Cached ROM metadata (auto-detected on loadRom: 'VSSM', 'VCAT', 'VBC1', or 'RAW')
+    this.romKind = 'RAW';
+    this.vocab = [];
+    this.codebook = null;
     this.mnems = OPCODE_MNEMS.slice();
     this.weightsMeta = null;
     this.vmsHeader = null;
@@ -158,7 +194,7 @@ export class LC8670 {
     this.xram.fill(0);
 
     this.pc = 0x0000;
-    this.sfr[SFR_PSW]  = PSW_RAMBK0;
+    this.sfr[SFR_PSW]  = PSW_RAMBK0; // VMU firmware selects Bank 1 on game entry
     this.sfr[SFR_SP]   = 0x7F;
     this.sfr[SFR_OCR]  = 0x81;       // 600 kHz RC / 6 = 100 kHz cycle rate
     this.sfr[SFR_MCR]  = 0x09;       // LCD graphics mode + refresh ON
@@ -186,111 +222,227 @@ export class LC8670 {
     this.rom.set(bytes.subarray(0, len), 0);
     this.vmsHeader = parseVmsHeader(bytes);
     this._parseEmbeddedWeights();
-    this._readSymbolTable();
+    this._detectHooks();
     this.reset();
   }
 
-  _parseEmbeddedWeights() {
-    const base = 0x2000;
-    if (
-      this.rom[base] !== 0x56 || // 'V'
-      this.rom[base + 1] !== 0x42 || // 'B'
-      this.rom[base + 2] !== 0x43 || // 'C'
-      this.rom[base + 3] !== 0x31    // '1'
-    ) {
-      this.weightsMeta = null;
-      this.mnems = OPCODE_MNEMS.slice();
-      return;
-    }
-    const u16 = (off) => this.rom[base + off] | (this.rom[base + off + 1] << 8);
-    const ver = this.rom[base + 0x04];
-    const L = this.rom[base + 0x05];
-    const D = this.rom[base + 0x06];
-    const D_ff = this.rom[base + 0x07];
-    const nFfn = this.rom[base + 0x08];
-    const V = this.rom[base + 0x09];
-    const mOut = this.rom[base + 0x0A];
-    const nVibes = this.rom[base + 0x0B];
-    const topK = this.rom[base + 0x0C];
-    const minLen = this.rom[base + 0x0D];
-    const maxLen = this.rom[base + 0x0E];
-    const flags = this.rom[base + 0x0F];
-
-    const offMnem = u16(0x10);
-    const offLuts = u16(0x12);
-    const offSin = u16(0x14);
-    const offDist = u16(0x16);
-    const offAng = u16(0x18);
-    const offBayer = u16(0x1A);
-    const offEmb = u16(0x1C);
-    const offLayers = u16(0x1E);
-    const offLmHead = u16(0x20);
-    const totalBytes = u16(0x22);
-    const defaultTemp = this.rom[base + 0x26];
-
-    this.weightsMeta = {
-      base,
-      ver,
-      L,
-      D,
-      D_ff,
-      nFfn,
-      V,
-      mOut,
-      nVibes,
-      topK,
-      minLen,
-      maxLen,
-      flags,
-      offMnem,
-      offLuts,
-      offSin,
-      offDist,
-      offAng,
-      offBayer,
-      offEmb,
-      offLayers,
-      offLmHead,
-      totalBytes,
-      defaultTemp,
-      sigLutAddr: base + offLuts,
-      tanLutAddr: base + offLuts + 0x100,
-      expLutAddr: base + offLuts + 0x200,
-      sinLutAddr: base + offSin,
-      distLutAddr: base + offDist,
-      angLutAddr: base + offAng,
-      bayerLutAddr: base + offBayer,
-    };
-
-    const mnems = new Array(V);
-    for (let i = 0; i < V; i++) {
-      const start = base + offMnem + i * 4;
-      let s = '';
-      for (let j = 0; j < 4; j++) {
-        const c = this.rom[start + j];
-        if (c === 0 || c === 0x20) break;
-        s += String.fromCharCode(c);
-      }
-      mnems[i] = s || OPCODE_MNEMS[i] || `#${i}`;
-    }
-    this.mnems = mnems;
+  _hasMagic(addr, m0, m1, m2, m3) {
+    return (
+      this.rom[addr] === m0 &&
+      this.rom[addr + 1] === m1 &&
+      this.rom[addr + 2] === m2 &&
+      this.rom[addr + 3] === m3
+    );
   }
 
-  _readSymbolTable() {
-    const u16 = (addr) => this.rom[addr] | (this.rom[addr + 1] << 8);
-    const afterSsmStep = u16(0x0050);
-    const genDoneHook = u16(0x0052);
-    const frameDoneHook = u16(0x0054);
-    const liveShaderFrame = u16(0x0056);
-    const kernelEnd = u16(0x0058);
-    if (frameDoneHook > 0 && frameDoneHook < 0x2000) {
-      this.hooks = {
-        afterSsmStep,
-        genDoneHook,
-        frameDoneHook,
-        liveShaderFrame,
-        kernelEnd,
+  _parseEmbeddedWeights() {
+    this.romKind = 'RAW';
+    this.weightsMeta = null;
+    this.vocab = [];
+    this.codebook = null;
+    this.mnems = OPCODE_MNEMS.slice();
+
+    // 1. VSSM (vmu-ssm-512b) at $1800
+    if (this._hasMagic(0x1800, 0x56, 0x53, 0x53, 0x4D)) {
+      const base = 0x1800;
+      const u16 = (off) => this.rom[base + off] | (this.rom[base + off + 1] << 8);
+      const ver = this.rom[base + 4];
+      const L = this.rom[base + 5];
+      const D = this.rom[base + 6];
+      const D_ff = this.rom[base + 7];
+      let V, tokBytes, nFfn, flags;
+      if (ver >= 3) {
+        V = u16(8);
+        tokBytes = this.rom[base + 0x19] || 6;
+        nFfn = this.rom[base + 0x1A] || 1;
+        flags = this.rom[base + 0x1B];
+      } else {
+        V = this.rom[base + 8];
+        tokBytes = this.rom[base + 9] || 4;
+        nFfn = 1;
+        flags = 0;
+      }
+      const offVocab = u16(10);
+      const offLuts = u16(12);
+      const offEmb = u16(14);
+      const offLayers = u16(16);
+      const offLmHead = u16(18);
+      const totalBytes = u16(20);
+      const crc16 = u16(22);
+      const topK = this.rom[base + 0x18] || 4;
+
+      this.romKind = 'VSSM';
+      this.weightsMeta = {
+        ver, L, D, D_ff, V, tokBytes, topK, nFfn, flags,
+        offVocab, offLuts, offEmb, offLayers, offLmHead,
+        totalBytes, crc16,
+        expLutAddr: base + offLuts + 512,
       };
+
+      const vocab = new Array(V);
+      const specialLabels = {
+        0: '<ANY>',
+        1: '<EOS>',
+        2: '\\n',
+        3: '␣',
+        4: '<ASKRED>',
+        5: '<AITA>',
+        6: '<ELI5>',
+        7: '<DADJOK>',
+      };
+      for (let v = 0; v < V; v++) {
+        if (v in specialLabels) {
+          vocab[v] = specialLabels[v];
+          continue;
+        }
+        const start = base + offVocab + v * tokBytes;
+        let s = '';
+        for (let i = 0; i < tokBytes; i++) {
+          const c = this.rom[start + i];
+          if (c === 0) break;
+          s += String.fromCharCode(c);
+        }
+        vocab[v] = s.replace(/\n/g, '\\n');
+      }
+      this.vocab = vocab;
+      return;
+    }
+
+    // 2. VCAT (vmu-persian-cats) at $1800
+    if (this._hasMagic(0x1800, 0x56, 0x43, 0x41, 0x54)) {
+      const base = 0x1800;
+      const u16 = (off) => this.rom[base + off] | (this.rom[base + off + 1] << 8);
+      const ver = this.rom[base + 4];
+      const L = this.rom[base + 5];
+      const D = this.rom[base + 6];
+      const D_ff = this.rom[base + 7];
+      const V = u16(8);
+      const offCodebook = u16(10);
+      const offLuts = u16(12);
+      const offEmb = u16(14);
+      const offLayers = u16(16);
+      const offLmHead = u16(18);
+      const totalBytes = u16(20);
+      const crc16 = u16(22);
+      const topK = this.rom[base + 0x18] || 12;
+      const nPos = this.rom[base + 0x19] || 24;
+      const nFfn = this.rom[base + 0x1A] || 3;
+      const flags = this.rom[base + 0x1B];
+      const offPos = u16(0x1C);
+      const mTiles = u16(0x1E) || 256;
+
+      this.romKind = 'VCAT';
+      this.weightsMeta = {
+        ver, L, D, D_ff, V, mTiles, nPos, topK, nFfn, flags,
+        offCodebook, offLuts, offEmb, offLayers, offLmHead, offPos,
+        totalBytes, crc16,
+        codebookAddr: base + offCodebook,
+        expLutAddr: base + offLuts + 512,
+      };
+      this.codebook = this.rom.subarray(base + offCodebook, base + offCodebook + mTiles * 8);
+      return;
+    }
+
+    // 3. VBC1 (vmu-ai-bytecode) at $2000
+    if (this._hasMagic(0x2000, 0x56, 0x42, 0x43, 0x31)) {
+      const base = 0x2000;
+      const u16 = (off) => this.rom[base + off] | (this.rom[base + off + 1] << 8);
+      const ver = this.rom[base + 0x04];
+      const L = this.rom[base + 0x05];
+      const D = this.rom[base + 0x06];
+      const D_ff = this.rom[base + 0x07];
+      const nFfn = this.rom[base + 0x08];
+      const V = this.rom[base + 0x09];
+      const mOut = this.rom[base + 0x0A];
+      const nVibes = this.rom[base + 0x0B];
+      const topK = this.rom[base + 0x0C];
+      const minLen = this.rom[base + 0x0D];
+      const maxLen = this.rom[base + 0x0E];
+      const flags = this.rom[base + 0x0F];
+
+      const offMnem = u16(0x10);
+      const offLuts = u16(0x12);
+      const offSin = u16(0x14);
+      const offDist = u16(0x16);
+      const offAng = u16(0x18);
+      const offBayer = u16(0x1A);
+      const offEmb = u16(0x1C);
+      const offLayers = u16(0x1E);
+      const offLmHead = u16(0x20);
+      const totalBytes = u16(0x22);
+      const defaultTemp = this.rom[base + 0x26];
+
+      this.romKind = 'VBC1';
+      this.weightsMeta = {
+        base, ver, L, D, D_ff, nFfn, V, mOut, nVibes, topK, minLen, maxLen, flags,
+        offMnem, offLuts, offSin, offDist, offAng, offBayer, offEmb, offLayers, offLmHead,
+        totalBytes, defaultTemp,
+        sigLutAddr: base + offLuts,
+        tanLutAddr: base + offLuts + 0x100,
+        expLutAddr: base + offLuts + 0x200,
+        sinLutAddr: base + offSin,
+        distLutAddr: base + offDist,
+        angLutAddr: base + offAng,
+        bayerLutAddr: base + offBayer,
+      };
+
+      const mnems = new Array(V);
+      for (let i = 0; i < V; i++) {
+        const start = base + offMnem + i * 4;
+        let s = '';
+        for (let j = 0; j < 4; j++) {
+          const c = this.rom[start + j];
+          if (c === 0 || c === 0x20) break;
+          s += String.fromCharCode(c);
+        }
+        mnems[i] = s || OPCODE_MNEMS[i] || `#${i}`;
+      }
+      this.mnems = mnems;
+    }
+  }
+
+  getTileBytes(tileId) {
+    if (!this.codebook) return null;
+    const off = (tileId & 0xFF) * 8;
+    return this.codebook.subarray(off, off + 8);
+  }
+
+  _detectHooks() {
+    if (this.romKind === 'VBC1') {
+      const u16 = (addr) => this.rom[addr] | (this.rom[addr + 1] << 8);
+      const afterSsmStep = u16(0x0050);
+      const genDoneHook = u16(0x0052);
+      const frameDoneHook = u16(0x0054);
+      const liveShaderFrame = u16(0x0056);
+      const kernelEnd = u16(0x0058);
+      if (frameDoneHook > 0 && frameDoneHook < 0x2000) {
+        this.hooks = {
+          afterSsmStep,
+          genDoneHook,
+          frameDoneHook,
+          liveShaderFrame,
+          kernelEnd,
+        };
+      } else {
+        this.hooks = null;
+      }
+      return;
+    }
+
+    // VSSM / VCAT: locate `callf ssm_step` and its return PC (identical signature to verify_golden.py)
+    const patBefore = [0x23, 0x25, 0x02, 0x23, 0x84, 0x01, 0x23, 0x25, 0x00, 0x20];
+    let idx = -1;
+    outer: for (let i = 0; i < 0x1800 - patBefore.length; i++) {
+      for (let j = 0; j < patBefore.length; j++) {
+        if (this.rom[i + j] !== patBefore[j]) continue outer;
+      }
+      idx = i;
+      break;
+    }
+    if (idx !== -1) {
+      const preStepPc = idx + patBefore.length - 1;
+      const retStepPc = idx + patBefore.length + 2;
+      this.hooks = { preStepPc, retStepPc };
     } else {
       this.hooks = null;
     }
@@ -350,15 +502,21 @@ export class LC8670 {
   _logBuzz(on, kind = 'toggle') {
     this.buzzActive = on;
     this.buzzTotalCount++;
+    const romStatus = this.ram[0x68];
+    const ev = {
+      cycle: this.cycles,
+      on: on !== 0,
+      kind,
+      romStatus,
+      continuous: this.romKind === 'VBC1' && romStatus === 2,
+      t1lr: this.t1lrLatch,
+      t1lc: this.sfr[SFR_T1LC],
+    };
     if (this.buzzQueue.length < 256) {
-      this.buzzQueue.push({
-        cycle: this.cycles,
-        on: on !== 0,
-        kind,
-        romStatus: this.ram[0x68],
-        t1lr: this.t1lrLatch,
-        t1lc: this.sfr[SFR_T1LC],
-      });
+      this.buzzQueue.push(ev);
+    }
+    if (typeof this.onBuzzEvent === 'function') {
+      this.onBuzzEvent(ev);
     }
   }
 
@@ -968,6 +1126,7 @@ export class LC8670 {
   /**
    * Run up to `maxCycles`. Stops early if `pc === stopPc` (returns 1) or halted (returns 2).
    * If `this.pc === stopPc` at entry, advances at least 1 instruction so loop hooks work cleanly.
+   * Returns 0 if cycle budget reached.
    */
   run(maxCycles, stopPc = 0x10000) {
     const end = this.cycles + maxCycles;
@@ -981,6 +1140,9 @@ export class LC8670 {
     return 0;
   }
 
+  /**
+   * Decode the 48x32 monochrome LCD from XRAM Banks 0 and 1 into a 1536-byte Uint8Array (0 or 1).
+   */
   getLcdPixels(out = new Uint8Array(48 * 32)) {
     const xram = this.xram;
     for (let y = 0; y < 32; y++) {
@@ -1028,25 +1190,35 @@ export class LC8670 {
       budget: 512,
       stackMaxSp: this.spMax,
       stackDepthBytes: Math.max(0, this.spMax - 0x7F),
+      vtrbfUsed: this.vtrbfUsed !== 0,
     };
   }
 
   /**
-   * Read the live Top-8 opcode table from Bank 0 (`$40..$47` IDs, `$48..$4F` logits)
-   * and compute exact hardware sampling weights using `EXP_LUT` in Flash ROM.
+   * Read the live Top-K candidate table straight out of Bank 0 WRAM and compute
+   * exact hardware sampling weights using `EXP_LUT` in Flash ROM and `TEMP_MUL` (`$60`).
+   * Auto-dispatches across VSSM (`$40..$57` + `$A8..$B3`), VCAT (`$40..$57`), and
+   * VBC1 (`$40..$4F`).
    */
   readTopK() {
-    const kMax = this.ram[0x54] || 8; // CFG_TOPK
     const tempMul = this.ram[0x60];
-    const curTok = this.ram[0x62];
     const expAddr = this.weightsMeta ? this.weightsMeta.expLutAddr : 0;
+    const isVbc1 = this.romKind === 'VBC1';
+    const isVcat = this.romKind === 'VCAT';
+
+    const kMax = isVbc1 ? (this.ram[0x54] || 8) : (this.ram[0x0B] || 12);
+    const curTok = isVbc1 ? this.ram[0x62] : (this.ram[0x62] | (this.ram[0xA4] << 8));
+    const logitBase = isVbc1 ? 0x48 : 0x4C;
+    const top0Logit = toSigned8(this.ram[logitBase]);
+
     const entries = [];
-    const top0Logit = toSigned8(this.ram[0x48]);
     let sumW = 0;
 
     for (let k = 0; k < kMax; k++) {
-      const tok = this.ram[0x40 + k];
-      const logit = toSigned8(this.ram[0x48 + k]);
+      const tok = (isVbc1 || isVcat)
+        ? this.ram[0x40 + k]
+        : (this.ram[0x40 + k] | (this.ram[0xA8 + k] << 8));
+      const logit = toSigned8(this.ram[logitBase + k]);
       let w = 0;
       if (tempMul === 0) {
         w = k === 0 ? 1 : 0;
@@ -1055,23 +1227,59 @@ export class LC8670 {
         w = this.rom[expAddr + diff];
       }
       sumW += w;
+
+      let label;
+      let selected;
+      if (isVbc1) {
+        label = this.mnems[tok] !== undefined ? this.mnems[tok] : `#${tok}`;
+        selected = tok === curTok;
+      } else if (isVcat) {
+        label = `Tile #${tok}`;
+        selected = curTok < 256 && tok === curTok;
+      } else {
+        label = this.vocab[tok] !== undefined ? this.vocab[tok] : `#${tok}`;
+        selected = tok === curTok;
+      }
+
       entries.push({
         rank: k,
         tok,
-        label: this.mnems[tok] !== undefined ? this.mnems[tok] : `#${tok}`,
+        label,
         logit,
         weight: w,
-        selected: tok === curTok,
+        selected,
       });
     }
     for (const e of entries) {
       e.prob = sumW > 0 ? e.weight / sumW : (e.rank === 0 ? 1 : 0);
     }
-    return { entries, tempMul, curTok, sumW };
+    return {
+      entries,
+      tempMul,
+      curTok,
+      sumW,
+    };
   }
 
   /**
-   * Read AI-generated bytecode program directly out of Bank 0 PROG_BUF ($A0..$AF).
+   * Read the full 192-byte 3-layer SSM hidden state h[0..2] across Bank 1 & Bank 0
+   * (`VSSM` and `VCAT`).
+   */
+  readFullHiddenState() {
+    const L = this.ram[0x04] || 3;
+    const D = this.ram[0x05] || 64;
+    const b1H0 = this.ram[0x0C] || 0x10;
+    const out = new Uint8Array(L * D);
+    const bank1Layers = Math.min(L, 2);
+    out.set(this.ram.subarray(256 + b1H0, 256 + b1H0 + bank1Layers * D), 0);
+    if (L >= 3) {
+      out.set(this.ram.subarray(0xC0, 0xC0 + D), 2 * D);
+    }
+    return out;
+  }
+
+  /**
+   * Read AI-generated bytecode program directly out of Bank 0 PROG_BUF (`$A0..$AF`, `VBC1`).
    */
   readProgram() {
     const status = this.ram[0x68];
@@ -1093,7 +1301,7 @@ export class LC8670 {
   }
 
   /**
-   * Read the live 6-deep uint8 Stack-VM stack from Bank 0 VM_STK ($B0..$B5).
+   * Read the live 6-deep uint8 Stack-VM stack from Bank 0 VM_STK (`$B0..$B5`, `VBC1`).
    */
   readVmStack() {
     const sp = Math.min(6, this.ram[0x7F]);
@@ -1105,36 +1313,85 @@ export class LC8670 {
   }
 
   /**
-   * Read high-level VMU CODE state straight from Bank 0 WRAM.
+   * Read high-level VMU app state straight from Bank 0 WRAM (auto-dispatched by ROM kind).
    */
   readAppState() {
     const ram = this.ram;
     const seed = ram[0x5E] | (ram[0x5F] << 8);
     const rng = ram[0x5C] | (ram[0x5D] << 8);
-    const vibeIdx = ram[0x61] & 0x03;
-    const t1On = (this.sfr[SFR_T1CNT] & 0x40) !== 0;
+    const tempMul = ram[0x60];
+
+    if (this.romKind === 'VBC1') {
+      const vibeIdx = ram[0x61] & 0x03;
+      const t1On = (this.sfr[SFR_T1CNT] & 0x40) !== 0;
+      return {
+        seed,
+        rng,
+        vibeIdx,
+        vibeName: VIBE_NAMES[vibeIdx] || 'PLASMA',
+        tempMul,
+        romStatus: ram[0x68], // 0=splash, 1=generating, 2=live_shader, 3=disasm_view
+        muteFlag: ram[0x69] !== 0,
+        genStep: ram[0x63],
+        curLayer: ram[0x32],
+        ffnIdx: ram[0x64],
+        curTok: ram[0x62],
+        vmT: ram[0x7D],
+        progLen: ram[0x7E],
+        vmSp: ram[0x7F],
+        vmPc: ram[0x98],
+        vmAudTos: ram[0xBB],
+        vmT1lr: ram[0xBC],
+        vmT1lc: ram[0xBD],
+        t1On,
+        t1lrLive: this.t1lrLatch,
+        prevP3: ram[0x67],
+        sp: this.sfr[SFR_SP],
+        pc: this.pc,
+        halted: this.halted !== 0,
+      };
+    }
+
+    if (this.romKind === 'VCAT') {
+      const coatIdx = ram[0x61];
+      return {
+        seed,
+        rng,
+        coatIdx,
+        coatName: COAT_NAMES[coatIdx] || 'ANY',
+        coatFull: COAT_FULL[coatIdx] || 'Any Coat',
+        tempMul,
+        tempLabel: CAT_TEMP_LABELS[tempMul] || `T${tempMul}`,
+        hudOn: ram[0x74] !== 0,
+        romStatus: ram[0x68], // 0=splash, 1=generating, 2=cat_idle
+        tilePos: ram[0x63],   // 0..24
+        tileRow: ram[0x64],   // 0..3
+        tileCol: ram[0x65],   // 0..5
+        curLayer: ram[0x2E],
+        ffnIdx: ram[0xA3],
+        nFfn: ram[0xA1] || 3,
+        curTok: ram[0x62] | (ram[0xA4] << 8),
+        sp: this.sfr[SFR_SP],
+        pc: this.pc,
+        halted: this.halted !== 0,
+      };
+    }
+
+    const subIdx = ram[0x61];
     return {
       seed,
       rng,
-      vibeIdx,
-      vibeName: VIBE_NAMES[vibeIdx] || 'PLASMA',
-      tempMul: ram[0x60],
-      romStatus: ram[0x68], // 0=splash, 1=generating, 2=live_shader, 3=disasm_view
-      muteFlag: ram[0x69] !== 0,
+      subIdx,
+      subName: SUB_NAMES[subIdx] || 'r/ALL',
+      tempMul,
+      tempLabel: TEMP_LABELS[tempMul] || `T${tempMul}`,
+      karma: ram[0x74],
+      romStatus: ram[0x68], // 0=splash, 1=generating, 2=post_idle
       genStep: ram[0x63],
-      curLayer: ram[0x32],
-      ffnIdx: ram[0x64],
-      curTok: ram[0x62],
-      vmT: ram[0x7D],
-      progLen: ram[0x7E],
-      vmSp: ram[0x7F],
-      vmPc: ram[0x98],
-      vmAudTos: ram[0xBB],
-      vmT1lr: ram[0xBC],
-      vmT1lc: ram[0xBD],
-      t1On,
-      t1lrLive: this.t1lrLatch,
-      prevP3: ram[0x67],
+      charCount: ram[0x64],
+      curLayer: ram[0x2E],
+      ffnIdx: ram[0xA3],
+      curTok: ram[0x62] | (ram[0xA4] << 8),
       sp: this.sfr[SFR_SP],
       pc: this.pc,
       halted: this.halted !== 0,
