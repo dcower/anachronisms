@@ -20,6 +20,7 @@ import {
 import { VMUPiezoAudio } from './audio.js';
 import { WramXrayView } from './wram_xray.js';
 import { initExperimentExplorer, renderArchitectureDiagram } from './charts.js';
+import { initVisualExplainer } from './explainer.js';
 
 // Curated sample seeds that showcase each subreddit and temperature setting
 const SAMPLE_SEEDS = [
@@ -174,6 +175,7 @@ class VMULiveApp {
     this._initLcdCanvas();
     this._bindControls();
     this._renderSampleSeeds();
+    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'));
     renderArchitectureDiagram(document.getElementById('arch-diagram-wrap'));
     initExperimentExplorer(document.getElementById('experiment-explorer'));
   }
@@ -204,6 +206,7 @@ class VMULiveApp {
       this.booted = true;
 
       const meta = this.emu.weightsMeta;
+      this.explainer?.attachRom(this.romBytes, meta);
       if (this.romMetaEl && meta) {
         this.romMetaEl.innerHTML =
           `<code>vmu_ssm.vms</code> &middot; 59 KB &middot; ${meta.L}-layer MinGRU &middot; ${meta.V}-token vocab`;

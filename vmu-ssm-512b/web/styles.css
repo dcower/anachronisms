@@ -1179,30 +1179,17 @@ a:hover {
   color: var(--accent);
 }
 
-/* Plain-English Explainer Cards */
-.explainer-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.explainer-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px 18px;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.explainer-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+/* Interactive Visual Explainer (512-Byte SSM Labs) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .explainer-num {
@@ -1219,28 +1206,1000 @@ a:hover {
   font-size: 0.7rem;
   font-weight: 700;
   color: var(--accent);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
-.explainer-card h3 {
+.vexp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.vexp-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+
+.vexp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.vexp-head-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vexp-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vexp-head .vexp-title-row {
+  flex: 1 1 320px;
+}
+
+.vexp-title-row h3 {
   margin: 0;
-  font-size: 0.96rem;
+  font-size: 1.02rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.32;
+  letter-spacing: -0.015em;
+  line-height: 1.28;
   color: var(--ink);
 }
 
-.explainer-card p {
-  margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.58;
+.vexp-sub {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
   color: var(--ink-2);
 }
 
-.explainer-card p strong {
+/* Range & Play Controls */
+.vexp-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 320px;
+  max-width: 440px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.vexp-play-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #FFFFFF;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s, transform 0.06s;
+}
+
+.vexp-play-btn:hover {
+  background: #CE4D17;
+  border-color: #CE4D17;
+}
+
+.vexp-play-btn:active {
+  transform: translateY(1px);
+}
+
+.vexp-play-btn.is-playing {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.vexp-play-ico {
+  font-size: 0.68rem;
+  line-height: 1;
+}
+
+.vexp-slider-wrap {
+  flex: 1 1 auto;
+  min-width: 90px;
+  display: flex;
+  align-items: center;
+}
+
+.vexp-range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  height: 22px;
+}
+
+.vexp-readout {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 92px;
+  text-align: right;
+}
+
+/* Olive LCD Token Stream Strip */
+.vexp-lcd-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #E8EFE4;
+  border: 1px solid #C2D0BA;
+  color: var(--lcd-ink);
+  font-family: var(--mono);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vexp-lcd-kicker {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(24, 38, 28, 0.1);
+  color: var(--lcd-ink);
+  flex-shrink: 0;
+}
+
+.vexp-lcd-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.vexp-tok {
+  color: #2B4031;
+  font-weight: 600;
+}
+
+.vexp-tok.is-cur {
+  background: var(--lcd-ink);
+  color: #D7E5CE;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.vexp-tok-ell {
+  color: #5C725F;
+}
+
+/* Lab 01: 512 B Ceiling Race Chart */
+.vexp-race-chart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px 0 24px;
+}
+
+.vexp-ceiling-band {
+  position: absolute;
+  top: 0;
+  bottom: 22px;
+  right: 0;
+  border-left: 2.5px dashed #DC2626;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(220, 38, 38, 0.045) 0px,
+    rgba(220, 38, 38, 0.045) 6px,
+    rgba(220, 38, 38, 0.015) 6px,
+    rgba(220, 38, 38, 0.015) 12px
+  );
+  border-radius: 0 8px 8px 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vexp-ceiling-tag {
+  position: absolute;
+  top: 3px;
+  left: -2px;
+  transform: translateX(-50%);
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.22);
+}
+
+.vexp-overflow-label {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: rgba(185, 28, 28, 0.68);
+}
+
+.vexp-race-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vexp-race-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.vexp-race-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.vexp-race-name small {
+  font-family: var(--mono);
+  font-size: 0.71rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  margin-left: 6px;
+}
+
+.vexp-race-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--ink);
+}
+
+.vexp-race-stat strong.is-danger,
+.vexp-verdict strong.is-danger {
+  color: #C81E1E;
+}
+
+.vexp-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.vexp-pill.is-danger {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+.vexp-pill.is-warn {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.vexp-pill.is-ok {
+  background: #DCFCE7;
+  color: #166534;
+}
+
+.vexp-track {
+  position: relative;
+  height: 32px;
+  background: #EFECE4;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.vexp-bar-safe,
+.vexp-bar-oom,
+.vexp-bar-ssm,
+.vexp-bar-sys {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.vexp-bar-safe {
+  left: 0;
+  background: #D97706;
+  transition: width 0.16s ease-out, background 0.16s ease-out;
+}
+
+.vexp-bar-safe.is-breached {
+  background: #DC2626;
+}
+
+.vexp-bar-oom {
+  background: repeating-linear-gradient(
+    -45deg,
+    #DC2626 0px,
+    #DC2626 7px,
+    #B91C1C 7px,
+    #B91C1C 14px
+  );
+  transition: width 0.16s ease-out;
+}
+
+.vexp-oom-flag {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #7F1D1D;
+  color: #FFFFFF;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 750;
+  padding: 2px 7px;
+  border-radius: 4px;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transition: opacity 0.14s, left 0.16s ease-out;
+}
+
+.vexp-oom-flag.is-visible {
+  opacity: 1;
+}
+
+.vexp-bar-ssm {
+  left: 0;
+  background: var(--accent);
+  color: #FFFFFF;
+  border-right: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.vexp-bar-sys {
+  background: rgba(71, 85, 105, 0.22);
+  color: #334155;
+  border-right: 1px solid rgba(71, 85, 105, 0.35);
+  font-size: 0.67rem;
+}
+
+.vexp-axis {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+}
+
+.vexp-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.vexp-axis span:first-child {
+  transform: none;
+}
+
+.vexp-axis span.is-limit {
+  color: #DC2626;
+  font-weight: 750;
+}
+
+.vexp-axis span.is-end {
+  transform: translateX(-100%);
+}
+
+.vexp-verdict {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--ink-2);
+}
+
+.vexp-verdict strong {
+  color: var(--ink);
+}
+
+/* Labs 02 & 03: Two-Column Grid */
+.vexp-labs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Lab 02: 1.58-Bit Ternary Byte Inspector */
+.vexp-byte-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.vexp-byte-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vexp-hex-pill {
+  background: var(--ink);
+  color: #FFFFFF;
+  font-weight: 750;
+  font-size: 0.84rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.vexp-bin-val {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
   color: var(--ink);
   font-weight: 650;
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.04em;
+}
+
+.vexp-byte-src {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.vexp-mini-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.76rem;
+  font-weight: 650;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+.vexp-mini-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #FFFBF9;
+}
+
+.vexp-trit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vexp-trit-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px 9px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: center;
+  min-width: 0;
+  transition: transform 0.08s, border-color 0.14s, box-shadow 0.14s, background 0.14s;
+}
+
+.vexp-trit-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.vexp-trit-card:active {
+  transform: translateY(1px);
+}
+
+.vexp-trit-card.is-add {
+  background: #F0FDFB;
+  border-color: #0D9488;
+}
+
+.vexp-trit-card.is-sub {
+  background: #FFF5F2;
+  border-color: var(--accent);
+}
+
+.vexp-trit-card.is-skip {
+  background: var(--surface-alt);
+  border-color: var(--border);
+}
+
+.vexp-trit-pos {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--ink-muted);
+}
+
+.vexp-trit-bits {
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.vexp-trit-op {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 750;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.vexp-trit-card.is-add .vexp-trit-op {
+  background: #CCFBF1;
+  color: #0F766E;
+}
+
+.vexp-trit-card.is-sub .vexp-trit-op {
+  background: var(--accent-soft);
+  color: #B63E0E;
+}
+
+.vexp-trit-card.is-skip .vexp-trit-op {
+  background: #E8E5DC;
+  color: var(--ink-muted);
+}
+
+.vexp-trit-act {
+  margin-top: 3px;
+  padding-top: 5px;
+  width: 100%;
+  border-top: 1px dashed rgba(24, 26, 29, 0.12);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.vexp-trit-delta {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.vexp-trit-card.is-skip .vexp-trit-delta {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.vexp-sum-box {
+  margin-top: auto;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vexp-sum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.vexp-zero-mul {
+  background: #E8EFE4;
+  border: 1px solid #B5C7AC;
+  color: var(--lcd-ink);
+  font-weight: 750;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.vexp-sum-tape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.vexp-tape-arr {
+  color: var(--ink-muted);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.vexp-tape-step {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--mono);
+  line-height: 1.25;
+}
+
+.vexp-tape-step em {
+  font-style: normal;
+  font-size: 0.58rem;
+  color: var(--ink-muted);
+}
+
+.vexp-tape-step strong {
+  font-size: 0.74rem;
+  color: var(--ink);
+}
+
+.vexp-tape-step.is-add {
+  border-color: #99E0D6;
+  background: #F4FCFB;
+}
+
+.vexp-tape-step.is-sub {
+  border-color: #F4C7B3;
+  background: #FFF9F6;
+}
+
+.vexp-tape-step.is-final {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.vexp-tape-step.is-final em {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.vexp-tape-step.is-final strong {
+  color: #FFFFFF;
+}
+
+.vexp-fast-skip {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #E8EFE4;
+  border: 1px solid #B8C9AF;
+  color: var(--lcd-ink);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.vexp-sum-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 0.73rem;
+  color: var(--ink-2);
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.vexp-sum-foot strong {
+  color: var(--ink);
+}
+
+/* Lab 03: MinGRU Memory Gate Visualizer */
+.vexp-gate-controls {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vexp-gate-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vexp-gate-lbl {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.vexp-gate-slider-row .vexp-readout {
+  min-width: 58px;
+}
+
+.vexp-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.vexp-preset-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+.vexp-preset-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.vexp-preset-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #B63E0E;
+  font-weight: 700;
+}
+
+.vexp-gate-mix {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+}
+
+.vexp-gate-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.vexp-gate-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.vexp-gate-row.is-result {
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.vexp-gate-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vexp-gate-row-title {
+  font-size: 0.77rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.vexp-gate-tag {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.vexp-gate-tag.is-old,
+.vexp-gate-tag.is-hold {
+  background: var(--accent-soft);
+  color: #B63E0E;
+}
+
+.vexp-gate-tag.is-new,
+.vexp-gate-tag.is-write {
+  background: #DCEAF8;
+  color: #1E4E8C;
+}
+
+.vexp-gate-tag.is-blend {
+  background: #D6F3EF;
+  color: #0F766E;
+}
+
+.vexp-cells {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.vexp-cell {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  border-radius: 6px;
+  padding: 5px 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.vexp-cell:hover {
+  border-color: var(--border-strong);
+}
+
+.vexp-cell.is-lane-active {
+  border-color: var(--ink);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.vexp-cell-bar-wrap {
+  width: 100%;
+  max-width: 24px;
+  height: 28px;
+  background: #EAE7DF;
+  border-radius: 3px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.vexp-cell-bar {
+  width: 100%;
+  border-radius: 2px;
+  transition: height 0.1s ease-out, background 0.12s;
+}
+
+.vexp-cell.is-pos .vexp-cell-bar {
+  background: var(--accent);
+}
+
+.vexp-cell.is-neg .vexp-cell-bar {
+  background: #2B6CB0;
+}
+
+.vexp-cell-val {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.vexp-gate-math {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 0.71rem;
+  color: var(--ink-2);
+}
+
+.vexp-gate-math code {
+  background: transparent;
+  padding: 0;
+  font-size: 0.71rem;
+  color: var(--ink);
+}
+
+.vexp-math-lbl {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #FFFFFF;
+}
+
+/* Concise Companion Notes (04 & 05) */
+.vexp-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vexp-note-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vexp-note-card h4 {
+  margin: 0 0 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.vexp-note-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 
 /* Architecture Diagram Card */
@@ -1569,7 +2528,8 @@ a:hover {
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
-  .explorer-grid {
+  .explorer-grid,
+  .vexp-labs-grid {
     grid-template-columns: 1fr;
   }
   .seeds-grid {
@@ -1661,11 +2621,80 @@ a:hover {
   .topk-grid,
   .captures-grid,
   .seeds-grid,
-  .explainer-grid {
+  .vexp-notes-grid {
     grid-template-columns: 1fr;
   }
-  .explainer-card {
-    padding: 14px 15px;
+  .vexp-card {
+    padding: 15px 13px;
+    gap: 12px;
+  }
+  .vexp-controls {
+    width: 100%;
+    max-width: none;
+    padding: 7px 9px;
+    gap: 8px;
+  }
+  .vexp-readout {
+    min-width: 78px;
+    font-size: 0.7rem;
+  }
+  .vexp-race-name small {
+    display: block;
+    margin-left: 0;
+    margin-top: 1px;
+  }
+  .vexp-overflow-label {
+    display: none;
+  }
+  .vexp-ceiling-tag {
+    font-size: 0.59rem;
+    padding: 2px 5px;
+  }
+  .vexp-bar-ssm,
+  .vexp-bar-sys {
+    font-size: 0.6rem;
+  }
+  .vexp-trit-grid {
+    gap: 5px;
+  }
+  .vexp-trit-card {
+    padding: 8px 3px 7px;
+  }
+  .vexp-trit-bits {
+    font-size: 0.98rem;
+  }
+  .vexp-trit-op {
+    font-size: 0.58rem;
+    padding: 2px 4px;
+  }
+  .vexp-trit-act {
+    font-size: 0.58rem;
+  }
+  .vexp-trit-delta {
+    font-size: 0.66rem;
+  }
+  .vexp-cells {
+    gap: 3px;
+  }
+  .vexp-cell {
+    padding: 4px 1px 3px;
+  }
+  .vexp-cell-val {
+    font-size: 0.58rem;
+  }
+  .vexp-gate-mix {
+    margin-left: 0;
+    width: 100%;
+  }
+  .vexp-gate-math {
+    font-size: 0.66rem;
+  }
+  .vexp-gate-math code {
+    font-size: 0.65rem;
+    overflow-wrap: anywhere;
+  }
+  .vexp-note-card {
+    padding: 12px 13px;
   }
   .telemetry-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
