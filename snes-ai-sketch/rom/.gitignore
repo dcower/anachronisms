@@ -1,0 +1,6 @@
+out/*.tmp
+out/*.sym
+out/*.ppm
+out/*.bin
+out/verify_*
+__pycache__/
