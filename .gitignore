@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+*.pt
+*.pth
+*.npy
+*.ckpt
+.DS_Store
+node_modules/
