@@ -1416,11 +1416,11 @@ code,
 /* ---- Responsive Breakpoints ---- */
 @media (max-width: 980px) {
   .stage-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .icache-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .rom-grid {
@@ -1437,8 +1437,59 @@ code,
     padding: 0 16px;
   }
 
+  .topbar-inner {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand {
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brand-mark {
+    width: 21px;
+    height: 21px;
+    font-size: 0.64rem;
+    flex-shrink: 0;
+  }
+
+  .nav-ext {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .pill-link {
+    padding: 5px 8px;
+    font-size: 0.7rem;
+  }
+
   .hero {
     padding: 28px 0 40px;
+  }
+
+  .monitor-card,
+  .panel,
+  .chart-card,
+  .arch-card,
+  .table-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .segmented {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .seg-btn {
+    padding: 5px 8px;
+    font-size: 0.7rem;
+    white-space: normal;
   }
 
   .specimen-bar {
@@ -1449,12 +1500,17 @@ code,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .pad-body {
+    grid-template-columns: 84px minmax(0, 1fr) 92px;
+    gap: 6px;
+  }
+
   .gif-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .rom-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .cgram-grid {
