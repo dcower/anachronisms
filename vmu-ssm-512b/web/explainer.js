@@ -676,13 +676,13 @@ function buildVector64Svg(vec, height = 42) {
   const W = n * step;
   const mid = height / 2;
   const maxBar = mid - 2;
-  let bars = `<line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="#D5D1C8" stroke-width="1" />`;
+  let bars = `<line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="var(--border-strong)" stroke-width="1" />`;
   for (let i = 0; i < n; i++) {
     const v = vec[i];
     const h = Math.max(1.2, (Math.abs(v) / 127) * maxBar);
     const x = i * step + 0.6;
     const y = v >= 0 ? mid - h : mid;
-    const fill = v >= 0 ? '#E85D22' : '#2B6CB0';
+    const fill = v >= 0 ? 'var(--accent)' : 'var(--svg-blue, #2B6CB0)';
     bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="2.8" height="${h.toFixed(1)}" rx="0.6" fill="${fill}" />`;
   }
   return `<svg class="e2e-vec-svg" viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>`;
@@ -701,10 +701,10 @@ function buildFfnTileSvg(tmp) {
     const v = tmp[i];
     const x = i * step + 0.5;
     if (v <= 0) {
-      bars += `<rect x="${x.toFixed(1)}" y="${H - 2}" width="2.8" height="2" fill="#DDD8CE" />`;
+      bars += `<rect x="${x.toFixed(1)}" y="${H - 2}" width="2.8" height="2" fill="var(--svg-bar-muted)" />`;
     } else {
       const h = Math.max(2.5, (v / 127) * (H - 1));
-      bars += `<rect x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="2.8" height="${h.toFixed(1)}" rx="0.5" fill="#0D9488" />`;
+      bars += `<rect x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="2.8" height="${h.toFixed(1)}" rx="0.5" fill="var(--svg-teal, #0D9488)" />`;
     }
   }
   return `<svg class="e2e-ffn-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>`;
@@ -735,16 +735,16 @@ function buildLogitsSkylineSvg(logits, topTok, topVal, chosenTok) {
     const h = Math.max(1, H - 3 - y);
     if (topSet.has(i)) {
       const isChosen = i === chosenTok;
-      topBars += `<rect x="${i}" y="${y.toFixed(1)}" width="${isChosen ? 3.2 : 2.2}" height="${h.toFixed(1)}" fill="${isChosen ? '#E85D22' : '#D97706'}" />`;
+      topBars += `<rect x="${i}" y="${y.toFixed(1)}" width="${isChosen ? 3.2 : 2.2}" height="${h.toFixed(1)}" fill="${isChosen ? 'var(--accent)' : '#F59E0B'}" />`;
     } else {
-      bgBars += `<rect x="${i}" y="${y.toFixed(1)}" width="1" height="${h.toFixed(1)}" fill="#CBC6BC" />`;
+      bgBars += `<rect x="${i}" y="${y.toFixed(1)}" width="1" height="${h.toFixed(1)}" fill="var(--svg-bar-muted)" />`;
     }
   }
 
   return `
     <svg class="e2e-skyline-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="448 vocabulary token scores with Top-12 candidates highlighted">
       ${bgBars}
-      <line x1="0" y1="${cutY.toFixed(1)}" x2="${W}" y2="${cutY.toFixed(1)}" stroke="#E85D22" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
+      <line x1="0" y1="${cutY.toFixed(1)}" x2="${W}" y2="${cutY.toFixed(1)}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
       ${topBars}
     </svg>`;
 }

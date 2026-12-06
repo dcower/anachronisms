@@ -130,7 +130,6 @@ class VMULiveApp {
     this.audio = new VMUPiezoAudio();
     this.romBytes = null;
     this.speedMode = 'turbo';
-    this.shellTheme = 'pearl';
     this.lcdPixels = new Uint8Array(48 * 32);
     this.heldButtons = 0;
     this.pendingTap = 0;
@@ -141,7 +140,6 @@ class VMULiveApp {
     // DOM references
     this.lcdCanvas = document.getElementById('vmu-lcd-canvas');
     this.lcdCtx = this.lcdCanvas.getContext('2d');
-    this.vmuShell = document.getElementById('vmu-shell');
     this.iconEls = {
       file: document.getElementById('icon-file'),
       game: document.getElementById('icon-game'),
@@ -480,16 +478,8 @@ class VMULiveApp {
       });
     });
 
-    // Shell finish toggle (Pearl / Smoke)
-    document.querySelectorAll('[data-shell]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.shellTheme = btn.getAttribute('data-shell');
-        this.vmuShell?.setAttribute('data-theme', this.shellTheme);
-        document.querySelectorAll('[data-shell]').forEach((b) => {
-          b.classList.toggle('is-active', b === btn);
-        });
-      });
-    });
+    // Color theme toggle (Light = Pearl VMU, Dark = Smoke VMU)
+    this._initThemeToggle();
 
     // Piezo Audio Mute toggle
     const muteBtn = document.getElementById('btn-audio-toggle');
@@ -501,6 +491,59 @@ class VMULiveApp {
         muteBtn.classList.toggle('is-muted', nextMuted);
         muteBtn.setAttribute('aria-pressed', String(!nextMuted));
         muteBtn.querySelector('.audio-label').textContent = nextMuted ? 'Piezo OFF' : 'Piezo ON';
+      });
+    }
+  }
+
+  _initThemeToggle() {
+    const btn = document.getElementById('btn-theme-toggle');
+    const mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+    const getSaved = () => {
+      try {
+        const v = localStorage.getItem('anach-theme');
+        return v === 'light' || v === 'dark' ? v : null;
+      } catch (_) {
+        return null;
+      }
+    };
+
+    const applyTheme = (theme, persist) => {
+      document.documentElement.dataset.theme = theme;
+      if (persist) {
+        try {
+          localStorage.setItem('anach-theme', theme);
+        } catch (_) {}
+      }
+      if (btn) {
+        const isDark = theme === 'dark';
+        btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('aria-pressed', String(isDark));
+        const lbl = btn.querySelector('.theme-toggle-label');
+        if (lbl) lbl.textContent = isDark ? 'Light' : 'Dark';
+      }
+      this.xray?.refreshTheme();
+    };
+
+    const initial =
+      document.documentElement.dataset.theme === 'dark' ||
+      document.documentElement.dataset.theme === 'light'
+        ? document.documentElement.dataset.theme
+        : (getSaved() || (mql && mql.matches ? 'dark' : 'light'));
+    applyTheme(initial, false);
+
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const cur = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+        applyTheme(cur === 'dark' ? 'light' : 'dark', true);
+      });
+    }
+
+    if (mql && typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', (e) => {
+        if (!getSaved()) {
+          applyTheme(e.matches ? 'dark' : 'light', false);
+        }
       });
     }
   }

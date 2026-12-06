@@ -587,7 +587,7 @@ export function initVisualExplainer(rootEl) {
                 <span style="width:4.7%;background:#B45309" title="Top-12 tiles: 24 B"></span>
                 <span style="width:6.2%;background:#7C3AED" title="Stack: 32 B"></span>
                 <span style="width:20.7%;background:#475569" title="Control, pointers, HUD cache: 106 B">106</span>
-                <span style="width:9.0%;background:#E6E2D8;color:#4B525C" title="Free headroom: 46 B"></span>
+                <span style="width:9.0%;background:var(--free-bar-bg);color:var(--ink-2)" title="Free headroom: 46 B"></span>
               </div>
             </div>
           </div>

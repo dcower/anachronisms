@@ -473,7 +473,7 @@ export function initVisualExplainer(container, opts = {}) {
             <span>63 VMU blocks &middot; 2-cycle direct <code>LDC</code> reads</span>
           </div>
           <div class="budget-track">
-            <div class="bseg" style="width:18.1%;background:#181A1D" title="LC8670 kernel, VM, font, splash (5.8 KB)"><span>Kernel 5.8 KB</span></div>
+            <div class="bseg" style="width:18.1%;background:var(--rom-kernel-bg)" title="LC8670 kernel, VM, font, splash (5.8 KB)"><span>Kernel 5.8 KB</span></div>
             <div class="bseg is-free" style="width:8.3%" title="Alignment gap"></div>
             <div class="bseg" style="width:6.4%;background:#0D9488" title="LUTs: Sigmoid, Tanh, Exp, Sin, Dist, Ang, Bayer (2.0 KB)"><span>LUTs</span></div>
             <div class="bseg" style="width:3.2%;background:#2B6CB0" title="4-bit Embeddings (1.0 KB)"></div>

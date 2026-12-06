@@ -9,13 +9,13 @@
 import { toSigned8 } from './lc8670.js';
 
 export const WRAM_REGIONS = {
-  state:  { id: 'state',  label: 'Hidden state h[0..2]', size: '192 B', color: '#E85D22', bg: '#FCE6DC' },
-  act:    { id: 'act',    label: 'Activation x[64]',     size: '64 B',  color: '#2B6CB0', bg: '#DCEAF8' },
-  ffn:    { id: 'ffn',    label: 'FFN scratch tmp',      size: '48 B',  color: '#0D9488', bg: '#D6F3EF' },
-  topk:   { id: 'topk',   label: 'Top-12 tile table',    size: '24 B',  color: '#B45309', bg: '#FBECC8' },
-  stack:  { id: 'stack',  label: 'Hardware stack',       size: '32 B',  color: '#7C3AED', bg: '#ECE4FC' },
-  ctrl:   { id: 'ctrl',   label: 'Control / UI / Dot',   size: '129 B', color: '#475569', bg: '#E5E7EB' },
-  spare:  { id: 'spare',  label: 'Free headroom',        size: '23 B',  color: '#94A3B8', bg: '#F3F2EE' },
+  state:  { id: 'state',  label: 'Hidden state h[0..2]', size: '192 B', color: '#E85D22', bg: '#FCE6DC', darkColor: '#FF6A2B', darkBg: '#2A1814' },
+  act:    { id: 'act',    label: 'Activation x[64]',     size: '64 B',  color: '#2B6CB0', bg: '#DCEAF8', darkColor: '#3B82F6', darkBg: '#132036' },
+  ffn:    { id: 'ffn',    label: 'FFN scratch tmp',      size: '48 B',  color: '#0D9488', bg: '#D6F3EF', darkColor: '#14B8A6', darkBg: '#112829' },
+  topk:   { id: 'topk',   label: 'Top-12 tile table',    size: '24 B',  color: '#B45309', bg: '#FBECC8', darkColor: '#F59E0B', darkBg: '#292112' },
+  stack:  { id: 'stack',  label: 'Hardware stack',       size: '32 B',  color: '#7C3AED', bg: '#ECE4FC', darkColor: '#A855F7', darkBg: '#1F1733' },
+  ctrl:   { id: 'ctrl',   label: 'Control / UI / Dot',   size: '129 B', color: '#475569', bg: '#E5E7EB', darkColor: '#64748B', darkBg: '#1A212E' },
+  spare:  { id: 'spare',  label: 'Free headroom',        size: '23 B',  color: '#94A3B8', bg: '#F3F2EE', darkColor: '#475569', darkBg: '#151B26' },
 };
 
 const BANK0_SYMBOLS = {
@@ -163,6 +163,8 @@ export class WramXrayView {
           ...info,
           baseRgb: parseHexRgb(info.region.bg),
           accentRgb: parseHexRgb(info.region.color),
+          darkBaseRgb: parseHexRgb(info.region.darkBg),
+          darkAccentRgb: parseHexRgb(info.region.darkColor),
         };
       }
     }
@@ -218,6 +220,13 @@ export class WramXrayView {
     this._renderTelemetry(emu);
   }
 
+  refreshTheme() {
+    if (!this.lastEmu) return;
+    this._renderBank(this.ctxB0, this.lastEmu, 0);
+    this._renderBank(this.ctxB1, this.lastEmu, 1);
+    this._updateInspectBar(this.lastEmu);
+  }
+
   _renderBank(ctx, emu, bank) {
     const step = this.cellSize + this.gap;
     const cs = this.cellSize;
@@ -227,16 +236,20 @@ export class WramXrayView {
     const sp = emu.sfr[0x06];
     const bankOff = bank << 8;
     const focusCell = this.hoverCell || this.pinnedCell;
+    const isDark = document.documentElement.dataset.theme === 'dark';
 
-    ctx.fillStyle = '#E6E2D8';
+    ctx.fillStyle = isDark ? '#0D121C' : '#E6E2D8';
     ctx.fillRect(0, 0, this.gridPx, this.gridPx);
 
     const flashRgb = [255, 250, 224];
-    const inkDark = '#181A1D';
+    const focusStroke = isDark ? '#EEF2F8' : '#181A1D';
+    const stackStroke = isDark ? '#C084FC' : '#7C3AED';
 
     for (let addr = 0; addr < 256; addr++) {
       const idx = bankOff | addr;
       const m = this.meta[idx];
+      const baseRgb = isDark ? m.darkBaseRgb : m.baseRgb;
+      const accentRgb = isDark ? m.darkAccentRgb : m.accentRgb;
       const val = ram[idx];
       const heat = act[idx] / 255;
       const row = addr >> 4;
@@ -247,25 +260,25 @@ export class WramXrayView {
       let fill;
       if (m.signedVec) {
         const mag = Math.min(1, Math.abs(toSigned8(val)) / 108);
-        const t = Math.min(1, 0.12 + mag * 0.78);
-        fill = mixRgb(m.baseRgb, m.accentRgb, t);
+        const t = Math.min(1, 0.14 + mag * 0.8);
+        fill = mixRgb(baseRgb, accentRgb, t);
       } else if (m.region.id === 'spare') {
-        fill = m.region.bg;
+        fill = isDark ? m.region.darkBg : m.region.bg;
       } else {
         const isUsed = touched[idx] !== 0;
-        const t = isUsed ? (val !== 0 ? 0.34 : 0.16) : 0.04;
-        fill = mixRgb(m.baseRgb, m.accentRgb, t);
+        const t = isUsed ? (val !== 0 ? 0.38 : 0.18) : 0.05;
+        fill = mixRgb(baseRgb, accentRgb, t);
       }
 
       if (heat > 0.18) {
         const ht = Math.min(0.65, heat * 0.55);
         const curRgb = m.signedVec
           ? [
-              Math.round(m.baseRgb[0] + (m.accentRgb[0] - m.baseRgb[0]) * Math.min(1, 0.12 + (Math.abs(toSigned8(val)) / 108) * 0.78)),
-              Math.round(m.baseRgb[1] + (m.accentRgb[1] - m.baseRgb[1]) * Math.min(1, 0.12 + (Math.abs(toSigned8(val)) / 108) * 0.78)),
-              Math.round(m.baseRgb[2] + (m.accentRgb[2] - m.baseRgb[2]) * Math.min(1, 0.12 + (Math.abs(toSigned8(val)) / 108) * 0.78)),
+              Math.round(baseRgb[0] + (accentRgb[0] - baseRgb[0]) * Math.min(1, 0.14 + (Math.abs(toSigned8(val)) / 108) * 0.8)),
+              Math.round(baseRgb[1] + (accentRgb[1] - baseRgb[1]) * Math.min(1, 0.14 + (Math.abs(toSigned8(val)) / 108) * 0.8)),
+              Math.round(baseRgb[2] + (accentRgb[2] - baseRgb[2]) * Math.min(1, 0.14 + (Math.abs(toSigned8(val)) / 108) * 0.8)),
             ]
-          : m.accentRgb;
+          : accentRgb;
         fill = mixRgb(curRgb, flashRgb, ht);
       }
 
@@ -274,14 +287,14 @@ export class WramXrayView {
 
       // Highlight live Hardware Stack Pointer (SP) in Bank 0
       if (bank === 0 && addr === sp && sp >= 0x80) {
-        ctx.strokeStyle = '#7C3AED';
+        ctx.strokeStyle = stackStroke;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(x + 0.75, y + 0.75, cs - 1.5, cs - 1.5);
       }
 
       // Highlight hovered or tapped cell
       if (focusCell && focusCell.bank === bank && focusCell.addr === addr) {
-        ctx.strokeStyle = inkDark;
+        ctx.strokeStyle = focusStroke;
         ctx.lineWidth = 1.75;
         ctx.strokeRect(x + 0.75, y + 0.75, cs - 1.5, cs - 1.5);
       }
@@ -305,9 +318,11 @@ export class WramXrayView {
     const s8 = toSigned8(u8);
     const rw = emu.ramTouched[idx];
     const rwStr = rw === 3 ? 'R/W' : rw === 2 ? 'W' : rw === 1 ? 'R' : 'unused';
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const symColor = isDark ? m.region.darkColor : m.region.color;
     this.inspectEl.innerHTML =
       `<span class="xray-addr">Bank ${bank} $${hex2(addr)}</span>` +
-      `<span class="xray-sym" style="color:${m.region.color}">${m.symbol}</span>` +
+      `<span class="xray-sym" style="color:${symColor}">${m.symbol}</span>` +
       `<span class="xray-val">0x${hex2(u8)} (${s8 >= 0 ? '+' : ''}${s8}) &middot; ${rwStr}</span>`;
   }
 

@@ -6,6 +6,23 @@
   <title>CAT512 — Generating Persian Cats in 512 Bytes of Dreamcast VMU RAM</title>
   <meta name="description" content="A real 1998 Sega Dreamcast VMU binary generating 48x32 1-bit Persian cat portraits live in 512 bytes of RAM on an emulated Sanyo LC8670." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M14.2 14.4c0-1.6 1.4-2.8 3-2.5 2.4.4 3.7 3 3.1 5.4-.9 3.6-4.9 5.5-8.5 4.3-4.9-1.6-7.2-7.1-5.4-11.9C8.6 3.9 15.4 1.3 21.1 3.7c3.6 1.5 5.9 5 6.2 8.9' fill='none' stroke='%23E85D22' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('anach-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.dataset.theme = saved;
+        } else {
+          document.documentElement.dataset.theme =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        }
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="./web/styles.css" />
 </head>
 <body>
@@ -14,7 +31,7 @@
       <a class="brand" href="./">
         <svg class="brand-spiral" viewBox="0 0 28 28" aria-hidden="true">
           <path d="M14.2 14.4c0-1.6 1.4-2.8 3-2.5 2.4.4 3.7 3 3.1 5.4-.9 3.6-4.9 5.5-8.5 4.3-4.9-1.6-7.2-7.1-5.4-11.9C8.6 3.9 15.4 1.3 21.1 3.7c3.6 1.5 5.9 5 6.2 8.9"
-                fill="none" stroke="#E85D22" stroke-width="2.7" stroke-linecap="round" />
+                fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" />
         </svg>
         <span>CAT512</span>
         <span class="brand-sub">512-Byte Dreamcast Cat Generator</span>
@@ -24,6 +41,16 @@
         <a href="#architecture">How It Fits</a>
         <a href="#downloads">ROM</a>
         <a class="nav-pill" href="../">All Projects &nearr;</a>
+        <button type="button" class="theme-toggle" id="btn-theme-toggle" aria-label="Toggle color theme" title="Switch light / dark theme">
+          <svg class="theme-ico theme-ico-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2"/>
+            <path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/>
+          </svg>
+          <svg class="theme-ico theme-ico-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.4 14.5A8.4 8.4 0 0 1 9.5 3.6a8.5 8.5 0 1 0 10.9 10.9z"/>
+          </svg>
+          <span class="theme-toggle-label">Light</span>
+        </button>
       </nav>
     </div>
   </header>
@@ -61,10 +88,6 @@
         </div>
 
         <div class="toolbar-group toolbar-group-right">
-          <div class="segmented" role="group" aria-label="VMU shell finish">
-            <button type="button" class="seg-btn is-active" data-shell="pearl">Pearl</button>
-            <button type="button" class="seg-btn" data-shell="smoke">Smoke</button>
-          </div>
           <button type="button" class="audio-btn" id="btn-audio-toggle" aria-pressed="true" title="Toggle piezo buzzer">
             <span class="audio-dot"></span>
             <span class="audio-label">Piezo ON</span>
@@ -75,7 +98,7 @@
       <div class="stage-grid">
         <!-- Left: Tactile Dreamcast VMU Shell -->
         <div class="vmu-column">
-          <div class="vmu-shell" id="vmu-shell" data-theme="pearl">
+          <div class="vmu-shell" id="vmu-shell">
             <div class="vmu-connector" aria-hidden="true">
               <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
             </div>
@@ -198,7 +221,7 @@
             <span class="leg-item"><i class="leg-swatch" style="background:#B45309"></i>Top-12 tiles (24 B)</span>
             <span class="leg-item"><i class="leg-swatch" style="background:#7C3AED"></i>Stack (32 B)</span>
             <span class="leg-item"><i class="leg-swatch" style="background:#475569"></i>Control &amp; HUD</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#E6E2D8;border:1px solid #C9C5BB"></i>Free (23 B)</span>
+            <span class="leg-item"><i class="leg-swatch leg-swatch-free"></i>Free (23 B)</span>
           </div>
 
           <div class="wram-inspect-bar" id="wram-inspect-bar">

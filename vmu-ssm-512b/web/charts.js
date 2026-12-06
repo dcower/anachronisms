@@ -146,7 +146,7 @@ function buildBpcSvg(stages, oracle, selectedKey) {
   for (const t of ticks) {
     const y = yFor(t);
     gridSvg += `
-      <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#E6E2D8" stroke-width="1" />
+      <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="var(--svg-grid)" stroke-width="1" />
       <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="svg-axis">${t.toFixed(2)}</text>`;
   }
 
@@ -155,8 +155,8 @@ function buildBpcSvg(stages, oracle, selectedKey) {
     const oy = yFor(oracle.test_bpc_pytorch);
     oracleSvg = `
       <line x1="${pad.left}" y1="${oy.toFixed(1)}" x2="${W - pad.right}" y2="${oy.toFixed(1)}"
-            stroke="#5A606A" stroke-width="1.5" stroke-dasharray="5 4" />
-      <rect x="${pad.left + 8}" y="${(oy - 23).toFixed(1)}" width="248" height="19" rx="3" fill="#F5F3EE" opacity="0.94" />
+            stroke="var(--svg-oracle-line)" stroke-width="1.5" stroke-dasharray="5 4" />
+      <rect x="${pad.left + 8}" y="${(oy - 23).toFixed(1)}" width="248" height="19" rx="3" fill="var(--svg-oracle-bg)" opacity="0.94" />
       <text x="${pad.left + 13}" y="${(oy - 10).toFixed(1)}" class="svg-oracle">
         3.3M Transformer Teacher: ${oracle.test_bpc_pytorch.toFixed(2)} BPC
       </text>`;
@@ -182,10 +182,10 @@ function buildBpcSvg(stages, oracle, selectedKey) {
 
     nodesSvg += `
       <g class="hc-pt${isSel ? ' is-selected' : ''}" data-stage-key="${s.key}" style="cursor:pointer">
-        <line x1="${x.toFixed(1)}" y1="${pad.top}" x2="${x.toFixed(1)}" y2="${H - pad.bottom}" stroke="#EFECE5" stroke-width="1" />
+        <line x1="${x.toFixed(1)}" y1="${pad.top}" x2="${x.toFixed(1)}" y2="${H - pad.bottom}" stroke="var(--svg-grid-sub)" stroke-width="1" />
         <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isSel ? 8 : 5.5}"
-                fill="${isFinal ? '#E85D22' : (isSel ? '#181A1D' : '#FFFFFF')}"
-                stroke="${isFinal ? '#E85D22' : '#181A1D'}" stroke-width="2.2" />
+                fill="${isFinal ? 'var(--accent)' : (isSel ? 'var(--ink)' : 'var(--svg-dot-bg)')}"
+                stroke="${isFinal ? 'var(--accent)' : 'var(--ink)'}" stroke-width="2.2" />
         <text x="${x.toFixed(1)}" y="${(y + labelDy).toFixed(1)}" text-anchor="middle"
               class="svg-val${isFinal ? ' is-accent' : ''}">${s.test_bpc_int_exact.toFixed(2)}</text>
         <text x="${x.toFixed(1)}" y="${H - pad.bottom + 19}" text-anchor="middle" class="svg-xlab-top">${escHtml(l1)}</text>
@@ -199,15 +199,15 @@ function buildBpcSvg(stages, oracle, selectedKey) {
       ${gridSvg}
       ${oracleSvg}
       <line x1="${lastX.toFixed(1)}" y1="${firstY.toFixed(1)}" x2="${lastX.toFixed(1)}" y2="${lastY.toFixed(1)}"
-            stroke="#E85D22" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.55" />
+            stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.65" />
       <text x="${(lastX - 8).toFixed(1)}" y="${((firstY + lastY) / 2 + 4).toFixed(1)}" text-anchor="end" class="svg-delta">−0.21 BPC</text>
-      <path d="${pathPyt}" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3 3" />
-      <path d="${pathInt}" fill="none" stroke="#181A1D" stroke-width="2.5" stroke-linejoin="round" />
+      <path d="${pathPyt}" fill="none" stroke="var(--svg-muted-line)" stroke-width="1.5" stroke-dasharray="3 3" />
+      <path d="${pathInt}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" />
       ${nodesSvg}
       <g transform="translate(${pad.left}, 15)">
-        <line x1="0" y1="0" x2="16" y2="0" stroke="#181A1D" stroke-width="2.5" />
+        <line x1="0" y1="0" x2="16" y2="0" stroke="var(--ink)" stroke-width="2.5" />
         <text x="22" y="4" class="svg-legend">8-bit VMU (lower is better)</text>
-        <line x1="192" y1="0" x2="208" y2="0" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3 3" />
+        <line x1="192" y1="0" x2="208" y2="0" stroke="var(--svg-muted-line)" stroke-width="1.5" stroke-dasharray="3 3" />
         <text x="214" y="4" class="svg-legend">Float QAT</text>
       </g>
     </svg>`;
@@ -230,7 +230,7 @@ function buildWordsSvg(stages, selectedKey) {
   for (const t of ticks) {
     const y = yFor(t);
     gridSvg += `
-      <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#E6E2D8" stroke-width="1" />
+      <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="var(--svg-grid)" stroke-width="1" />
       <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="svg-axis">${t}%</text>`;
   }
 
@@ -251,9 +251,9 @@ function buildWordsSvg(stages, selectedKey) {
 
     nodesSvg += `
       <g class="hc-pt${isSel ? ' is-selected' : ''}" data-stage-key="${s.key}" style="cursor:pointer">
-        <line x1="${x.toFixed(1)}" y1="${pad.top}" x2="${x.toFixed(1)}" y2="${H - pad.bottom}" stroke="#EFECE5" stroke-width="1" />
-        <circle cx="${x.toFixed(1)}" cy="${yCalm.toFixed(1)}" r="${isSel ? 6 : 4.5}" fill="#0D9488" stroke="#FFFFFF" stroke-width="1.5" />
-        <circle cx="${x.toFixed(1)}" cy="${yBal.toFixed(1)}" r="${isSel ? 7.5 : 5.5}" fill="${s.key === 'exp4_final_v3' ? '#E85D22' : '#181A1D'}" stroke="#FFFFFF" stroke-width="1.8" />
+        <line x1="${x.toFixed(1)}" y1="${pad.top}" x2="${x.toFixed(1)}" y2="${H - pad.bottom}" stroke="var(--svg-grid-sub)" stroke-width="1" />
+        <circle cx="${x.toFixed(1)}" cy="${yCalm.toFixed(1)}" r="${isSel ? 6 : 4.5}" fill="var(--svg-teal)" stroke="var(--svg-dot-bg)" stroke-width="1.5" />
+        <circle cx="${x.toFixed(1)}" cy="${yBal.toFixed(1)}" r="${isSel ? 7.5 : 5.5}" fill="${s.key === 'exp4_final_v3' ? 'var(--accent)' : 'var(--ink)'}" stroke="var(--svg-dot-bg)" stroke-width="1.8" />
         <text x="${x.toFixed(1)}" y="${(Math.min(yBal, yCalm) - 12).toFixed(1)}" text-anchor="middle" class="svg-val">${calmPct}% / ${balPct}%</text>
         <text x="${x.toFixed(1)}" y="${H - pad.bottom + 19}" text-anchor="middle" class="svg-xlab-top">${escHtml(l1)}</text>
         <text x="${x.toFixed(1)}" y="${H - pad.bottom + 35}" text-anchor="middle" class="svg-xlab-sub">${escHtml(l2 || '')}</text>
@@ -264,13 +264,13 @@ function buildWordsSvg(stages, selectedKey) {
   return `
     <svg viewBox="0 0 ${W} ${H}" class="hc-svg" role="img" aria-label="Real English word rate across training stages">
       ${gridSvg}
-      <path d="${pathCalm}" fill="none" stroke="#0D9488" stroke-width="2" stroke-dasharray="4 3" />
-      <path d="${pathBal}" fill="none" stroke="#181A1D" stroke-width="2.5" />
+      <path d="${pathCalm}" fill="none" stroke="var(--svg-teal)" stroke-width="2" stroke-dasharray="4 3" />
+      <path d="${pathBal}" fill="none" stroke="var(--ink)" stroke-width="2.5" />
       ${nodesSvg}
       <g transform="translate(${pad.left}, 15)">
-        <line x1="0" y1="0" x2="16" y2="0" stroke="#181A1D" stroke-width="2.5" />
+        <line x1="0" y1="0" x2="16" y2="0" stroke="var(--ink)" stroke-width="2.5" />
         <text x="22" y="4" class="svg-legend">Balanced</text>
-        <line x1="96" y1="0" x2="112" y2="0" stroke="#0D9488" stroke-width="2" stroke-dasharray="4 3" />
+        <line x1="96" y1="0" x2="112" y2="0" stroke="var(--svg-teal)" stroke-width="2" stroke-dasharray="4 3" />
         <text x="118" y="4" class="svg-legend">Calm</text>
       </g>
     </svg>`;
@@ -322,18 +322,18 @@ export function renderArchitectureDiagram(container) {
       <svg viewBox="0 0 920 340" class="arch-svg" role="img" aria-label="64 KB Flash ROM layout and 512-byte RAM inference pipeline">
         <defs>
           <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5A606A" />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-oracle-line)" />
           </marker>
           <marker id="arr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#E85D22" />
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
           </marker>
         </defs>
 
         <!-- Top Bar: 64 KB Flash ROM Budget -->
         <text x="16" y="20" class="arch-kicker">64 KB FLASH ROM LAYOUT — 59 KB USED</text>
         <g transform="translate(16, 30)">
-          <rect x="0" y="0" width="888" height="44" rx="6" fill="#F5F3EE" stroke="#D5D1C8" />
-          <rect x="2" y="2" width="82" height="40" rx="4" fill="#181A1D" />
+          <rect x="0" y="0" width="888" height="44" rx="6" fill="var(--svg-rom-bg)" stroke="var(--border-strong)" />
+          <rect x="2" y="2" width="82" height="40" rx="4" fill="var(--svg-rom-kernel)" />
           <text x="43" y="19" text-anchor="middle" class="arch-bar-w">LC8670 ASM</text>
           <text x="43" y="33" text-anchor="middle" class="arch-bar-sub-w">5 KB code</text>
           <rect x="86" y="2" width="88" height="40" rx="4" fill="#475569" />
@@ -342,13 +342,13 @@ export function renderArchitectureDiagram(container) {
           <rect x="176" y="2" width="186" height="40" rx="4" fill="#2B6CB0" />
           <text x="269" y="19" text-anchor="middle" class="arch-bar-w">INT4 Embeddings</text>
           <text x="269" y="33" text-anchor="middle" class="arch-bar-sub-w">14 KB (16-entry LUT)</text>
-          <rect x="364" y="2" width="256" height="40" rx="4" fill="#E85D22" />
+          <rect x="364" y="2" width="256" height="40" rx="4" fill="var(--accent)" />
           <text x="492" y="19" text-anchor="middle" class="arch-bar-w">3× Ternary MinGRU + 2× FFN</text>
           <text x="492" y="33" text-anchor="middle" class="arch-bar-sub-w">20 KB (4 weights/byte via LDC)</text>
           <rect x="622" y="2" width="194" height="40" rx="4" fill="#0D9488" />
           <text x="719" y="19" text-anchor="middle" class="arch-bar-w">INT4 Output Head</text>
           <text x="719" y="33" text-anchor="middle" class="arch-bar-sub-w">15 KB (448 vocab rows)</text>
-          <rect x="818" y="2" width="68" height="40" rx="4" fill="#EAE7DF" />
+          <rect x="818" y="2" width="68" height="40" rx="4" fill="var(--svg-rom-free)" />
           <text x="852" y="19" text-anchor="middle" class="arch-bar-d">Free</text>
           <text x="852" y="33" text-anchor="middle" class="arch-bar-sub-d">6 KB</text>
         </g>
@@ -358,57 +358,57 @@ export function renderArchitectureDiagram(container) {
 
         <!-- Step 1: INT4 Embedding -->
         <g transform="translate(16, 120)">
-          <rect width="144" height="106" rx="8" fill="#FFFFFF" stroke="#2B6CB0" stroke-width="1.6" />
-          <rect width="144" height="24" rx="7" fill="#DCEAF8" />
-          <text x="72" y="16" text-anchor="middle" class="arch-box-t" fill="#1E4E8C">1. Token Embed</text>
+          <rect width="144" height="106" rx="8" fill="var(--svg-card-bg)" stroke="#3B82F6" stroke-width="1.6" />
+          <rect width="144" height="24" rx="7" fill="var(--svg-hdr-blue)" />
+          <text x="72" y="16" text-anchor="middle" class="arch-box-t" fill="var(--svg-hdr-blue-t)">1. Token Embed</text>
           <text x="72" y="46" text-anchor="middle" class="arch-box-m">Current token</text>
           <text x="72" y="64" text-anchor="middle" class="arch-box-s">INT4 nibble &rarr; LUT</text>
           <text x="72" y="84" text-anchor="middle" class="arch-box-pill">Bank 1 x[64] = 64 B</text>
         </g>
 
-        <line x1="162" y1="173" x2="192" y2="173" stroke="#5A606A" stroke-width="1.6" marker-end="url(#arr)" />
+        <line x1="162" y1="173" x2="192" y2="173" stroke="var(--svg-oracle-line)" stroke-width="1.6" marker-end="url(#arr)" />
 
         <!-- Step 2: 3-Layer MinGRU -->
         <g transform="translate(196, 120)">
-          <rect width="234" height="178" rx="8" fill="#FFFFFF" stroke="#E85D22" stroke-width="1.8" />
-          <rect width="234" height="24" rx="7" fill="#FCE6DC" />
-          <text x="117" y="16" text-anchor="middle" class="arch-box-t" fill="#B63E0E">2. 3× Ternary MinGRU</text>
+          <rect width="234" height="178" rx="8" fill="var(--svg-card-bg)" stroke="var(--accent)" stroke-width="1.8" />
+          <rect width="234" height="24" rx="7" fill="var(--svg-hdr-orange)" />
+          <text x="117" y="16" text-anchor="middle" class="arch-box-t" fill="var(--svg-hdr-orange-t)">2. 3× Ternary MinGRU</text>
           <text x="117" y="45" text-anchor="middle" class="arch-box-m">z = sig(Wz·x) · h̃ = tanh(Wh·x)</text>
           <text x="117" y="63" text-anchor="middle" class="arch-box-s">Hardware 8-bit MUL blend:</text>
           <text x="117" y="79" text-anchor="middle" class="arch-code">h = ((255−z)·h + z·h̃ + 128) &gt;&gt; 8</text>
-          <rect x="12" y="92" width="210" height="44" rx="5" fill="#FFF7F3" stroke="#F4C7B3" />
-          <text x="117" y="109" text-anchor="middle" class="arch-box-s" fill="#B63E0E">Fixed 192 B hidden state:</text>
+          <rect x="12" y="92" width="210" height="44" rx="5" fill="var(--svg-sub-orange)" stroke="var(--svg-sub-orange-b)" />
+          <text x="117" y="109" text-anchor="middle" class="arch-box-s" fill="var(--svg-hdr-orange-t)">Fixed 192 B hidden state:</text>
           <text x="117" y="126" text-anchor="middle" class="arch-code">B1: h[0], h[1] (128B) | B0: h[2] (64B)</text>
           <text x="117" y="156" text-anchor="middle" class="arch-box-s">Residual Wo·h &rarr; clamp(x, ±127)</text>
         </g>
 
-        <line x1="432" y1="173" x2="462" y2="173" stroke="#5A606A" stroke-width="1.6" marker-end="url(#arr)" />
+        <line x1="432" y1="173" x2="462" y2="173" stroke="var(--svg-oracle-line)" stroke-width="1.6" marker-end="url(#arr)" />
 
         <!-- Step 3: Dual-Tile ReLU FFN -->
         <g transform="translate(466, 120)">
-          <rect width="194" height="178" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.6" />
-          <rect width="194" height="24" rx="7" fill="#D6F3EF" />
-          <text x="97" y="16" text-anchor="middle" class="arch-box-t" fill="#0F766E">3. Dual-Tile FFN</text>
+          <rect width="194" height="178" rx="8" fill="var(--svg-card-bg)" stroke="var(--svg-teal)" stroke-width="1.6" />
+          <rect width="194" height="24" rx="7" fill="var(--svg-hdr-teal)" />
+          <text x="97" y="16" text-anchor="middle" class="arch-box-t" fill="var(--svg-hdr-teal-t)">3. Dual-Tile FFN</text>
           <text x="97" y="48" text-anchor="middle" class="arch-box-m">2 sequential passes</text>
           <text x="97" y="68" text-anchor="middle" class="arch-box-s">Pass 1: tmp = ReLU(Wup·x)</text>
           <text x="97" y="84" text-anchor="middle" class="arch-box-s">x += Wdn·tmp</text>
           <text x="97" y="108" text-anchor="middle" class="arch-box-s">Pass 2 reuses the same</text>
-          <rect x="14" y="118" width="166" height="26" rx="5" fill="#EEFAF8" stroke="#99E0D6" />
+          <rect x="14" y="118" width="166" height="26" rx="5" fill="var(--svg-sub-teal)" stroke="var(--svg-sub-teal-b)" />
           <text x="97" y="135" text-anchor="middle" class="arch-code">Bank 1 tmp[48] = 48 B</text>
-          <text x="97" y="164" text-anchor="middle" class="arch-box-s" fill="#0F766E">96 FFN units, 0 B extra RAM</text>
+          <text x="97" y="164" text-anchor="middle" class="arch-box-s" fill="var(--svg-hdr-teal-t)">96 FFN units, 0 B extra RAM</text>
         </g>
 
         <!-- Loop back arrow from FFN to MinGRU for L=0..2 -->
-        <path d="M 563 298 L 563 322 L 313 322 L 313 300" fill="none" stroke="#E85D22" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-o)" />
+        <path d="M 563 298 L 563 322 L 313 322 L 313 300" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-o)" />
         <text x="438" y="317" text-anchor="middle" class="arch-loop">Repeat for layers 1, 2, 3</text>
 
-        <line x1="662" y1="173" x2="692" y2="173" stroke="#5A606A" stroke-width="1.6" marker-end="url(#arr)" />
+        <line x1="662" y1="173" x2="692" y2="173" stroke="var(--svg-oracle-line)" stroke-width="1.6" marker-end="url(#arr)" />
 
         <!-- Step 4: INT4 LM Head + Top-12 + LCD -->
         <g transform="translate(696, 120)">
-          <rect width="208" height="178" rx="8" fill="#FFFFFF" stroke="#B45309" stroke-width="1.6" />
-          <rect width="208" height="24" rx="7" fill="#FBECC8" />
-          <text x="104" y="16" text-anchor="middle" class="arch-box-t" fill="#92400E">4. Sample &amp; Draw</text>
+          <rect width="208" height="178" rx="8" fill="var(--svg-card-bg)" stroke="#D97706" stroke-width="1.6" />
+          <rect width="208" height="24" rx="7" fill="var(--svg-hdr-amber)" />
+          <text x="104" y="16" text-anchor="middle" class="arch-box-t" fill="var(--svg-hdr-amber-t)">4. Sample &amp; Draw</text>
           <text x="104" y="46" text-anchor="middle" class="arch-box-m">Score 448 vocab rows</text>
           <text x="104" y="65" text-anchor="middle" class="arch-box-s">Keep Top-12 in Bank 0 (36 B)</text>
           <text x="104" y="84" text-anchor="middle" class="arch-box-s">EXP lookup + 16-bit LFSR</text>
