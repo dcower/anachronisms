@@ -114,7 +114,7 @@ class RefSSM:
         return w_off, b_off, scale_u8, shift_u8, next_off
 
     def generate(
-        self, seed: int, temp_mul: int = 2, max_steps: int = 40
+        self, seed: int, temp_mul: int = 2, max_steps: int = 60
     ) -> Dict[str, object]:
         rng = seed & 0xFFFF
         if rng == 0:

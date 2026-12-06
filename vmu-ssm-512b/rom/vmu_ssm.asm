@@ -483,13 +483,13 @@ run_generation:
 
     ; Render token's 1..4 ASCII characters onto 48x32 LCD + piezo blips
     callf render_token
-    ; Stop if screen full (CUR_ROW >= 5 or CHAR_COUNT >= 60 or GEN_STEP >= 40)
+    ; Stop if screen full (CUR_ROW >= 5 or CHAR_COUNT >= 60 or GEN_STEP >= 60)
     ld CUR_ROW
     be #$05, .gen_done
     ld CHAR_COUNT
     be #60, .gen_done
     ld GEN_STEP
-    be #40, .gen_done
+    be #60, .gen_done
     jmpf .gen_loop
 
 .gen_done:
