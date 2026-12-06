@@ -96,3 +96,8 @@ uv run vmu-ssm-512b/rom/test_controls.py
 uv run --with pillow --with numpy vmu-ssm-512b/rom/verify_golden.py
 uv run --with pillow vmu-ssm-512b/rom/make_gifs.py
 ```
+
+
+## Disclaimer
+
+Independent research and hobby project. Not affiliated with or endorsed by Sega or Reddit. Dreamcast and Visual Memory Unit (VMU) are trademarks of Sega Corporation; Reddit is a trademark of Reddit, Inc.
