@@ -7,9 +7,9 @@ A real, bootable 1998 Sega Dreamcast VMU (`.vms`) binary written in Sanyo LC8670
 | Subsystem | 1998 VMU Hardware Limit | Used by `vmu_ssm.vms` | Enforcement |
 | :--- | :--- | :--- | :--- |
 | **CPU** | Sanyo LC8670 (8-bit, 600 kHz RC / 6 = 100 kHz cyc) | Real LC8670 opcodes (`MUL`, `LDC`, bitops) | Assembled via `waterbear v0.12.0` |
-| **WRAM** | **512 bytes total** (Bank 0: 256B, Bank 1: 256B) | **~325–340 / 512 bytes** (0B VTRBF) | Per-byte read/write tracker in `lc8670_emu.c` |
+| **WRAM** | **512 bytes total** (Bank 0: 256B, Bank 1: 256B) | **384 / 512 bytes** (B0=136B, B1=248B, 128B SSM state, 10B stack, 0B VTRBF) | Per-byte read/write tracker in `lc8670_emu.c` |
 | **XRAM** | 192 bytes (48×32 1-bit LCD across XBNK 0 & 1 + icons) | 192 bytes + GAME/FLASH icons (XBNK 2) | Hardware XRAM bank mapping (`$180..$1FB`) |
-| **Flash ROM** | <= 100 KB (<= 64 KB single-bank `LDC`) | **<= 64 KB** (kernel ~3.8 KB + `ssm_weights.bin` at `$2000`) | Direct 2-cycle `LDC` reads, valid VMS header + CRC-16 |
+| **Flash ROM** | <= 100 KB (<= 64 KB single-bank `LDC`) | **30,208 bytes (59 VMU blocks)** (kernel 3,800B + `ssm_weights.bin` 21,526B at `$2000`) | Direct 2-cycle `LDC` reads, valid VMS header + CRC-16 (`0xD1A9`) |
 | **Audio** | 1-bit Piezo Buzzer (Timer 1 PWM) | Per-char musical pitch blips + completion chime | `T1CNT`/`T1LR`/`T1LC` telemetry logged |
 | **Input** | Port 3 active-low buttons (`$14C`) | A=new, B=temp cycle, D-pad=seed ±1/±16 | Edge-triggered `P3` polling |
 
@@ -46,7 +46,7 @@ A real, bootable 1998 Sega Dreamcast VMU (`.vms`) binary written in Sanyo LC8670
 | `$00..$03` | 4 B | `B1_R0..B1_R3` | Bank 1 indirect pointers (`@R0` walks input vector, `@R1` scalar helper) |
 | `$04..$0A` | 7 B | `DOT_ACC_L/H, DOT_IDX, DOT_K4, DOT_TRITS, DOT_VAL, DOT_TLEFT` | Hot unrolled 4-trit ternary dot-product loop (zero bank switches per row!) |
 | `$0B..$0F` | 5 B | *Reserved Scratch* | 0 bytes touched |
-| `$10..$FF` | 240 B | **SSM Neural Vectors** (`3*D + D_ff <= 240`) | For `L=2, D=48, D_ff=48`: `h[0]` `$10..$3F` (48B), `h[1]` `$40..$6F` (48B), `x` `$70..$9F` (48B), `tmp` `$A0..$CF` (48B), `$D0..$FF` free (48B) |
+| `$10..$FF` | 240 B | **SSM Neural Vectors** (`3*D + D_ff <= 240`) | Shipped `L=2, D=64, D_ff=48`: `h[0]` `$10..$4F` (64B), `h[1]` `$50..$8F` (64B), `x` `$90..$CF` (64B), `tmp` `$D0..$FF` (48B) — exact 240/240B fit! |
 
 ---
 
@@ -69,6 +69,9 @@ uv run vmu-ssm-512b/rom/test_emu.py
 # 2. Build final .vms ROM from trained weights
 uv run vmu-ssm-512b/rom/build_rom.py --weights vmu-ssm-512b/ml/out/ssm_weights.bin --out vmu-ssm-512b/rom/out/vmu_ssm.vms
 
-# 3. Verify 100% bit-exact agreement + capture 48x32 LCD screenshots
-uv run --with pillow vmu-ssm-512b/rom/verify_bitexact.py --weights vmu-ssm-512b/ml/out/ssm_weights.bin --out vmu-ssm-512b/rom/out/vmu_ssm.vms
+# 3. Verify 100% bit-exact agreement across all 8 golden cases (172 SSM steps) + ref_infer.py + capture LCD screenshots
+uv run --with pillow --with numpy vmu-ssm-512b/rom/verify_golden.py
+
+# 4. Run interactive P3 button & multi-shape tests
+uv run vmu-ssm-512b/rom/test_controls.py
 ```
