@@ -1,0 +1,7 @@
+out/*.tmp
+out/*.sym
+out/*.ppm
+out/*.bin
+out/hud_assets.bin
+out/verify_*
+__pycache__/
