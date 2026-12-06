@@ -57,6 +57,14 @@ uv run --with numpy --with pillow snes-persian-diffusion/rom/verify_rom.py
 
 Open `rom/out/snes_persian_diff.sfc` in any accurate SNES emulator with SuperFX GSU-2 support (`bsnes`, `Mesen`, `Ares`, `Snes9x`) or on real SNES hardware with a SuperFX-capable flash cart (such as FXPAK PRO).
 
+## Interactive Browser Demo
+
+Open `index.html` over any local static server (e.g. `uv run python -m http.server` from the repository root, then visit `/snes-persian-diffusion/`) to run the pure-integer JavaScript diffusion engine directly on `ml/out/persian_diff_snes.bin` and `rom/out/hud_font.bin`:
+
+- **Live Mode 3 Deck & Gamepad**: Watch pure RGB static sweep into a Persian cat strip-by-strip in **Live Sweep**, **Instant**, or **Hardware 1×** pace, toggle **6-Step HQ** vs **4-Step FAST** (`X`), and switch coats (`L`/`R`/`SELECT`).
+- **Trajectory Scrubber & Velocity Field**: Scrub freely between `Step 0 (Noise)` and the final cat, or toggle **Velocity `v(xₜ, t)`** and **Clean `x̂₁`** overlays to inspect what the U-Net predicts at every step.
+- **Visual Pipeline & Assembly Walkthrough**: Explore Rectified Flow + 1-round reflow trajectories, the 8-strip 64 KB SRAM sliding-window map, GAN vs. Diffusion comparisons, and an interactive walkthrough of `rom/src/gsu_diff.asm`.
+
 ## Directory Layout
 
 - `ml/` — PyTorch Rectified Flow + Reflow training, quantization-aware training, binary exporter (`export_pfdf.py`), pure-integer reference engine (`ref_diff.py`), and binary format spec (`SPEC.md`).
