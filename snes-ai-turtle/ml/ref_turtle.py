@@ -1,15 +1,16 @@
-"""Bit-exact pure-integer reference for TRTL v2 (SNES + SuperFX Compositional AI Turtle).
+"""Bit-exact pure-integer reference for TRTL v3 (SNES + SuperFX True Conceptual Fusion).
 
 Implements EVERY equation in snes-ai-turtle/ml/SPEC.md bit-for-bit:
-- Engine A: 3-layer 1.58-bit MinGRU + ReLU FFN compositional code-gen LLM
-  (L=3, D=96, D_ff=96, V=70, M_out=50, 3-token prefill <STYLE> <MAIN> <WITH>,
-  240 compositional multi-word prompts, 48 strictly held-out OOD triples,
-  45,474 B = 0xB1A2 single-bank TRTL v2 binary).
-- Engine B: 50-opcode Turtle / Vector Drawing VM on 160x128 Mode 3 canvas
-  (Q10.6 fixed-point, 24 discrete headings, clipped Bresenham lines, midpoint
-  circles & filled discs, filled rects & 45-deg triangles, 4-deep state stack,
-  1-deep bounded REP loops, MAX_VM_STEPS=640).
-- Binary pack/unpack, CRC-16/CCITT verification, OOD_MASK & OOD_SHOWCASE tables,
+- Engine A: 3-layer 1.58-bit MinGRU + ReLU FFN conceptual-fusion code-gen LLM
+  (L=3, D=96, D_ff=96, V=82, M_out=56, 4-token prefill <SUBJECT> <ELEMENT> <FORM> <ACCENT>,
+  1,280 fused combinations, 384 strictly held-out OOD fusions across 24 complete
+  (SUBJECT, ELEMENT) pairs, 46,904 B = 0xB738 single-bank TRTL v3 binary).
+- Engine B: 56-opcode expressive Turtle / Vector Drawing VM on 160x128 Mode 3 canvas
+  (Q10.6 fixed-point, 24 discrete headings, clipped Bresenham lines, midpoint circles &
+  filled discs, filled rects, upright & inverted 45-deg triangles, filled diamonds
+  DIAM_8/DIAM_14, 8-way sparkle STAR_8, horizontal MIRROR_X around x=80, double-thick
+  RING_16, 4-deep state stack, 1-deep bounded REP loops, MAX_VM_STEPS=640).
+- Binary pack/unpack, CRC-16/CCITT verification, OOD_MASK[160] & uint16 OOD_SHOWCASE[16],
   golden manifest export, and synthetic fixture generator for early GSU-2 bring-up.
 """
 
@@ -28,26 +29,28 @@ from typing import Dict, List, Sequence, Tuple
 from PIL import Image
 
 # =============================================================================
-# Constants matching SPEC.md verbatim (TRTL v2)
+# Constants matching SPEC.md verbatim (TRTL v3)
 # =============================================================================
 
 MAGIC = b"TRTL"
-VERSION = 2
+VERSION = 3
 
 N_LAYERS = 3
 D_MODEL = 96
 D_FF = 96
-M_OUT = 50
+M_OUT = 56
 
-N_STYLES = 4
-N_MAIN = 6
-N_WITH = 10
-N_COMBOS = N_STYLES * N_MAIN * N_WITH  # 240
+N_SUBJECTS = 10
+N_ELEMENTS = 8
+N_FORMS = 4
+N_ACCENTS = 4
+N_COMBOS = N_SUBJECTS * N_ELEMENTS * N_FORMS * N_ACCENTS  # 1,280
 
-STYLE_TOK_BASE = M_OUT                       # 50..53
-MAIN_TOK_BASE = STYLE_TOK_BASE + N_STYLES    # 54..59
-WITH_TOK_BASE = MAIN_TOK_BASE + N_MAIN       # 60..69
-VOCAB_SIZE = WITH_TOK_BASE + N_WITH          # 70
+SUBJ_TOK_BASE = M_OUT                       # 56..65
+ELEM_TOK_BASE = SUBJ_TOK_BASE + N_SUBJECTS  # 66..73
+FORM_TOK_BASE = ELEM_TOK_BASE + N_ELEMENTS  # 74..77
+ACC_TOK_BASE = FORM_TOK_BASE + N_FORMS      # 78..81
+VOCAB_SIZE = ACC_TOK_BASE + N_ACCENTS       # 82
 
 TOP_K = 8
 MIN_LEN = 16
@@ -61,7 +64,7 @@ MAX_VM_STEPS = 640
 HOME_X_FP = 80 << 6  # 5120 (Q10.6)
 HOME_Y_FP = 64 << 6  # 4096 (Q10.6)
 
-# Fixed binary section offsets (TRTL v2, 45,474 B = 0xB1A2)
+# Fixed binary section offsets (TRTL v3, 46,904 B = 0xB738)
 HEADER_SIZE = 64
 OFF_LUTS = 0x0100
 OFF_SIGMOID = 0x0100
@@ -69,16 +72,19 @@ OFF_TANH = 0x0200
 OFF_EXP = 0x0300
 OFF_DX_Q6 = 0x0400
 OFF_DY_Q6 = 0x0418
-OFF_PALETTES = 0x0430       # 128 B: PALETTES[4][16] uint16 LE BGR555
-OFF_OOD_MASK = 0x04B0       # 30 B: 240-bit LSB-first OOD bitmap
-OFF_OOD_SHOWCASE = 0x04D0   # 16 B: uint8 prompt_idx list, 0xFF-terminated
-OFF_OOD_SEEDS = 0x04E0      # 16 B: uint8 recommended seed per showcase entry
-OFF_EMB = 0x0500            # 6,720 B: EMB[70][96] int8 (ends 0x1F40)
-OFF_LAYERS = 0x2000         # 36,030 B: 3 x 12,010 B (page-aligned!)
-OFF_LM_HEAD = 0xACBE        # 1,252 B: 50 x 96 ternary block
-TOTAL_BYTES = 0xB1A2        # 45,474 B
+OFF_PALETTES = 0x0430       # 256 B: PALETTES[8][16] uint16 LE BGR555
+OFF_OOD_MASK = 0x0530       # 160 B: 1,280-bit LSB-first OOD bitmap
+OFF_OOD_SHOWCASE = 0x05D0   # 32 B: 16 x uint16 LE prompt_idx, 0xFFFF-terminated
+OFF_OOD_SEEDS = 0x05F0      # 16 B: uint8 recommended seed per showcase entry
+OFF_EMB = 0x0600            # 7,872 B: EMB[82][96] int8 (ends 0x24C0)
+OFF_LAYERS = 0x2500         # 36,030 B: 3 x 12,010 B (page-aligned!)
+OFF_LM_HEAD = 0xB1BE        # 1,402 B: 56 x 96 ternary block
+TOTAL_BYTES = 0xB738        # 46,904 B
 
-# Opcode table (0..49) — identical to TRTL v1
+OOD_MASK_BYTES = N_COMBOS // 8  # 160
+OOD_SHOWCASE_LEN = 16
+
+# Opcode table (0..55): 0..49 identical to v2 + 50..55 new geometry opcodes
 OP_NAMES: Tuple[str, ...] = (
     # 0..4: FWD
     "FWD_4", "FWD_8", "FWD_16", "FWD_24", "FWD_32",
@@ -104,23 +110,32 @@ OP_NAMES: Tuple[str, ...] = (
     "COL_0", "COL_1", "COL_2", "COL_3", "COL_4", "COL_5", "COL_6", "COL_7",
     # 48..49: Control
     "HALT", "NOP",
+    # 50..55: New v3 high-leverage geometry opcodes
+    "DIAM_8", "DIAM_14", "STAR_8", "INV_TRI_14", "MIRROR_X", "RING_16",
 )
 assert len(OP_NAMES) == M_OUT
 OP_ID: Dict[str, int] = {name: idx for idx, name in enumerate(OP_NAMES)}
 
-STYLE_NAMES: Tuple[str, ...] = ("CLASSIC", "NEON", "GOLD", "ICE")
-MAIN_NAMES: Tuple[str, ...] = ("CASTLE", "TREE", "ROCKET", "FLOWER", "CAT", "MANDALA")
-WITH_NAMES: Tuple[str, ...] = (
-    "SOLO", "MOON", "STARS", "RING", "TWIN",
-    "CASTLE", "TREE", "ROCKET", "FLOWER", "CAT",
+SUBJECT_NAMES: Tuple[str, ...] = (
+    "CAT", "CASTLE", "ROCKET", "TREE", "FLOWER",
+    "ROBOT", "SHIP", "OWL", "DRAGON", "CROWN",
 )
-assert len(STYLE_NAMES) == N_STYLES
-assert len(MAIN_NAMES) == N_MAIN
-assert len(WITH_NAMES) == N_WITH
+ELEMENT_NAMES: Tuple[str, ...] = (
+    "CLASSIC", "ICE", "FIRE", "CYBER",
+    "FLORAL", "ROYAL", "SPOOKY", "COSMIC",
+)
+FORM_NAMES: Tuple[str, ...] = ("BALANCED", "CHIBI", "TALL", "WIDE")
+ACCENT_NAMES: Tuple[str, ...] = ("PURE", "HALO", "SHARDS", "CREST")
 
-STYLE_ID: Dict[str, int] = {n: i for i, n in enumerate(STYLE_NAMES)}
-MAIN_ID: Dict[str, int] = {n: i for i, n in enumerate(MAIN_NAMES)}
-WITH_ID: Dict[str, int] = {n: i for i, n in enumerate(WITH_NAMES)}
+assert len(SUBJECT_NAMES) == N_SUBJECTS
+assert len(ELEMENT_NAMES) == N_ELEMENTS
+assert len(FORM_NAMES) == N_FORMS
+assert len(ACCENT_NAMES) == N_ACCENTS
+
+SUBJ_ID: Dict[str, int] = {n: i for i, n in enumerate(SUBJECT_NAMES)}
+ELEM_ID: Dict[str, int] = {n: i for i, n in enumerate(ELEMENT_NAMES)}
+FORM_ID: Dict[str, int] = {n: i for i, n in enumerate(FORM_NAMES)}
+ACC_ID: Dict[str, int] = {n: i for i, n in enumerate(ACCENT_NAMES)}
 
 FWD_DISTS: Tuple[int, ...] = (4, 8, 16, 24, 32)
 JMP_DISTS: Tuple[int, ...] = (4, 8, 16, 24)
@@ -131,90 +146,114 @@ DISC_RADII: Tuple[int, ...] = (4, 8, 14)
 RECT_DIMS: Tuple[Tuple[int, int], ...] = ((12, 12), (20, 20), (32, 24))
 TRI_HEIGHTS: Tuple[int, ...] = (8, 13)
 REP_COUNTS: Tuple[int, ...] = (4, 6, 8, 12)
+DIAM_RADII: Tuple[int, ...] = (4, 7)
 
 HALT_ID = OP_ID["HALT"]
 NOP_ID = OP_ID["NOP"]
 
 # =============================================================================
-# Strict Zero-Leakage OOD Split (12 Complete (MAIN, WITH) Pairs x 4 Styles = 48)
+# Strict Zero-Leakage OOD Split: 24 Complete (SUBJECT, ELEMENT) Pairs x 16 = 384
+# Balanced: EXACTLY 3 held-out subjects per ELEMENT, 2-3 held-out elements per SUBJECT
 # =============================================================================
 
-OOD_MAIN_WITH_PAIRS: Tuple[Tuple[int, int], ...] = (
-    (MAIN_ID["CASTLE"], WITH_ID["RING"]),
-    (MAIN_ID["CASTLE"], WITH_ID["STARS"]),
-    (MAIN_ID["TREE"], WITH_ID["CASTLE"]),
-    (MAIN_ID["TREE"], WITH_ID["FLOWER"]),
-    (MAIN_ID["ROCKET"], WITH_ID["TWIN"]),
-    (MAIN_ID["ROCKET"], WITH_ID["TREE"]),
-    (MAIN_ID["FLOWER"], WITH_ID["SOLO"]),
-    (MAIN_ID["FLOWER"], WITH_ID["CAT"]),
-    (MAIN_ID["CAT"], WITH_ID["MOON"]),
-    (MAIN_ID["CAT"], WITH_ID["ROCKET"]),
-    (MAIN_ID["MANDALA"], WITH_ID["FLOWER"]),
-    (MAIN_ID["MANDALA"], WITH_ID["CASTLE"]),
+OOD_SUBJ_ELEM_PAIRS: Tuple[Tuple[int, int], ...] = (
+    # CLASSIC (3)
+    (SUBJ_ID["ROBOT"], ELEM_ID["CLASSIC"]),
+    (SUBJ_ID["SHIP"], ELEM_ID["CLASSIC"]),
+    (SUBJ_ID["FLOWER"], ELEM_ID["CLASSIC"]),
+    # ICE (3)
+    (SUBJ_ID["CAT"], ELEM_ID["ICE"]),
+    (SUBJ_ID["DRAGON"], ELEM_ID["ICE"]),
+    (SUBJ_ID["FLOWER"], ELEM_ID["ICE"]),
+    # FIRE (3)
+    (SUBJ_ID["CASTLE"], ELEM_ID["FIRE"]),
+    (SUBJ_ID["SHIP"], ELEM_ID["FIRE"]),
+    (SUBJ_ID["TREE"], ELEM_ID["FIRE"]),
+    # CYBER (3)
+    (SUBJ_ID["CASTLE"], ELEM_ID["CYBER"]),
+    (SUBJ_ID["CAT"], ELEM_ID["CYBER"]),
+    (SUBJ_ID["TREE"], ELEM_ID["CYBER"]),
+    # FLORAL (3)
+    (SUBJ_ID["ROCKET"], ELEM_ID["FLORAL"]),
+    (SUBJ_ID["ROBOT"], ELEM_ID["FLORAL"]),
+    (SUBJ_ID["DRAGON"], ELEM_ID["FLORAL"]),
+    # ROYAL (3)
+    (SUBJ_ID["CAT"], ELEM_ID["ROYAL"]),
+    (SUBJ_ID["ROCKET"], ELEM_ID["ROYAL"]),
+    (SUBJ_ID["OWL"], ELEM_ID["ROYAL"]),
+    # SPOOKY (3)
+    (SUBJ_ID["CROWN"], ELEM_ID["SPOOKY"]),
+    (SUBJ_ID["CASTLE"], ELEM_ID["SPOOKY"]),
+    (SUBJ_ID["OWL"], ELEM_ID["SPOOKY"]),
+    # COSMIC (3)
+    (SUBJ_ID["OWL"], ELEM_ID["COSMIC"]),
+    (SUBJ_ID["ROCKET"], ELEM_ID["COSMIC"]),
+    (SUBJ_ID["CROWN"], ELEM_ID["COSMIC"]),
 )
-OOD_MAIN_WITH_SET = set(OOD_MAIN_WITH_PAIRS)
+OOD_SUBJ_ELEM_SET = set(OOD_SUBJ_ELEM_PAIRS)
+assert len(OOD_SUBJ_ELEM_SET) == 24
 
-# 12 iconic held-out OOD showcase combos (3 per STYLE, covering all 12 pairs!)
-DEFAULT_OOD_SHOWCASE_TRIPLES: Tuple[Tuple[int, int, int], ...] = (
-    (STYLE_ID["NEON"], MAIN_ID["CAT"], WITH_ID["ROCKET"]),
-    (STYLE_ID["GOLD"], MAIN_ID["CASTLE"], WITH_ID["RING"]),
-    (STYLE_ID["ICE"], MAIN_ID["ROCKET"], WITH_ID["TWIN"]),
-    (STYLE_ID["NEON"], MAIN_ID["MANDALA"], WITH_ID["FLOWER"]),
-    (STYLE_ID["GOLD"], MAIN_ID["TREE"], WITH_ID["CASTLE"]),
-    (STYLE_ID["ICE"], MAIN_ID["CAT"], WITH_ID["MOON"]),
-    (STYLE_ID["NEON"], MAIN_ID["CASTLE"], WITH_ID["STARS"]),
-    (STYLE_ID["GOLD"], MAIN_ID["ROCKET"], WITH_ID["TREE"]),
-    (STYLE_ID["CLASSIC"], MAIN_ID["FLOWER"], WITH_ID["SOLO"]),
-    (STYLE_ID["CLASSIC"], MAIN_ID["FLOWER"], WITH_ID["CAT"]),
-    (STYLE_ID["ICE"], MAIN_ID["TREE"], WITH_ID["FLOWER"]),
-    (STYLE_ID["CLASSIC"], MAIN_ID["MANDALA"], WITH_ID["CASTLE"]),
+# 12 headline strictly held-out OOD true conceptual fusions (first 6 = ROM showcase!)
+DEFAULT_OOD_SHOWCASE_QUADS: Tuple[Tuple[int, int, int, int], ...] = (
+    (SUBJ_ID["CAT"], ELEM_ID["ICE"], FORM_ID["CHIBI"], ACC_ID["SHARDS"]),
+    (SUBJ_ID["CASTLE"], ELEM_ID["FIRE"], FORM_ID["TALL"], ACC_ID["CREST"]),
+    (SUBJ_ID["ROCKET"], ELEM_ID["FLORAL"], FORM_ID["BALANCED"], ACC_ID["HALO"]),
+    (SUBJ_ID["TREE"], ELEM_ID["CYBER"], FORM_ID["WIDE"], ACC_ID["SHARDS"]),
+    (SUBJ_ID["DRAGON"], ELEM_ID["ICE"], FORM_ID["WIDE"], ACC_ID["CREST"]),
+    (SUBJ_ID["OWL"], ELEM_ID["COSMIC"], FORM_ID["BALANCED"], ACC_ID["HALO"]),
+    (SUBJ_ID["CAT"], ELEM_ID["CYBER"], FORM_ID["BALANCED"], ACC_ID["HALO"]),
+    (SUBJ_ID["SHIP"], ELEM_ID["FIRE"], FORM_ID["WIDE"], ACC_ID["SHARDS"]),
+    (SUBJ_ID["ROBOT"], ELEM_ID["FLORAL"], FORM_ID["CHIBI"], ACC_ID["CREST"]),
+    (SUBJ_ID["FLOWER"], ELEM_ID["ICE"], FORM_ID["TALL"], ACC_ID["HALO"]),
+    (SUBJ_ID["CROWN"], ELEM_ID["SPOOKY"], FORM_ID["WIDE"], ACC_ID["SHARDS"]),
+    (SUBJ_ID["CASTLE"], ELEM_ID["CYBER"], FORM_ID["BALANCED"], ACC_ID["PURE"]),
 )
 
 
-def encode_prompt_idx(style_id: int, main_id: int, with_id: int) -> int:
-    assert 0 <= style_id < N_STYLES
-    assert 0 <= main_id < N_MAIN
-    assert 0 <= with_id < N_WITH
-    return (style_id * N_MAIN + main_id) * N_WITH + with_id
+def encode_prompt_idx(subj_id: int, elem_id: int, form_id: int, acc_id: int) -> int:
+    assert 0 <= subj_id < N_SUBJECTS
+    assert 0 <= elem_id < N_ELEMENTS
+    assert 0 <= form_id < N_FORMS
+    assert 0 <= acc_id < N_ACCENTS
+    return (((subj_id * N_ELEMENTS + elem_id) * N_FORMS + form_id) * N_ACCENTS + acc_id)
 
 
-def decode_prompt_idx(prompt_idx: int) -> Tuple[int, int, int]:
+def decode_prompt_idx(prompt_idx: int) -> Tuple[int, int, int, int]:
     assert 0 <= prompt_idx < N_COMBOS
-    with_id = prompt_idx % N_WITH
-    rem = prompt_idx // N_WITH
-    main_id = rem % N_MAIN
-    style_id = rem // N_MAIN
-    return style_id, main_id, with_id
+    acc_id = prompt_idx & 3
+    rem = prompt_idx >> 2
+    form_id = rem & 3
+    rem >>= 2
+    elem_id = rem & 7
+    subj_id = rem >> 3
+    return subj_id, elem_id, form_id, acc_id
 
 
-def format_prompt_label(style_id: int, main_id: int, with_id: int) -> str:
-    s = STYLE_NAMES[style_id]
-    m = MAIN_NAMES[main_id]
-    w = WITH_NAMES[with_id]
-    if w == "SOLO":
-        return f"{s} {m}"
-    if w == "TWIN":
-        return f"{s} TWIN {m}"
-    return f"{s} {m} +{w}"
+def format_prompt_label(subj_id: int, elem_id: int, form_id: int, acc_id: int) -> str:
+    s = SUBJECT_NAMES[subj_id]
+    e = ELEMENT_NAMES[elem_id]
+    f = FORM_NAMES[form_id]
+    a = ACCENT_NAMES[acc_id]
+    return f"{s}+{e} · {f} · {a}"
 
 
-def is_ood_triple(style_id: int, main_id: int, with_id: int) -> bool:
-    return (main_id, with_id) in OOD_MAIN_WITH_SET
+def is_ood_quad(subj_id: int, elem_id: int, form_id: int = 0, acc_id: int = 0) -> bool:
+    return (subj_id, elem_id) in OOD_SUBJ_ELEM_SET
 
 
 def build_ood_mask() -> List[int]:
-    """Build 30-byte (240-bit) LSB-first OOD bitmap."""
-    mask = [0] * 30
+    """Build 160-byte (1,280-bit) LSB-first OOD bitmap."""
+    mask = [0] * OOD_MASK_BYTES
     count = 0
-    for s in range(N_STYLES):
-        for m in range(N_MAIN):
-            for w in range(N_WITH):
-                if is_ood_triple(s, m, w):
-                    idx = encode_prompt_idx(s, m, w)
-                    mask[idx >> 3] |= 1 << (idx & 7)
-                    count += 1
-    assert count == 48, f"Expected 48 OOD triples, got {count}"
+    for s in range(N_SUBJECTS):
+        for e in range(N_ELEMENTS):
+            for f in range(N_FORMS):
+                for a in range(N_ACCENTS):
+                    if is_ood_quad(s, e, f, a):
+                        idx = encode_prompt_idx(s, e, f, a)
+                        mask[idx >> 3] |= 1 << (idx & 7)
+                        count += 1
+    assert count == 384, f"Expected 384 OOD combos, got {count}"
     return mask
 
 
@@ -223,11 +262,11 @@ def is_ood_from_mask(ood_mask: Sequence[int], prompt_idx: int) -> bool:
 
 
 def build_default_ood_showcase() -> Tuple[List[int], List[int]]:
-    idxs = [encode_prompt_idx(s, m, w) for s, m, w in DEFAULT_OOD_SHOWCASE_TRIPLES]
-    for s, m, w in DEFAULT_OOD_SHOWCASE_TRIPLES:
-        assert is_ood_triple(s, m, w), f"Showcase triple {(s, m, w)} is not OOD!"
-    showcase = idxs + [0xFF] * (16 - len(idxs))
-    seeds = [0] * 16
+    idxs = [encode_prompt_idx(s, e, f, a) for s, e, f, a in DEFAULT_OOD_SHOWCASE_QUADS]
+    for s, e, f, a in DEFAULT_OOD_SHOWCASE_QUADS:
+        assert is_ood_quad(s, e, f, a), f"Showcase quad {(s, e, f, a)} is not OOD!"
+    showcase = idxs + [0xFFFF] * (OOD_SHOWCASE_LEN - len(idxs))
+    seeds = [0] * OOD_SHOWCASE_LEN
     return showcase, seeds
 
 
@@ -282,7 +321,7 @@ def build_tanh_lut() -> List[int]:
     return [int(round(127.0 * math.tanh((u - 128) / 32.0))) for u in range(256)]
 
 
-def build_exp_lut(temp: float = 0.72) -> List[int]:
+def build_exp_lut(temp: float = 0.65) -> List[int]:
     denom = 16.0 * temp
     lut = [int(round(31.0 * math.exp(-d / denom))) for d in range(256)]
     lut[0] = 31
@@ -299,7 +338,7 @@ DX_Q6, DY_Q6 = build_dir_luts()
 
 
 def build_palettes() -> List[List[int]]:
-    """Build 4 curated 16-color SNES BGR555 STYLE palettes (CGRAM 0..15)."""
+    """Build 8 curated 16-color SNES BGR555 ELEMENT palettes (CGRAM 0..15)."""
     shared_hud = [
         0x1041,  # 0: #080A10 dark outer screen backdrop
         0x7FFF,  # 1: #F8F8F8 HUD white
@@ -311,66 +350,126 @@ def build_palettes() -> List[List[int]]:
     ]
 
     # Each entry: (sky_PAL7, [COL_0..COL_7]) in RGB888
-    # Semantic roles:
-    #   COL_0 = primary light/body, COL_1 = shaded structural, COL_2 = hero accent A,
-    #   COL_3 = luminous gold/sun/moon/stars, COL_4 = nature/emerald/energy,
-    #   COL_5 = vivid cyan/highlight B, COL_6 = vivid blossom/flame/pink C,
-    #   COL_7 = deep wood/bark/shadow
+    # Universal semantic color roles across all 8 elements:
+    #   COL_0: primary bright / snow / ivory / starlight
+    #   COL_1: secondary structural mid-tone
+    #   COL_2: primary elemental hero accent
+    #   COL_3: luminous glow / gold / diamond frost / solar core
+    #   COL_4: energy / nature / flame orange / tron cyan / emerald / pulsar cyan
+    #   COL_5: secondary vivid accent / sky / ember amber / matrix green
+    #   COL_6: tertiary warm detail / frost pink / magma scarlet / orchid
+    #   COL_7: deep shadow / contrast / obsidian / bark / fjord cobalt
     themes = [
         # 0: CLASSIC — 16-bit SNES Storybook
         (
             (20, 32, 68),
             [
-                (240, 240, 232),  # COL_0: ivory white / limestone
-                (128, 144, 176),  # COL_1: cool slate stone / steel
+                (240, 240, 232),  # COL_0: ivory white
+                (128, 144, 176),  # COL_1: cool slate stone
                 (232, 88, 64),    # COL_2: vermilion crimson-ginger
                 (248, 216, 64),   # COL_3: warm golden yellow
                 (56, 192, 88),    # COL_4: lush emerald green
                 (56, 200, 240),   # COL_5: bright sky cyan
                 (240, 104, 168),  # COL_6: blossom rose pink
-                (144, 88, 48),    # COL_7: warm oak wood / bark
+                (144, 88, 48),    # COL_7: warm oak wood
             ],
         ),
-        # 1: NEON — Synthwave Cyber-Arcade
+        # 1: ICE — Glacial Frost / Snow Crystal
         (
-            (12, 8, 32),
-            [
-                (248, 248, 255),  # COL_0: laser white
-                (120, 72, 232),   # COL_1: electric indigo-violet
-                (248, 48, 168),   # COL_2: hot neon magenta
-                (248, 240, 56),   # COL_3: acid laser yellow
-                (40, 248, 144),   # COL_4: hyper mint-neon green
-                (32, 240, 248),   # COL_5: electric tron cyan
-                (248, 104, 48),   # COL_6: synthwave sunset orange
-                (72, 40, 144),    # COL_7: deep ultraviolet shadow
-            ],
-        ),
-        # 2: GOLD — Royal Baroque / Ancient Gilded
-        (
-            (32, 16, 24),
-            [
-                (248, 240, 208),  # COL_0: warm alabaster cream
-                (184, 136, 64),   # COL_1: burnished bronze
-                (216, 56, 56),    # COL_2: royal ruby crimson
-                (248, 216, 72),   # COL_3: radiant 24k gold
-                (120, 184, 72),   # COL_4: imperial jade-olive
-                (248, 160, 48),   # COL_5: glowing amber flame
-                (248, 128, 128),  # COL_6: rose-gold coral
-                (112, 64, 40),    # COL_7: dark mahogany
-            ],
-        ),
-        # 3: ICE — Arctic Aurora / Crystal Frost
-        (
-            (8, 28, 48),
+            (8, 24, 48),
             [
                 (240, 248, 255),  # COL_0: glacier snow white
-                (128, 176, 224),  # COL_1: frosted glacier blue
-                (88, 216, 248),   # COL_2: crystal ice cyan
-                (184, 248, 248),  # COL_3: shimmering diamond frost
-                (64, 224, 184),   # COL_4: northern aurora teal
-                (160, 136, 248),  # COL_5: polar periwinkle violet
-                (232, 144, 224),  # COL_6: aurora frost pink
-                (48, 88, 144),    # COL_7: deep glacial cobalt
+                (120, 176, 232),  # COL_1: frosted glacier blue
+                (72, 224, 248),   # COL_2: crystal ice cyan
+                (192, 248, 255),  # COL_3: diamond frost glint
+                (64, 232, 192),   # COL_4: arctic aurora teal
+                (144, 152, 248),  # COL_5: polar periwinkle
+                (224, 152, 232),  # COL_6: aurora frost pink
+                (40, 80, 144),    # COL_7: deep fjord cobalt
+            ],
+        ),
+        # 2: FIRE — Volcanic Obsidian & Molten Flame
+        (
+            (28, 8, 12),
+            [
+                (248, 240, 200),  # COL_0: incandescent ash-gold
+                (104, 60, 68),    # COL_1: charred volcanic basalt
+                (232, 48, 40),    # COL_2: molten lava crimson
+                (248, 224, 56),   # COL_3: blazing solar gold
+                (248, 128, 32),   # COL_4: roaring flame orange
+                (248, 176, 48),   # COL_5: glowing ember amber
+                (248, 88, 72),    # COL_6: magma scarlet
+                (56, 32, 40),     # COL_7: dark obsidian charcoal
+            ],
+        ),
+        # 3: CYBER — Neon Mecha & Circuit Grid
+        (
+            (8, 8, 28),
+            [
+                (240, 248, 255),  # COL_0: laser white
+                (72, 80, 144),    # COL_1: cyber gunmetal steel
+                (248, 40, 168),   # COL_2: hot neon magenta
+                (248, 240, 56),   # COL_3: acid laser yellow
+                (24, 240, 248),   # COL_4: electric tron cyan
+                (48, 248, 136),   # COL_5: hyper matrix green
+                (248, 112, 48),   # COL_6: synthwave orange
+                (40, 36, 96),     # COL_7: midnight circuit navy
+            ],
+        ),
+        # 4: FLORAL — Living Botanical Blossom
+        (
+            (12, 36, 36),
+            [
+                (248, 244, 224),  # COL_0: petal cream ivory
+                (112, 176, 120),  # COL_1: soft botanical sage
+                (248, 96, 160),   # COL_2: vibrant rose blossom
+                (248, 216, 64),   # COL_3: sunny pollen gold
+                (48, 200, 88),    # COL_4: lush leaf emerald
+                (112, 208, 248),  # COL_5: morning dew sky
+                (248, 136, 96),   # COL_6: hibiscus coral-peach
+                (128, 80, 48),    # COL_7: rich garden bark
+            ],
+        ),
+        # 5: ROYAL — Imperial Gold & Gemstone Filigree
+        (
+            (28, 12, 32),
+            [
+                (248, 240, 216),  # COL_0: marble alabaster
+                (136, 72, 200),   # COL_1: imperial velvet purple
+                (224, 48, 72),    # COL_2: crown ruby crimson
+                (248, 208, 56),   # COL_3: radiant 24k gold
+                (56, 192, 112),   # COL_4: regal emerald
+                (72, 160, 248),   # COL_5: royal sapphire
+                (248, 152, 56),   # COL_6: gilded amber
+                (128, 88, 48),    # COL_7: burnished bronze
+            ],
+        ),
+        # 6: SPOOKY — Haunted Gothic Twilight
+        (
+            (16, 8, 24),
+            [
+                (232, 232, 216),  # COL_0: ghostly bone ivory
+                (96, 72, 128),    # COL_1: gothic stone purple
+                (216, 40, 72),    # COL_2: blood crimson
+                (152, 248, 64),   # COL_3: eerie ectoplasm lime
+                (64, 224, 152),   # COL_4: spectral mint glow
+                (168, 112, 248),  # COL_5: moonlit amethyst
+                (248, 128, 32),   # COL_6: jack-o-lantern orange
+                (56, 44, 72),     # COL_7: abyssal charcoal
+            ],
+        ),
+        # 7: COSMIC — Celestial Nebula & Starlight
+        (
+            (8, 8, 28),
+            [
+                (248, 248, 255),  # COL_0: starlight white
+                (96, 64, 184),    # COL_1: deep nebula indigo
+                (232, 72, 208),   # COL_2: supernova magenta
+                (248, 224, 88),   # COL_3: celestial starlight gold
+                (48, 224, 248),   # COL_4: pulsar cyan
+                (88, 144, 248),   # COL_5: aurora cosmic blue
+                (248, 128, 168),  # COL_6: nebula orchid pink
+                (48, 32, 104),    # COL_7: deep void purple
             ],
         ),
     ]
@@ -383,12 +482,12 @@ def build_palettes() -> List[List[int]]:
             pal.append(rgb888_to_bgr555(r, g, b))
         assert len(pal) == 16
         palettes.append(pal)
-    assert len(palettes) == N_STYLES
+    assert len(palettes) == N_ELEMENTS
     return palettes
 
 
 # =============================================================================
-# Engine B: Bit-Exact Turtle / Vector Drawing VM
+# Engine B: Bit-Exact 56-Opcode Turtle / Vector Drawing VM (with MIRROR_X)
 # =============================================================================
 
 @dataclass
@@ -400,6 +499,7 @@ class VMResult:
     final_ang: int
     final_col: int
     final_sp: int
+    final_mirror_x: int
     oob_plots: int         # count of clipped out-of-bounds pixels
     drawn_pixels: int      # non-background pixels in final fb
 
@@ -407,14 +507,20 @@ class VMResult:
         return hashlib.sha256(bytes(self.fb)).hexdigest()
 
 
-def _plot_clipped(fb: bytearray, x: int, y: int, col: int, oob: List[int]) -> None:
+def _plot_raw(fb: bytearray, x: int, y: int, col: int, oob: List[int]) -> None:
     if 0 <= x < CANVAS_W and 0 <= y < CANVAS_H:
         fb[y * CANVAS_W + x] = col
     else:
         oob[0] += 1
 
 
-def _hline(fb: bytearray, x0: int, x1: int, y: int, col: int, oob: List[int]) -> None:
+def _plot_clipped(fb: bytearray, x: int, y: int, col: int, oob: List[int], mirror_x: int) -> None:
+    _plot_raw(fb, x, y, col, oob)
+    if mirror_x:
+        _plot_raw(fb, CANVAS_W - x, y, col, oob)
+
+
+def _hline_raw(fb: bytearray, x0: int, x1: int, y: int, col: int, oob: List[int]) -> None:
     if y < 0 or y >= CANVAS_H or x0 > x1:
         if x0 <= x1:
             oob[0] += (x1 - x0 + 1)
@@ -429,7 +535,15 @@ def _hline(fb: bytearray, x0: int, x1: int, y: int, col: int, oob: List[int]) ->
     fb[row_off + xa : row_off + xb + 1] = bytes([col]) * (xb - xa + 1)
 
 
-def _draw_line(fb: bytearray, x0: int, y0: int, x1: int, y1: int, col: int, oob: List[int]) -> None:
+def _hline(fb: bytearray, x0: int, x1: int, y: int, col: int, oob: List[int], mirror_x: int) -> None:
+    _hline_raw(fb, x0, x1, y, col, oob)
+    if mirror_x:
+        _hline_raw(fb, CANVAS_W - x1, CANVAS_W - x0, y, col, oob)
+
+
+def _draw_line(
+    fb: bytearray, x0: int, y0: int, x1: int, y1: int, col: int, oob: List[int], mirror_x: int
+) -> None:
     dx = abs(x1 - x0)
     sx = 1 if x0 < x1 else -1
     dy = -abs(y1 - y0)
@@ -437,7 +551,7 @@ def _draw_line(fb: bytearray, x0: int, y0: int, x1: int, y1: int, col: int, oob:
     err = dx + dy
     x, y = x0, y0
     while True:
-        _plot_clipped(fb, x, y, col, oob)
+        _plot_clipped(fb, x, y, col, oob, mirror_x)
         if x == x1 and y == y1:
             break
         e2 = err << 1
@@ -449,19 +563,19 @@ def _draw_line(fb: bytearray, x0: int, y0: int, x1: int, y1: int, col: int, oob:
             y += sy
 
 
-def _draw_circ(fb: bytearray, cx: int, cy: int, r: int, col: int, oob: List[int]) -> None:
+def _draw_circ(fb: bytearray, cx: int, cy: int, r: int, col: int, oob: List[int], mirror_x: int) -> None:
     x = r
     y = 0
     d = 1 - r
     while x >= y:
-        _plot_clipped(fb, cx + x, cy + y, col, oob)
-        _plot_clipped(fb, cx - x, cy + y, col, oob)
-        _plot_clipped(fb, cx + x, cy - y, col, oob)
-        _plot_clipped(fb, cx - x, cy - y, col, oob)
-        _plot_clipped(fb, cx + y, cy + x, col, oob)
-        _plot_clipped(fb, cx - y, cy + x, col, oob)
-        _plot_clipped(fb, cx + y, cy - x, col, oob)
-        _plot_clipped(fb, cx - y, cy - x, col, oob)
+        _plot_clipped(fb, cx + x, cy + y, col, oob, mirror_x)
+        _plot_clipped(fb, cx - x, cy + y, col, oob, mirror_x)
+        _plot_clipped(fb, cx + x, cy - y, col, oob, mirror_x)
+        _plot_clipped(fb, cx - x, cy - y, col, oob, mirror_x)
+        _plot_clipped(fb, cx + y, cy + x, col, oob, mirror_x)
+        _plot_clipped(fb, cx - y, cy + x, col, oob, mirror_x)
+        _plot_clipped(fb, cx + y, cy - x, col, oob, mirror_x)
+        _plot_clipped(fb, cx - y, cy - x, col, oob, mirror_x)
         y += 1
         if d < 0:
             d += (y << 1) + 1
@@ -470,15 +584,15 @@ def _draw_circ(fb: bytearray, cx: int, cy: int, r: int, col: int, oob: List[int]
             d += ((y - x) << 1) + 1
 
 
-def _draw_disc(fb: bytearray, cx: int, cy: int, r: int, col: int, oob: List[int]) -> None:
+def _draw_disc(fb: bytearray, cx: int, cy: int, r: int, col: int, oob: List[int], mirror_x: int) -> None:
     x = r
     y = 0
     d = 1 - r
     while x >= y:
-        _hline(fb, cx - x, cx + x, cy + y, col, oob)
-        _hline(fb, cx - x, cx + x, cy - y, col, oob)
-        _hline(fb, cx - y, cx + y, cy + x, col, oob)
-        _hline(fb, cx - y, cx + y, cy - x, col, oob)
+        _hline(fb, cx - x, cx + x, cy + y, col, oob, mirror_x)
+        _hline(fb, cx - x, cx + x, cy - y, col, oob, mirror_x)
+        _hline(fb, cx - y, cx + y, cy + x, col, oob, mirror_x)
+        _hline(fb, cx - y, cx + y, cy - x, col, oob, mirror_x)
         y += 1
         if d < 0:
             d += (y << 1) + 1
@@ -487,18 +601,50 @@ def _draw_disc(fb: bytearray, cx: int, cy: int, r: int, col: int, oob: List[int]
             d += ((y - x) << 1) + 1
 
 
-def _draw_rect(fb: bytearray, cx: int, cy: int, w: int, h: int, col: int, oob: List[int]) -> None:
+def _draw_rect(
+    fb: bytearray, cx: int, cy: int, w: int, h: int, col: int, oob: List[int], mirror_x: int
+) -> None:
     x0 = cx - (w >> 1)
     x1 = x0 + w - 1
     y0 = cy - (h >> 1)
     for row in range(h):
-        _hline(fb, x0, x1, y0 + row, col, oob)
+        _hline(fb, x0, x1, y0 + row, col, oob, mirror_x)
 
 
-def _draw_tri(fb: bytearray, cx: int, cy: int, h: int, col: int, oob: List[int]) -> None:
+def _draw_tri(fb: bytearray, cx: int, cy: int, h: int, col: int, oob: List[int], mirror_x: int) -> None:
     y0 = cy - (h >> 1)
     for row in range(h):
-        _hline(fb, cx - row, cx + row, y0 + row, col, oob)
+        _hline(fb, cx - row, cx + row, y0 + row, col, oob, mirror_x)
+
+
+def _draw_inv_tri(fb: bytearray, cx: int, cy: int, h: int, col: int, oob: List[int], mirror_x: int) -> None:
+    y0 = cy - (h >> 1)
+    for row in range(h):
+        span = (h - 1) - row
+        _hline(fb, cx - span, cx + span, y0 + row, col, oob, mirror_x)
+
+
+def _draw_diam(fb: bytearray, cx: int, cy: int, r: int, col: int, oob: List[int], mirror_x: int) -> None:
+    for dy in range(-r, r + 1):
+        span = r - abs(dy)
+        _hline(fb, cx - span, cx + span, cy + dy, col, oob, mirror_x)
+
+
+def _draw_star8(fb: bytearray, cx: int, cy: int, col: int, oob: List[int], mirror_x: int) -> None:
+    _hline(fb, cx - 4, cx + 4, cy, col, oob, mirror_x)
+    for d in range(1, 5):
+        _plot_clipped(fb, cx, cy - d, col, oob, mirror_x)
+        _plot_clipped(fb, cx, cy + d, col, oob, mirror_x)
+    for d in (1, 2):
+        _plot_clipped(fb, cx - d, cy - d, col, oob, mirror_x)
+        _plot_clipped(fb, cx + d, cy - d, col, oob, mirror_x)
+        _plot_clipped(fb, cx - d, cy + d, col, oob, mirror_x)
+        _plot_clipped(fb, cx + d, cy + d, col, oob, mirror_x)
+
+
+def _draw_ring16(fb: bytearray, cx: int, cy: int, col: int, oob: List[int], mirror_x: int) -> None:
+    _draw_circ(fb, cx, cy, 16, col, oob, mirror_x)
+    _draw_circ(fb, cx, cy, 15, col, oob, mirror_x)
 
 
 def execute_turtle(
@@ -506,12 +652,13 @@ def execute_turtle(
     dx_lut: Sequence[int] = DX_Q6,
     dy_lut: Sequence[int] = DY_Q6,
 ) -> VMResult:
-    """Execute Turtle/Vector bytecode exactly per SPEC.md §3."""
+    """Execute 56-opcode Turtle/Vector bytecode exactly per SPEC.md §3."""
     fb = bytearray([CANVAS_CLEAR_IDX]) * (CANVAS_W * CANVAS_H)
     x_fp = HOME_X_FP
     y_fp = HOME_Y_FP
     ang = 0
     col_idx = 0
+    mirror_x = 0
     stack: List[Tuple[int, int, int, int]] = []
     loop_active = 0
     loop_start_pc = 0
@@ -534,7 +681,7 @@ def execute_turtle(
             y_fp = to_i16(y_fp + dist * dy_lut[ang])
             x1 = (x_fp + 32) >> 6
             y1 = (y_fp + 32) >> 6
-            _draw_line(fb, x0, y0, x1, y1, 8 + col_idx, oob)
+            _draw_line(fb, x0, y0, x1, y1, 8 + col_idx, oob, mirror_x)
         elif op <= 8:  # JMP_4..JMP_24
             dist = JMP_DISTS[op - 5]
             x_fp = to_i16(x_fp + dist * dx_lut[ang])
@@ -556,20 +703,20 @@ def execute_turtle(
         elif op <= 26:  # CIRC_6..CIRC_20
             cx = (x_fp + 32) >> 6
             cy = (y_fp + 32) >> 6
-            _draw_circ(fb, cx, cy, CIRC_RADII[op - 24], 8 + col_idx, oob)
+            _draw_circ(fb, cx, cy, CIRC_RADII[op - 24], 8 + col_idx, oob, mirror_x)
         elif op <= 29:  # DISC_4..DISC_14
             cx = (x_fp + 32) >> 6
             cy = (y_fp + 32) >> 6
-            _draw_disc(fb, cx, cy, DISC_RADII[op - 27], 8 + col_idx, oob)
+            _draw_disc(fb, cx, cy, DISC_RADII[op - 27], 8 + col_idx, oob, mirror_x)
         elif op <= 32:  # RECT_12..RECT_32
             cx = (x_fp + 32) >> 6
             cy = (y_fp + 32) >> 6
             w, h = RECT_DIMS[op - 30]
-            _draw_rect(fb, cx, cy, w, h, 8 + col_idx, oob)
+            _draw_rect(fb, cx, cy, w, h, 8 + col_idx, oob, mirror_x)
         elif op <= 34:  # TRI_14..TRI_24
             cx = (x_fp + 32) >> 6
             cy = (y_fp + 32) >> 6
-            _draw_tri(fb, cx, cy, TRI_HEIGHTS[op - 33], 8 + col_idx, oob)
+            _draw_tri(fb, cx, cy, TRI_HEIGHTS[op - 33], 8 + col_idx, oob, mirror_x)
         elif op <= 38:  # REP_4..REP_12
             if loop_active == 0:
                 loop_active = 1
@@ -588,6 +735,24 @@ def execute_turtle(
             break
         elif op == 49:  # NOP
             pass
+        elif op <= 51:  # DIAM_8 (50), DIAM_14 (51)
+            cx = (x_fp + 32) >> 6
+            cy = (y_fp + 32) >> 6
+            _draw_diam(fb, cx, cy, DIAM_RADII[op - 50], 8 + col_idx, oob, mirror_x)
+        elif op == 52:  # STAR_8
+            cx = (x_fp + 32) >> 6
+            cy = (y_fp + 32) >> 6
+            _draw_star8(fb, cx, cy, 8 + col_idx, oob, mirror_x)
+        elif op == 53:  # INV_TRI_14
+            cx = (x_fp + 32) >> 6
+            cy = (y_fp + 32) >> 6
+            _draw_inv_tri(fb, cx, cy, 8, 8 + col_idx, oob, mirror_x)
+        elif op == 54:  # MIRROR_X
+            mirror_x ^= 1
+        elif op == 55:  # RING_16
+            cx = (x_fp + 32) >> 6
+            cy = (y_fp + 32) >> 6
+            _draw_ring16(fb, cx, cy, 8 + col_idx, oob, mirror_x)
 
         pc = next_pc
 
@@ -600,6 +765,7 @@ def execute_turtle(
         final_ang=ang,
         final_col=col_idx,
         final_sp=len(stack),
+        final_mirror_x=mirror_x,
         oob_plots=oob[0],
         drawn_pixels=drawn,
     )
@@ -655,7 +821,7 @@ def fb_to_rgb_image(fb: bytes | bytearray, palette_bgr555: Sequence[int]) -> Ima
 
 
 # =============================================================================
-# Engine A: Pure-Integer 1.58-Bit MinGRU LLM + TRTL v2 Binary Format
+# Engine A: Pure-Integer 1.58-Bit MinGRU LLM + TRTL v3 Binary Format
 # =============================================================================
 
 @dataclass
@@ -744,13 +910,13 @@ class TRTLModel:
     exp_lut: List[int]
     dx_q6: List[int]
     dy_q6: List[int]
-    palettes: List[List[int]]     # [4][16] BGR555
-    ood_mask: List[int]           # [30] uint8 (240-bit LSB-first OOD bitmap)
-    ood_showcase: List[int]       # [16] uint8 prompt_idx, 0xFF-terminated
+    palettes: List[List[int]]     # [8][16] BGR555
+    ood_mask: List[int]           # [160] uint8 (1,280-bit LSB-first OOD bitmap)
+    ood_showcase: List[int]       # [16] uint16 prompt_idx, 0xFFFF-terminated
     ood_seeds: List[int]          # [16] uint8 recommended seeds
-    emb: List[List[int]]          # [70][96] int8
+    emb: List[List[int]]          # [82][96] int8
     layers: List[LayerBlocks]     # [3]
-    lm_head: TernaryBlock         # [50 x 96]
+    lm_head: TernaryBlock         # [56 x 96]
 
     def forward_layers(self, tok: int, h: List[List[int]]) -> List[int]:
         """Run the 3 MinGRU + ReLU FFN layers in-place on h; returns final x[96]."""
@@ -792,8 +958,10 @@ class TRTLModel:
     def pack(self) -> bytes:
         buf = bytearray(TOTAL_BYTES)
         # Header (64 B, crc16 zeroed first)
+        # 0x00..0x1F: <4s 12B 8H  (4 + 12 + 16 = 32 B)
+        # 0x20..0x2B: 4B 4H       (4 + 8 = 12 B -> ends at 0x2C, 20 B reserved zeros)
         struct.pack_into(
-            "<4sBBBBBBBBBBBBHHHHHHHHBBHHHH",
+            "<4sBBBBBBBBBBBBHHHHHHHHBBBBHHHH",
             buf,
             0,
             MAGIC,
@@ -803,7 +971,7 @@ class TRTLModel:
             D_FF,
             VOCAB_SIZE,
             M_OUT,
-            N_STYLES,
+            N_ELEMENTS,
             TOP_K,
             MIN_LEN,
             MAX_LEN,
@@ -817,8 +985,10 @@ class TRTLModel:
             TOTAL_BYTES,
             0,  # crc16 placeholder
             0,  # flags
-            N_MAIN,
-            N_WITH,
+            N_SUBJECTS,
+            N_FORMS,
+            N_ACCENTS,
+            0,  # pad
             MAX_VM_STEPS,
             OFF_OOD_MASK,
             OFF_OOD_SHOWCASE,
@@ -830,7 +1000,7 @@ class TRTLModel:
         buf[OFF_EXP : OFF_EXP + 256] = bytes(self.exp_lut)
         buf[OFF_DX_Q6 : OFF_DX_Q6 + 24] = bytes(x & 0xFF for x in self.dx_q6)
         buf[OFF_DY_Q6 : OFF_DY_Q6 + 24] = bytes(x & 0xFF for x in self.dy_q6)
-        # Palettes (4 x 16 uint16 LE = 128 B)
+        # Palettes (8 x 16 uint16 LE = 256 B)
         pos = OFF_PALETTES
         for pal in self.palettes:
             for c in pal:
@@ -838,26 +1008,27 @@ class TRTLModel:
                 pos += 2
         assert pos == OFF_OOD_MASK
         # OOD mask & showcase tables
-        assert len(self.ood_mask) == 30
-        assert len(self.ood_showcase) == 16
-        assert len(self.ood_seeds) == 16
-        buf[OFF_OOD_MASK : OFF_OOD_MASK + 30] = bytes(self.ood_mask)
-        buf[OFF_OOD_SHOWCASE : OFF_OOD_SHOWCASE + 16] = bytes(self.ood_showcase)
-        buf[OFF_OOD_SEEDS : OFF_OOD_SEEDS + 16] = bytes(self.ood_seeds)
-        # Embeddings (70 x 96 = 6,720 B, zero padded to 0x2000)
+        assert len(self.ood_mask) == OOD_MASK_BYTES
+        assert len(self.ood_showcase) == OOD_SHOWCASE_LEN
+        assert len(self.ood_seeds) == OOD_SHOWCASE_LEN
+        buf[OFF_OOD_MASK : OFF_OOD_MASK + OOD_MASK_BYTES] = bytes(self.ood_mask)
+        for i, p_idx in enumerate(self.ood_showcase):
+            struct.pack_into("<H", buf, OFF_OOD_SHOWCASE + 2 * i, p_idx & 0xFFFF)
+        buf[OFF_OOD_SEEDS : OFF_OOD_SEEDS + OOD_SHOWCASE_LEN] = bytes(self.ood_seeds)
+        # Embeddings (82 x 96 = 7,872 B, zero padded to 0x2500)
         pos = OFF_EMB
         for row in self.emb:
             buf[pos : pos + D_MODEL] = bytes(clamp_i8(v) & 0xFF for v in row)
             pos += D_MODEL
         assert pos == OFF_EMB + VOCAB_SIZE * D_MODEL <= OFF_LAYERS
-        # Layers (page-aligned at 0x2000)
+        # Layers (page-aligned at 0x2500)
         pos = OFF_LAYERS
         for layer in self.layers:
             packed = layer.pack()
             buf[pos : pos + len(packed)] = packed
             pos += len(packed)
         assert pos == OFF_LM_HEAD
-        # LM Head
+        # LM Head (56 x 96 = 1,402 B)
         lm_packed = self.lm_head.pack()
         buf[pos : pos + len(lm_packed)] = lm_packed
         pos += len(lm_packed)
@@ -872,14 +1043,14 @@ class TRTLModel:
     def unpack(cls, data: bytes) -> "TRTLModel":
         assert len(data) == TOTAL_BYTES, f"Expected {TOTAL_BYTES} B, got {len(data)} B"
         (
-            magic, ver, n_layers, d_model, d_ff, vocab, m_out, n_styles,
+            magic, ver, n_layers, d_model, d_ff, vocab, m_out, n_elements,
             top_k, min_len, max_len, cw, ch,
             off_luts, off_pal, off_emb, off_layers, off_lm, total_b, crc_stored, flags,
-            n_main, n_with, max_vm_steps, off_ood_mask, off_ood_show, off_ood_seeds,
-        ) = struct.unpack_from("<4sBBBBBBBBBBBBHHHHHHHHBBHHHH", data, 0)
+            n_subj, n_forms, n_accents, pad, max_vm_steps, off_ood_mask, off_ood_show, off_ood_seeds,
+        ) = struct.unpack_from("<4sBBBBBBBBBBBBHHHHHHHHBBBBHHHH", data, 0)
         assert magic == MAGIC and ver == VERSION
-        assert (n_layers, d_model, d_ff, vocab, m_out, n_styles, n_main, n_with) == (
-            N_LAYERS, D_MODEL, D_FF, VOCAB_SIZE, M_OUT, N_STYLES, N_MAIN, N_WITH
+        assert (n_layers, d_model, d_ff, vocab, m_out, n_elements, n_subj, n_forms, n_accents) == (
+            N_LAYERS, D_MODEL, D_FF, VOCAB_SIZE, M_OUT, N_ELEMENTS, N_SUBJECTS, N_FORMS, N_ACCENTS
         )
         assert (top_k, min_len, max_len, cw, ch, max_vm_steps) == (
             TOP_K, MIN_LEN, MAX_LEN, CANVAS_W, CANVAS_H, MAX_VM_STEPS
@@ -905,11 +1076,14 @@ class TRTLModel:
 
         palettes = [
             [struct.unpack_from("<H", data, OFF_PALETTES + (p * 16 + c) * 2)[0] for c in range(16)]
-            for p in range(N_STYLES)
+            for p in range(N_ELEMENTS)
         ]
-        ood_mask = list(data[OFF_OOD_MASK : OFF_OOD_MASK + 30])
-        ood_showcase = list(data[OFF_OOD_SHOWCASE : OFF_OOD_SHOWCASE + 16])
-        ood_seeds = list(data[OFF_OOD_SEEDS : OFF_OOD_SEEDS + 16])
+        ood_mask = list(data[OFF_OOD_MASK : OFF_OOD_MASK + OOD_MASK_BYTES])
+        ood_showcase = [
+            struct.unpack_from("<H", data, OFF_OOD_SHOWCASE + 2 * i)[0]
+            for i in range(OOD_SHOWCASE_LEN)
+        ]
+        ood_seeds = list(data[OFF_OOD_SEEDS : OFF_OOD_SEEDS + OOD_SHOWCASE_LEN])
         emb = [
             [struct.unpack_from("<b", data, OFF_EMB + r * D_MODEL + c)[0] for c in range(D_MODEL)]
             for r in range(VOCAB_SIZE)
@@ -941,26 +1115,28 @@ class TRTLModel:
 
 def generate_program(
     model: TRTLModel,
-    style_id: int,
-    main_id: int,
-    with_id: int,
+    subj_id: int,
+    elem_id: int,
+    form_id: int,
+    acc_id: int,
     seed_u16: int,
 ) -> Tuple[List[int], int, int]:
-    """Deterministic 3-token prefill + top-8 generation matching SPEC.md §5.
+    """Deterministic 4-token prefill + top-8 generation matching SPEC.md §5.
 
     Returns (prog_bytes, rng_after, state_crc16).
     """
-    prompt_idx = encode_prompt_idx(style_id, main_id, with_id)
+    prompt_idx = encode_prompt_idx(subj_id, elem_id, form_id, acc_id)
     h = [[0] * D_MODEL for _ in range(N_LAYERS)]
     rng = (seed_u16 ^ (((prompt_idx + 1) * 0x9E37) & 0xFFFF)) & 0xFFFF
     if rng == 0:
         rng = 0xACE1
 
-    # 2-step prefill on <STYLE> and <MAIN> (updates h, skips LM_HEAD/sampler)
-    model.forward_layers(STYLE_TOK_BASE + style_id, h)
-    model.forward_layers(MAIN_TOK_BASE + main_id, h)
+    # 3-step prefill on <SUBJECT>, <ELEMENT>, <FORM> (updates h, skips LM_HEAD/sampler)
+    model.forward_layers(SUBJ_TOK_BASE + subj_id, h)
+    model.forward_layers(ELEM_TOK_BASE + elem_id, h)
+    model.forward_layers(FORM_TOK_BASE + form_id, h)
 
-    tok = WITH_TOK_BASE + with_id
+    tok = ACC_TOK_BASE + acc_id
     prog: List[int] = []
 
     for step in range(MAX_LEN):
@@ -1016,15 +1192,15 @@ def generate_program(
 
 
 # =============================================================================
-# VM Unit Tests & Synthetic Model for Early GSU-2 Bring-Up
+# VM Unit Tests (covering ALL 56 opcodes incl. 50..55 + MIRROR_X!) & Synthetic
 # =============================================================================
 
 def build_vm_unit_tests() -> List[Dict[str, object]]:
-    """6 targeted VM unit tests covering every single opcode, edge case & clipping."""
+    """8 targeted VM unit tests covering every single opcode (0..55), MIRROR_X & clipping."""
     tests = [
         (
             "octants_and_turns",
-            0,  # CLASSIC palette
+            ELEM_ID["CLASSIC"],
             "COL_0 REP_8 PUSH FWD_32 POP TR_45 END_REP "
             "COL_2 TR_15 FWD_24 TR_30 FWD_16 TL_60 FWD_8 TL_90 FWD_4 "
             "COL_3 TL_15 FWD_16 TL_30 FWD_16 TL_45 FWD_16 TR_60 FWD_16 "
@@ -1032,15 +1208,40 @@ def build_vm_unit_tests() -> List[Dict[str, object]]:
         ),
         (
             "shapes_all_sizes",
-            1,  # NEON palette
+            ELEM_ID["CYBER"],
             "HOME COL_0 RECT_32 COL_2 TRI_24 JMP_24 TRI_14 "
             "HOME TR_90 JMP_24 COL_1 RECT_20 COL_5 DISC_8 "
             "HOME TL_90 JMP_24 COL_3 RECT_12 COL_4 DISC_4 "
             "HOME TR_90 TR_90 JMP_24 COL_6 DISC_14 COL_0 CIRC_20 CIRC_12 CIRC_6 HALT",
         ),
         (
+            "v3_new_opcodes_direct",
+            ELEM_ID["ICE"],
+            "HOME COL_1 DIAM_14 COL_3 RING_16 "
+            "PUSH TL_90 JMP_24 COL_2 DIAM_8 JMP_16 COL_0 STAR_8 POP "
+            "PUSH TR_90 JMP_24 COL_4 INV_TRI_14 JMP_16 COL_6 STAR_8 POP "
+            "PUSH JMP_24 COL_5 DIAM_8 POP "
+            "TR_90 TR_90 JMP_24 COL_2 INV_TRI_14 HALT",
+        ),
+        (
+            "v3_mirror_x_all_prims",
+            ELEM_ID["FIRE"],
+            "HOME COL_1 RECT_20 MIRROR_X "
+            "PUSH TL_90 JMP_16 COL_2 DIAM_14 TR_90 JMP_16 COL_3 TRI_14 JMP_8 COL_0 STAR_8 POP "
+            "PUSH TL_90 JMP_24 TR_45 COL_4 FWD_16 COL_5 INV_TRI_14 POP "
+            "PUSH TL_90 JMP_16 COL_6 CIRC_6 POP "
+            "MIRROR_X HOME COL_3 RING_16 HALT",
+        ),
+        (
+            "v3_mirror_clip_boundary",
+            ELEM_ID["COSMIC"],
+            "MIRROR_X HOME TL_90 JMP_24 JMP_24 JMP_24 COL_4 DIAM_14 COL_3 STAR_8 "
+            "JMP_8 COL_2 RECT_12 COL_0 FWD_16 "
+            "HOME TR_90 TR_90 JMP_24 JMP_24 COL_5 INV_TRI_14 MIRROR_X HALT",
+        ),
+        (
             "stack_and_edge_safety",
-            2,  # GOLD palette
+            ELEM_ID["ROYAL"],
             "HOME COL_0 PUSH FWD_16 PUSH TR_45 FWD_16 PUSH TR_45 FWD_16 "
             "PUSH TR_45 FWD_16 PUSH FWD_8 COL_2 DISC_4 "
             "POP COL_3 DISC_4 POP COL_4 DISC_4 POP COL_5 DISC_4 POP COL_6 DISC_4 "
@@ -1048,35 +1249,31 @@ def build_vm_unit_tests() -> List[Dict[str, object]]:
         ),
         (
             "loops_and_clipping",
-            3,  # ICE palette
+            ELEM_ID["SPOOKY"],
             "HOME COL_0 REP_12 PUSH FWD_32 FWD_32 FWD_24 CIRC_6 POP TR_30 END_REP "
             "HOME COL_1 REP_6 PUSH REP_4 FWD_16 END_REP POP TR_60 END_REP "
             "END_REP COL_2 DISC_8 HALT",
         ),
         (
-            "castle_ring_preview",
-            2,  # GOLD palette
-            "COL_0 RECT_32 PUSH TL_90 JMP_16 COL_1 RECT_12 TR_90 JMP_8 COL_2 TRI_14 POP "
-            "PUSH TR_90 JMP_16 COL_1 RECT_12 TL_90 JMP_8 COL_2 TRI_14 POP "
-            "JMP_16 COL_2 TRI_24 HOME COL_3 REP_12 PUSH JMP_24 JMP_24 DISC_4 POP TR_30 END_REP HALT",
-        ),
-        (
-            "compound_64_step_cap",
-            1,  # NEON palette
-            "TL_90 JMP_24 JMP_16 TR_90 COL_2 DISC_14 "
-            "HOME TR_90 JMP_24 JMP_16 TL_90 COL_5 REP_12 PUSH FWD_16 CIRC_6 POP TR_30 END_REP HALT",
+            "ice_cat_preview",
+            ELEM_ID["ICE"],
+            "COL_0 DISC_14 JMP_16 COL_1 DIAM_14 COL_0 DISC_8 "
+            "MIRROR_X PUSH TL_90 JMP_8 TR_90 JMP_8 COL_2 DIAM_8 JMP_4 COL_3 STAR_8 POP "
+            "PUSH TL_90 JMP_8 COL_4 DIAM_8 POP "
+            "PUSH TL_90 JMP_16 COL_3 FWD_16 POP "
+            "MIRROR_X HOME TR_90 TR_90 JMP_16 COL_2 INV_TRI_14 HALT",
         ),
     ]
 
     out: List[Dict[str, object]] = []
-    for name, style_id, asm in tests:
+    for name, elem_id, asm in tests:
         prog = assemble(asm)
         res = execute_turtle(prog)
         out.append(
             {
                 "name": name,
-                "style_id": style_id,
-                "style": STYLE_NAMES[style_id],
+                "elem_id": elem_id,
+                "element": ELEMENT_NAMES[elem_id],
                 "prog_len": len(prog),
                 "prog_bytes": prog,
                 "prog_asm": disassemble(prog),
@@ -1086,6 +1283,7 @@ def build_vm_unit_tests() -> List[Dict[str, object]]:
                 "final_ang": res.final_ang,
                 "final_col": res.final_col,
                 "final_sp": res.final_sp,
+                "final_mirror_x": res.final_mirror_x,
                 "drawn_pixels": res.drawn_pixels,
                 "fb_sha256": res.fb_sha256(),
             }
@@ -1094,7 +1292,7 @@ def build_vm_unit_tests() -> List[Dict[str, object]]:
 
 
 def make_synthetic_model(seed: int = 1337) -> TRTLModel:
-    """Deterministic random-weight TRTL v2 model for early GSU-2 verification."""
+    """Deterministic random-weight TRTL v3 model for early GSU-2 verification."""
     rng = random.Random(seed)
 
     def rand_block(rows: int, cols: int, mult_q15: int) -> TernaryBlock:
@@ -1119,7 +1317,7 @@ def make_synthetic_model(seed: int = 1337) -> TRTLModel:
     return TRTLModel(
         sigmoid_lut=build_sigmoid_lut(),
         tanh_lut=build_tanh_lut(),
-        exp_lut=build_exp_lut(0.72),
+        exp_lut=build_exp_lut(0.65),
         dx_q6=list(DX_Q6),
         dy_q6=list(DY_Q6),
         palettes=build_palettes(),
@@ -1136,11 +1334,11 @@ def export_golden(
     model: TRTLModel,
     bin_path: Path,
     manifest_path: Path,
-    cases: Sequence[Tuple[int, int, int, int]] | None = None,
+    cases: Sequence[Tuple[int, int, int, int, int]] | None = None,
 ) -> Dict[str, object]:
-    """Pack TRTL v2 binary, verify round-trip unpack, and export golden manifest."""
+    """Pack TRTL v3 binary, verify round-trip unpack, and export golden manifest."""
     if cases is None:
-        cases = [(s, m, w, 0) for s, m, w in DEFAULT_OOD_SHOWCASE_TRIPLES[:8]]
+        cases = [(s, e, f, a, 0) for s, e, f, a in DEFAULT_OOD_SHOWCASE_QUADS[:8]]
 
     raw = model.pack()
     bin_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1153,21 +1351,23 @@ def export_golden(
     assert reloaded.pack() == raw
 
     golden_prompts: List[Dict[str, object]] = []
-    for style_id, main_id, with_id, seed_u16 in cases:
-        prompt_idx = encode_prompt_idx(style_id, main_id, with_id)
-        prog, rng_after, state_crc = generate_program(reloaded, style_id, main_id, with_id, seed_u16)
+    for subj_id, elem_id, form_id, acc_id, seed_u16 in cases:
+        prompt_idx = encode_prompt_idx(subj_id, elem_id, form_id, acc_id)
+        prog, rng_after, state_crc = generate_program(reloaded, subj_id, elem_id, form_id, acc_id, seed_u16)
         res = execute_turtle(prog, reloaded.dx_q6, reloaded.dy_q6)
         valid, reason = check_bytecode_structure(prog)
         golden_prompts.append(
             {
-                "style_id": style_id,
-                "main_id": main_id,
-                "with_id": with_id,
+                "subj_id": subj_id,
+                "elem_id": elem_id,
+                "form_id": form_id,
+                "acc_id": acc_id,
                 "prompt_idx": prompt_idx,
-                "style": STYLE_NAMES[style_id],
-                "main": MAIN_NAMES[main_id],
-                "with": WITH_NAMES[with_id],
-                "label": format_prompt_label(style_id, main_id, with_id),
+                "subject": SUBJECT_NAMES[subj_id],
+                "element": ELEMENT_NAMES[elem_id],
+                "form": FORM_NAMES[form_id],
+                "accent": ACCENT_NAMES[acc_id],
+                "label": format_prompt_label(subj_id, elem_id, form_id, acc_id),
                 "is_ood": is_ood_from_mask(reloaded.ood_mask, prompt_idx),
                 "seed": seed_u16,
                 "prog_len": len(prog),
@@ -1183,13 +1383,14 @@ def export_golden(
                 "final_ang": res.final_ang,
                 "final_col": res.final_col,
                 "final_sp": res.final_sp,
+                "final_mirror_x": res.final_mirror_x,
                 "drawn_pixels": res.drawn_pixels,
                 "fb_sha256": res.fb_sha256(),
             }
         )
 
     manifest = {
-        "spec": "TRTL v2",
+        "spec": "TRTL v3",
         "bin_file": bin_path.name,
         "total_bytes": len(raw),
         "crc16": crc16,
@@ -1200,6 +1401,7 @@ def export_golden(
         "canvas_clear_idx": CANVAS_CLEAR_IDX,
         "max_len": MAX_LEN,
         "max_vm_steps": MAX_VM_STEPS,
+        "n_combos": N_COMBOS,
         "ood_count": sum(bin(b).count("1") for b in reloaded.ood_mask),
         "ood_showcase": reloaded.ood_showcase,
         "ood_seeds": reloaded.ood_seeds,
@@ -1212,7 +1414,7 @@ def export_golden(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="TRTL v2 reference & synthetic fixture generator")
+    ap = argparse.ArgumentParser(description="TRTL v3 reference & synthetic fixture generator")
     ap.add_argument("--emit-synthetic", action="store_true", help="Write out/synthetic_turtle.bin & out/synthetic_golden.json")
     ap.add_argument("--out-dir", type=Path, default=Path(__file__).resolve().parent / "out")
     args = ap.parse_args()
@@ -1226,7 +1428,7 @@ def main() -> None:
         print(f"Wrote {manifest_path} ({len(m['prompts'])} OOD prompts, {len(m['vm_unit_tests'])} VM unit tests)")
         for item in m["prompts"]:
             print(
-                f"  {item['label']:24s} idx={item['prompt_idx']:3d} ood={item['is_ood']} "
+                f"  {item['label']:32s} idx={item['prompt_idx']:4d} ood={item['is_ood']} "
                 f"s={item['seed']} len={item['prog_len']:2d} steps={item['vm_steps']:3d} "
                 f"px={item['drawn_pixels']:5d} sha={item['fb_sha256'][:12]}"
             )

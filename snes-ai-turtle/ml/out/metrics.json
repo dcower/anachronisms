@@ -1,16 +1,22 @@
 {
-  "spec": "TRTL v2",
-  "total_bytes": 45474,
-  "crc16_hex": "0xCC72",
-  "n_params": 151266,
-  "fp32_id_val_loss": 0.2187,
-  "qat_best_id_val_loss": 0.2174,
-  "qat_best_id_ppl": 1.243,
-  "selected_temp": 0.35,
-  "train_seconds": 1660.4,
-  "ood_valid_pct": 98.75,
-  "ood_visual_comp_pct": 82.08,
-  "ood_semantic_comp_pct": 68.75,
+  "spec": "TRTL v3",
+  "total_bytes": 46904,
+  "crc16_hex": "0xDC5F",
+  "n_params": 153000,
+  "fp32_id_val_loss": 0.043,
+  "qat_best_id_val_loss": 0.0407,
+  "qat_best_id_ppl": 1.042,
+  "selected_temp": 0.58,
+  "train_seconds": 727.8,
+  "ood_valid_pct": 90.89,
+  "ood_visual_pct": 89.32,
+  "ood_fusion_all4_pct": 62.24,
+  "ood_slot_pct": {
+    "subj": 64.58,
+    "elem": 86.2,
+    "form": 87.24,
+    "acc": 88.54
+  },
   "id_valid_pct": 100.0,
-  "id_semantic_comp_pct": 100.0
+  "id_fusion_all4_pct": 100.0
 }
