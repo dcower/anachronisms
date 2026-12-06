@@ -1438,7 +1438,31 @@ a:hover {
     display: none;
   }
   .nav-links {
-    gap: 12px;
+    gap: 8px;
+  }
+  .nav-links a:not(.nav-pill) {
+    display: none;
+  }
+  .stage-toolbar {
+    padding: 10px 12px;
+  }
+  .segmented {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .seg-btn {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+  }
+  .vmu-column,
+  .xray-column {
+    padding: 16px 12px;
+  }
+  .vmu-shell {
+    max-width: 100%;
+  }
+  .quick-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .wram-banks,
   .topk-grid,
@@ -1451,5 +1475,11 @@ a:hover {
   }
   .stage-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stage-sample {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .stage-txt {
+    overflow-wrap: anywhere;
   }
 }
