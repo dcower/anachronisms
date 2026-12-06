@@ -13,6 +13,7 @@ import {
   bgr555ToRgb,
 } from "./pcfx.js";
 import { createExplainer } from "./explainer.js";
+import { createCatCodeTour } from "./code_tour.js";
 
 // Authentic 21.47 MHz SuperFX GSU-2 timing (~17.4 s total: ~2.0 s global + 8 x 1.925 s strips)
 const SUPERFX_GLOBAL_MS = 2000;
@@ -48,6 +49,7 @@ const state = {
 };
 
 const explainer = createExplainer();
+const codeTour = createCatCodeTour(document.getElementById("code-tour-root"));
 
 const el = {
   canvas: document.getElementById("gsu-canvas"),
@@ -224,6 +226,7 @@ function generateCat() {
     updateStatsUI();
     inspectCgramSwatch(state.selectedSwatch);
     explainer.updateCat(session);
+    codeTour.updateCat(session);
     scheduleNextAutoCat();
     return;
   }
@@ -243,6 +246,7 @@ function generateCat() {
   redrawScreen();
   updateStatsUI();
   explainer.updateCat(session);
+  codeTour.updateCat(session);
 
   const startMs = performance.now();
   state.hudTickTimer = setInterval(() => {
@@ -505,11 +509,37 @@ function wireControls() {
   });
 }
 
+function setupArchTabs() {
+  const tabs = Array.from(document.querySelectorAll("[data-arch-tab]"));
+  const panelVisual = document.getElementById("arch-panel-visual");
+  const panelAsm = document.getElementById("arch-panel-assembly");
+  if (!tabs.length || !panelVisual || !panelAsm) return;
+
+  const activate = (which) => {
+    const isAsm = which === "assembly";
+    tabs.forEach((btn) => {
+      const on = btn.dataset.archTab === which;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", String(on));
+    });
+    panelVisual.hidden = isAsm;
+    panelVisual.classList.toggle("is-active", !isAsm);
+    panelAsm.hidden = !isAsm;
+    panelAsm.classList.toggle("is-active", isAsm);
+    codeTour.setVisible(isAsm);
+  };
+
+  tabs.forEach((btn) => {
+    btn.addEventListener("click", () => activate(btn.dataset.archTab));
+  });
+}
+
 // ---- Boot ----
 
 async function boot() {
   buildCoatBar();
   wireControls();
+  setupArchTabs();
   syncControlsUI();
 
   try {
@@ -532,6 +562,7 @@ async function boot() {
 
     buildCgramPalette();
     explainer.init(state.model);
+    codeTour.init(state.model);
     el.loadingOverlay.classList.add("hidden");
 
     generateCat();

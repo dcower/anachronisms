@@ -1,7 +1,7 @@
 /**
- * Bit-exact pure-integer SNES SuperFX (GSU-2) StyleConvNeXt-R3GAN engine (`PCFX` v1).
+ * Pure-integer SNES SuperFX (GSU-2) StyleConvNeXt generator engine.
  * Ports `snes-persian-gen/ml/ref_infer.py` and `snes-persian-gen/rom/src/main.asm` HUD
- * to browser/Node JS with zero floating-point math during inference.
+ * to browser JS with zero floating-point math during inference.
  */
 
 export const COAT_NAMES = [
@@ -22,7 +22,7 @@ export const COAT_HUD_STRINGS = [
   "CALICO/TABBY",
 ];
 
-// ---- Binary Parser (`PCFX` v1) ----
+// ---- Binary Weights Parser ----
 
 function readPWLayer(view, bytes, off) {
   const cIn = view.getUint16(off, true);
@@ -150,13 +150,13 @@ export function parsePcfx(input) {
     bytes[2] !== 0x46 ||
     bytes[3] !== 0x58
   ) {
-    throw new Error("Invalid PCFX magic header");
+    throw new Error("Invalid weights file header");
   }
 
   const version = view.getUint16(4, true);
   const flags = view.getUint16(6, true);
   if (version !== 1) {
-    throw new Error(`Unsupported PCFX version: ${version}`);
+    throw new Error(`Unsupported weights version: ${version}`);
   }
 
   const zDim = bytes[8];
@@ -174,7 +174,7 @@ export function parsePcfx(input) {
   const weightsOffset = view.getUint32(36, true);
   const totalBytes = view.getUint32(40, true);
   if (totalBytes !== bytes.byteLength) {
-    throw new Error(`PCFX length mismatch: header ${totalBytes} != ${bytes.byteLength}`);
+    throw new Error(`Weights length mismatch: header ${totalBytes} != ${bytes.byteLength}`);
   }
 
   // LUT section
@@ -628,7 +628,7 @@ export function rgbToMode3Strip(rawRgb, h, w, yLo, model) {
 
 /**
  * Compute exact overlap strip-tiling bounds & SRAM footprint for strip 0..7.
- * Matches `snes-persian-gen/ml/SPEC.md` Section 3 bit-for-bit.
+ * Matches `snes-persian-gen/ml/SPEC.md` Section 3.
  */
 export function getStripGeometry(strip) {
   const y64Lo = strip * 8;
@@ -689,7 +689,7 @@ export function getStripGeometry(strip) {
 /**
  * Prepare a streaming cat generation session:
  *  - Runs global stages 0 (4x4), 1 (8x8), 2 (16x16) and up_proj[3] (16x16x32) once.
- *  - Call `runStrip(0..7)` incrementally to stream 8-row strips bit-identically to SuperFX.
+ *  - Call `runStrip(0..7)` incrementally to stream 8-row strips just like SuperFX.
  */
 export function prepareCatSession(model, seedU16, coatId) {
   const { zU8, wI8, styles } = mapAndPrecomputeStyles(model, seedU16, coatId);
@@ -820,7 +820,7 @@ export function prepareCatSession(model, seedU16, coatId) {
   };
 }
 
-/** Run full 8-strip inference synchronously (bit-exact with `ref_infer.py`). */
+/** Run full 8-strip inference synchronously. */
 export function inferStriped(model, seedU16, coatId) {
   const session = prepareCatSession(model, seedU16, coatId);
   for (let strip = 0; strip < 8; strip++) {
