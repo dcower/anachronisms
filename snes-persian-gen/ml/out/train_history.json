@@ -1,0 +1,32 @@
+[
+  {
+    "stage": "Stage1-Pretrain",
+    "step": 1400,
+    "total_steps": 1400,
+    "kimg": 89.6,
+    "l1": 0.2128,
+    "vgg": 1.0523,
+    "mmd": 0.0305,
+    "elapsed_sec": 304.5
+  },
+  {
+    "stage": "Stage2-PersianVGG",
+    "step": 2600,
+    "total_steps": 2600,
+    "kimg": 166.4,
+    "l1": 0.1511,
+    "vgg": 0.8543,
+    "mmd": 0.0215,
+    "elapsed_sec": 564.2
+  },
+  {
+    "stage": "Stage3-QAT",
+    "step": 1200,
+    "total_steps": 1200,
+    "kimg": 76.8,
+    "l1": 0.1564,
+    "vgg": 0.882,
+    "mmd": 0.0187,
+    "elapsed_sec": 325.7
+  }
+]

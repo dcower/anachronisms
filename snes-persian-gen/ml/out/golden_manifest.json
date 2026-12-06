@@ -1,0 +1,84 @@
+{
+  "spec": "PCFX v1",
+  "bin_file": "persian_snes.bin",
+  "bin_bytes": 264520,
+  "bin_sha256": "16459c37e74f2e7e5d6157a1915cbf050cb482216c264032e0c8d4314ef5fa67",
+  "width": 64,
+  "height": 64,
+  "trunc_psi": 0.78,
+  "trunc_psi_q15": 25559,
+  "golden": [
+    {
+      "seed": 1,
+      "coat_id": 0,
+      "coat_name": "ANY",
+      "fb_sha256": "93a64439a28296b098b33c305688304534d761e927f2c4358b483acecc28dfc6",
+      "raw_rgb_sha256": "4258e205dace937c7466b5eca4211885ece5b653400e95893a93b8255c47a5cb",
+      "unique_palette_indices": 80,
+      "png": "golden_s1_c0.png"
+    },
+    {
+      "seed": 64,
+      "coat_id": 1,
+      "coat_name": "WHITE",
+      "fb_sha256": "e8223b5b80cb7dff250df78d6f2a103708f0ae975e550adec542e123fb3ea054",
+      "raw_rgb_sha256": "dc9dd68e657cd270d2a616552ce99478e61aea863139e101b041d5525af2570b",
+      "unique_palette_indices": 70,
+      "png": "golden_s64_c1.png"
+    },
+    {
+      "seed": 777,
+      "coat_id": 2,
+      "coat_name": "GINGER",
+      "fb_sha256": "001f43f577d5c8bcabb077d59a518c478ea5f4df7576ae959c5885b6c4da6a50",
+      "raw_rgb_sha256": "de254574f1378499575117e17eb84655974ca79f416b5fe884b06258dbb9bc1a",
+      "unique_palette_indices": 101,
+      "png": "golden_s777_c2.png"
+    },
+    {
+      "seed": 2026,
+      "coat_id": 3,
+      "coat_name": "SILVER",
+      "fb_sha256": "0c3fb9ee7a99dffea86eb5d51929befe1e8da1ddf61b15cfcd914e367cff2b44",
+      "raw_rgb_sha256": "807ecee92924af6c142199e10d755d9c158102798f435b75ae4b9f3394fc6e08",
+      "unique_palette_indices": 74,
+      "png": "golden_s2026_c3.png"
+    },
+    {
+      "seed": 1337,
+      "coat_id": 4,
+      "coat_name": "BLACK",
+      "fb_sha256": "7f5b3c22801d93e573c9583078a7bd6db94c4c55e149879fb2ee424375799a14",
+      "raw_rgb_sha256": "349efaf3045f45eda4287d3cdaf054d113244debfed469a2001302f25a607a82",
+      "unique_palette_indices": 32,
+      "png": "golden_s1337_c4.png"
+    },
+    {
+      "seed": 19,
+      "coat_id": 5,
+      "coat_name": "CALICO",
+      "fb_sha256": "9c782f4b418eea0fba0526b43be66ee39f0c0aac82ad725edb31b93dc9e26aad",
+      "raw_rgb_sha256": "53759c48a0fd8470242b259d5d888aaa9c2aa60cbcccb002e4e32acf13939fef",
+      "unique_palette_indices": 79,
+      "png": "golden_s19_c5.png"
+    },
+    {
+      "seed": 314,
+      "coat_id": 0,
+      "coat_name": "ANY",
+      "fb_sha256": "d04f8cd40487344a4bb4d6b7ed68669d53007a37671f883dabcc71a094d46e4c",
+      "raw_rgb_sha256": "895f3b52f2ec343f92d4a54cd29402f971d332f2e45b03efad2f7b668c195cd5",
+      "unique_palette_indices": 84,
+      "png": "golden_s314_c0.png"
+    },
+    {
+      "seed": 256,
+      "coat_id": 2,
+      "coat_name": "GINGER",
+      "fb_sha256": "d0bb014d6eecf2710a03c705b1311fbe52f29929ebac190f71d5be304cbf67ee",
+      "raw_rgb_sha256": "b0c8157883c89464e2ddfae9f4be1cf000aab612653570bb3c9c2c59083b1153",
+      "unique_palette_indices": 81,
+      "png": "golden_s256_c2.png"
+    }
+  ]
+}
