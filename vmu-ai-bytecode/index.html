@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VMU CODE — 512-Byte Dreamcast AI Shader &amp; Piezo Bytebeat Coder</title>
+  <meta name="description" content="A 1998 Sega Dreamcast VMU binary where a 1.58-bit MinGRU writes executable bytecode straight into 512 bytes of RAM, then runs it as live 48x32 Bayer shaders and piezo Bytebeat audio." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M14.2 14.4c0-1.6 1.4-2.8 3-2.5 2.4.4 3.7 3 3.1 5.4-.9 3.6-4.9 5.5-8.5 4.3-4.9-1.6-7.2-7.1-5.4-11.9C8.6 3.9 15.4 1.3 21.1 3.7c3.6 1.5 5.9 5 6.2 8.9' fill='none' stroke='%23E85D22' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <svg class="brand-spiral" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14.2 14.4c0-1.6 1.4-2.8 3-2.5 2.4.4 3.7 3 3.1 5.4-.9 3.6-4.9 5.5-8.5 4.3-4.9-1.6-7.2-7.1-5.4-11.9C8.6 3.9 15.4 1.3 21.1 3.7c3.6 1.5 5.9 5 6.2 8.9"
+                fill="none" stroke="#E85D22" stroke-width="2.7" stroke-linecap="round" />
+        </svg>
+        <span>VMU CODE</span>
+        <span class="brand-sub">512-Byte AI Shader &amp; Piezo Synth</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#samples">Presets</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#downloads">ROM</a>
+        <a class="nav-pill" href="../vmu-ssm-512b/">r/VMU &rarr;</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Intro -->
+    <section class="wrap hero-intro">
+      <div class="eyebrow">1998 Sega Dreamcast VMU &middot; Sanyo LC8670</div>
+      <h1>An AI that writes its own shaders and chiptunes in 512 bytes of RAM.</h1>
+      <p class="hero-lead">
+        This is a real 32 KB Dreamcast memory card binary (<code>vmu_bytecode.vms</code>) booting on an
+        emulated Sanyo LC8670 right in your browser. Press <strong>A</strong> and a 3-layer MinGRU neural net
+        streams a fresh 9–16 byte program straight into RAM—then an 8-bit stack VM immediately runs it to
+        animate 48&times;32 Bayer halftones and play matching square-wave Bytebeat tones on the VMU's piezo buzzer.
+      </p>
+      <div class="hero-stats">
+        <span><strong>486 / 512 B</strong> RAM active</span>
+        <span><strong>9–16 B</strong> AI-written bytecode</span>
+        <span><strong>32 KB</strong> Flash ROM</span>
+        <span><strong>48&times;32</strong> Bayer LCD + Piezo</span>
+      </div>
+    </section>
+
+    <!-- Interactive VMU + Live 512-Byte WRAM X-Ray -->
+    <section class="wrap stage-section" id="live-vmu-stage">
+      <div class="stage-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">Clock</span>
+          <div class="segmented" role="group" aria-label="CPU clock speed">
+            <button type="button" class="seg-btn" data-speed="600khz" title="Battery clock (~15 s/opcode)">600 kHz</button>
+            <button type="button" class="seg-btn" data-speed="6mhz" title="Docked controller clock (~3.5 FPS live shader)">6 MHz</button>
+            <button type="button" class="seg-btn is-active" data-speed="turbo" title="Fast codegen + 12 FPS live shader & Bytebeat">Turbo</button>
+          </div>
+          <span class="toolbar-note" id="speed-note">fast codegen + 12 FPS VM</span>
+        </div>
+
+        <div class="toolbar-group toolbar-group-right">
+          <div class="segmented" role="group" aria-label="VMU shell finish">
+            <button type="button" class="seg-btn is-active" data-shell="pearl">Pearl</button>
+            <button type="button" class="seg-btn" data-shell="smoke">Smoke</button>
+          </div>
+          <button type="button" class="audio-btn" id="btn-audio-toggle" aria-pressed="true" title="Toggle live piezo Bytebeat audio">
+            <span class="audio-dot"></span>
+            <span class="audio-label">Piezo ON</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-grid">
+        <!-- Left: Tactile Dreamcast VMU Shell -->
+        <div class="vmu-column">
+          <div class="vmu-shell" id="vmu-shell" data-theme="pearl">
+            <div class="vmu-connector" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+
+            <div class="vmu-brand-row">
+              <span class="vmu-wordmark">VISUAL MEMORY</span>
+              <span class="vmu-status-pill" id="vmu-live-status" data-state="busy">Booting…</span>
+            </div>
+
+            <!-- 48x32 Reflective Olive LCD + Hardware Icons -->
+            <div class="vmu-bezel">
+              <div class="vmu-lcd-glass">
+                <canvas id="vmu-lcd-canvas" width="240" height="160" aria-label="48 by 32 monochrome Dreamcast VMU LCD"></canvas>
+                <div class="vmu-hw-icons" aria-label="Hardware status icons">
+                  <div class="hw-icon" id="icon-file">
+                    <svg viewBox="0 0 12 12"><rect x="2" y="1.5" width="8" height="9" rx="1"/></svg>
+                    <span>FILE</span>
+                  </div>
+                  <div class="hw-icon" id="icon-game">
+                    <svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2"/></svg>
+                    <span>GAME</span>
+                  </div>
+                  <div class="hw-icon" id="icon-clock">
+                    <svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2"/><path d="M6 3.5V6l1.8 1.2"/></svg>
+                    <span>CLK</span>
+                  </div>
+                  <div class="hw-icon" id="icon-flash">
+                    <svg viewBox="0 0 12 12"><path d="M6.8 1.2L2.8 6.6h3l-.6 4.2 4-5.4h-3z"/></svg>
+                    <span>FLSH</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tactile Controls -->
+            <div class="vmu-deck">
+              <div class="dpad" role="group" aria-label="D-pad">
+                <button type="button" class="dpad-btn dpad-up" id="btn-up" title="Up: Toggle Shader vs Disassembled Bytecode" aria-label="Up (Shader / Code view)">&#9650;</button>
+                <button type="button" class="dpad-btn dpad-down" id="btn-down" title="Down: Mute / unmute Piezo Bytebeat" aria-label="Down (Toggle sound)">&#9660;</button>
+                <button type="button" class="dpad-btn dpad-left" id="btn-left" title="Left: Previous seed" aria-label="Left (Previous seed)">&#9664;</button>
+                <button type="button" class="dpad-btn dpad-right" id="btn-right" title="Right: Next seed" aria-label="Right (Next seed)">&#9654;</button>
+                <div class="dpad-center" aria-hidden="true"></div>
+              </div>
+
+              <div class="ab-cluster" role="group" aria-label="Action buttons">
+                <button type="button" class="round-btn btn-a-pos" id="btn-a" title="A: Generate new bytecode shader">A</button>
+                <button type="button" class="round-btn btn-b-pos" id="btn-b" title="B: Cycle vibe (PLASMA, RADAR, WAVES, MATRIX)">B</button>
+              </div>
+            </div>
+
+            <div class="pill-row">
+              <button type="button" class="pill-wrap" id="btn-sleep" title="Reset VMU" aria-label="Sleep / Reset">
+                <span class="pill-btn" aria-hidden="true"></span>
+                <span class="pill-label">SLEEP</span>
+              </button>
+              <button type="button" class="pill-wrap" id="btn-mode" title="MODE: Boot splash" aria-label="Mode / Boot splash">
+                <span class="pill-btn" aria-hidden="true"></span>
+                <span class="pill-label">MODE</span>
+              </button>
+            </div>
+
+            <div class="vmu-footer-mark">SEGA &middot; HKT-7000</div>
+          </div>
+
+          <!-- Directly tappable status chips (Vibe / Seed / View / Sound) -->
+          <div class="vmu-live-strip" role="group" aria-label="Tap to control VMU">
+            <button type="button" class="state-chip" id="chip-vibe" title="Tap to cycle vibe (B)">
+              <span class="chip-top"><span>Vibe</span><em class="chip-key">B</em></span>
+              <strong id="st-vibe">PLASMA</strong>
+            </button>
+            <button type="button" class="state-chip" id="chip-seed" title="Tap for next seed (Right)">
+              <span class="chip-top"><span>Seed</span><em class="chip-key">&#9654;</em></span>
+              <strong id="st-seed">0x0001</strong>
+            </button>
+            <button type="button" class="state-chip" id="chip-view" title="Tap to toggle Shader / Disasm Code (Up)">
+              <span class="chip-top"><span>View</span><em class="chip-key">&#9650;</em></span>
+              <strong id="st-view">SPLASH</strong>
+            </button>
+            <button type="button" class="state-chip" id="chip-sound" title="Tap to mute or unmute Piezo Bytebeat (Down)">
+              <span class="chip-top"><span>Sound</span><em class="chip-key">&#9660;</em></span>
+              <strong id="st-sound">ON</strong>
+            </button>
+          </div>
+
+          <div class="kbd-legend">
+            <kbd>A</kbd> generate &middot; <kbd>B</kbd> vibe &middot;
+            <kbd>&uarr;</kbd> code view &middot; <kbd>&darr;</kbd> sound &middot;
+            <kbd>&larr;</kbd><kbd>&rarr;</kbd> seed &middot; <kbd>M</kbd> splash
+          </div>
+        </div>
+
+        <!-- Right: Live 512-Byte WRAM X-Ray + PROG_BUF + VM_STK + Top-8 Monitor -->
+        <div class="xray-column">
+          <div class="xray-head">
+            <h2>Live 512-Byte RAM X-Ray</h2>
+            <div class="rom-meta-line" id="rom-header-meta">Loading ROM…</div>
+          </div>
+
+          <div class="wram-banks">
+            <div class="bank-card">
+              <div class="bank-title">
+                <strong>Bank 0</strong>
+                <span>$00–$FF &middot; PROG_BUF, VM_STK, layer 3</span>
+              </div>
+              <canvas id="wram-bank0" class="bank-canvas" width="255" height="255" aria-label="WRAM Bank 0 live memory map"></canvas>
+            </div>
+            <div class="bank-card">
+              <div class="bank-title">
+                <strong>Bank 1</strong>
+                <span>$00–$FF &middot; layers 1–2, x, FFN tmp</span>
+              </div>
+              <canvas id="wram-bank1" class="bank-canvas" width="255" height="255" aria-label="WRAM Bank 1 live memory map"></canvas>
+            </div>
+          </div>
+
+          <div class="wram-legend">
+            <span class="leg-item"><i class="leg-swatch" style="background:#E85D22"></i>Hidden state (192 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#2B6CB0"></i>Activation x (64 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#0D9488"></i>FFN scratch (48 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#15803D"></i>PROG_BUF (16 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#BE185D"></i>VM_STK (6 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#B45309"></i>Top-8 (16 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#7C3AED"></i>Stack (24 B)</span>
+          </div>
+
+          <div class="wram-inspect-bar" id="wram-inspect-bar">
+            <span class="xray-hint">Hover or tap any byte to inspect its address &amp; value</span>
+          </div>
+
+          <!-- Live PROG_BUF ($A0..$AF) Bytecode Strip -->
+          <div class="prog-panel">
+            <div class="prog-head">
+              <h3>Live Generated Bytecode (<code>PROG_BUF</code>)</h3>
+              <span id="prog-buf-meta">$A0–$AF &middot; waiting for A</span>
+            </div>
+            <div class="prog-grid" id="prog-buf-grid"></div>
+          </div>
+
+          <!-- Live Stack-VM & Piezo Bytebeat Telemetry -->
+          <div class="vm-piezo-strip" id="vm-piezo-strip"></div>
+
+          <div class="telemetry-grid">
+            <div class="tel-cell"><span>CPU Cycles</span><strong id="tel-cycles">0</strong></div>
+            <div class="tel-cell"><span>HW Multiplies</span><strong id="tel-mul">0</strong></div>
+            <div class="tel-cell"><span>Flash Reads</span><strong id="tel-ldc">0</strong></div>
+            <div class="tel-cell"><span>RAM Touched</span><strong id="tel-wram">0 / 512 B</strong></div>
+            <div class="tel-cell"><span>Program Counter</span><strong id="tel-pc">$0000</strong></div>
+            <div class="tel-cell"><span>Engine Stage</span><strong id="tel-stage">Boot Splash</strong></div>
+          </div>
+
+          <div class="topk-panel">
+            <div class="topk-head">
+              <h3>Next-Opcode Candidates</h3>
+              <span>Top 8 in Bank 0 ($40–$4F)</span>
+            </div>
+            <div class="topk-grid" id="topk-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Curated Shader Presets -->
+    <section class="wrap content-section" id="samples">
+      <div class="section-head">
+        <div>
+          <h2>AI-Written Shader Presets</h2>
+          <p class="section-sub">
+            Tap any program to load its vibe and seed straight into the VMU—watch the neural net stream
+            every opcode into Bank 0, then hear and see the Stack-VM bring it to life.
+          </p>
+        </div>
+      </div>
+      <div class="seeds-grid" id="sample-shaders-grid"></div>
+    </section>
+
+    <!-- Architecture: Visual Pipeline | Inside the Assembly -->
+    <section class="wrap content-section" id="architecture">
+      <div class="section-head">
+        <div>
+          <h2>How is this even possible?</h2>
+          <p class="section-sub">
+            Fitting a code-generating language model, an 8-bit virtual machine, an ordered halftone renderer,
+            and a square-wave synth inside 512 bytes of 1998 RAM means every single byte pulls double duty.
+          </p>
+        </div>
+      </div>
+
+      <div class="arch-tabs-bar">
+        <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+          <button type="button" class="arch-tab is-active" id="tab-arch-visual" data-arch-tab="visual" role="tab" aria-selected="true" aria-controls="arch-panel-visual">
+            Visual Pipeline
+          </button>
+          <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
+            Inside the Assembly
+          </button>
+        </div>
+      </div>
+
+      <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+        <div class="vexp-stack" id="visual-explainer"></div>
+      </div>
+
+      <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+        <div id="code-tour-root"></div>
+      </div>
+    </section>
+
+    <!-- Captures & ROM Downloads -->
+    <section class="wrap content-section" id="downloads">
+      <div class="section-head">
+        <div>
+          <h2>Captures &amp; ROM</h2>
+          <p class="section-sub">
+            Recorded straight from the assembled binary, plus the standalone <code>.vms</code> image if you
+            want to flash it onto a real Dreamcast VMU or run it in an emulator.
+          </p>
+        </div>
+      </div>
+
+      <div class="captures-grid">
+        <figure class="gif-card" style="margin:0">
+          <img src="./rom/out/gifs/vmu_bytecode_demo.gif" alt="Boot splash followed by live AI bytecode writing, animated shaders, and disassembled bytecode view on the VMU LCD" />
+          <figcaption class="gif-caption">Boot splash, live opcode streaming, animated shaders, and code inspection.</figcaption>
+        </figure>
+        <figure class="gif-card" style="margin:0">
+          <img src="./rom/out/screenshots/vmu_bytecode_4vibe_grid.png" alt="Four AI-generated bytecode shaders across Plasma, Radar, Waves, and Matrix vibes on the VMU LCD" />
+          <figcaption class="gif-caption">All four vibes—Plasma, Radar, Waves, and Matrix—rendered with 4&times;4 Bayer halftones.</figcaption>
+        </figure>
+      </div>
+
+      <div class="download-bar">
+        <div>
+          <h3>Download the Dreamcast Binary</h3>
+          <p>Drop <code>vmu_bytecode.vms</code> onto a real VMU, ElysianVMU, or any LC8670 emulator.</p>
+        </div>
+        <div class="dl-actions">
+          <a class="btn-dl is-primary" href="./rom/out/vmu_bytecode.vms" download="vmu_bytecode.vms">Download vmu_bytecode.vms (32 KB)</a>
+          <a class="btn-dl" href="./ml/out/vmu_bytecode_llm.bin" download="vmu_bytecode_llm.bin">Model Weights (23 KB)</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-inner">
+        <div>VMU CODE — Sanyo LC8670 1.58-bit MinGRU + Stack-VM + Piezo Bytebeat in 486 B of RAM.</div>
+        <div class="footer-links">
+          <a href="../vmu-ssm-512b/">r/VMU Headline LLM</a>
+          <a href="./rom/vmu_bytecode.asm">Read LC8670 Assembly</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent non-commercial research &amp; hobby project. Not affiliated with, endorsed by, or sponsored by SEGA Corporation.
+        Sega, Dreamcast, and Visual Memory Unit (VMU) are trademarks or registered trademarks of SEGA Corporation.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
