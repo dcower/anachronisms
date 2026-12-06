@@ -48,6 +48,11 @@ lorom
 !PEND_COAT   = $34      ; 60Hz NMI-accumulated target coat (0..5)
 !AUTO_DIRTY  = $36      ; 1 = START toggled AUTO_MODE, redraw status row
 !HUD_ROW_BUF = $0380    ; 64-byte (32-tile) staging buffer in WRAM for BG2 HUD DMA
+!CAT_PAL12   = $03C0    ; 24-byte copy of Cat CGRAM 4..15 for HDMA viewport restore
+!HDMA_CH1    = $0400    ; 64B WRAM HDMA table for CGRAM 4..6 (Channel 1)
+!HDMA_CH2    = $0440    ; 64B WRAM HDMA table for CGRAM 7..9 (Channel 2)
+!HDMA_CH3    = $0480    ; 64B WRAM HDMA table for CGRAM 10..12 (Channel 3)
+!HDMA_CH4    = $04C0    ; 64B WRAM HDMA table for CGRAM 13..15 (Channel 4)
 
 ; ---- SNES SuperFX LoROM Header ($00:FFB0..$00:FFFF) ----
 org $00FFB0
@@ -195,7 +200,7 @@ Reset:
     lda #$01
     sta $420B
 
-    ; Upload BG2 4bpp HUD font + frame + progress tiles (4480 B = 140 tiles) -> VRAM $6000
+    ; Upload BG2 4bpp HUD font + 1993 SuperFX chrome & SNES button tiles (8192 B = 256 tiles) -> VRAM $6000
     rep #$20
     lda #$6000
     sta $2116
@@ -203,7 +208,7 @@ Reset:
     sta $4300
     lda #HudFontData
     sta $4302
-    lda #4480
+    lda #8192
     sta $4305
     sep #$20
     lda #$00                 ; HudFontData is in Bank $00
@@ -275,17 +280,24 @@ Reset:
     stz !AUTO_EXPORT
     stz !RESTART_REQ
 
+    ; Build & arm 4-channel WRAM CGRAM HDMA ($7E:0400..$04FF -> Channels 1..4)
+    ; Swaps CGRAM 4..15 to full 16-color HUD on Header (y=3..42) & Footer (y=179..223)
+    ; while preserving 100% bit-exact Cat CGRAM 0..255 on Viewport (y=45..176)!
+    jsr InitAndBuildHdma
+
     jsr BuildHeaderRow
     jsr DmaHeaderRow
     jsr BuildStatusRow
     jsr DmaStatusRow
 
-    ; Enable NMI + Auto-Joypad Read ($4200 = $81) and turn screen ON immediately!
+    ; Enable NMI + Auto-Joypad Read ($4200 = $81), WRAM CGRAM HDMA ($420C = $1E), and screen ON!
     sep #$20
     lda #$81
     sta $4200
     jsr WaitVBlank
     sep #$20
+    lda #$1E
+    sta $420C
     lda #$0F
     sta $2100
 
@@ -557,7 +569,83 @@ WaitVBlank:
     rts
 
 ; ============================================================================
-; DrawStaticHud: Crisp Centered 128x128 Frame, Title Banner & Controls
+; InitAndBuildHdma: Build 4 WRAM HDMA tables ($7E:0400..$04FF) & configure
+; Channels 1..4 to swap CGRAM 4..15 to 16-color HUD outside Viewport y=48..175!
+; ============================================================================
+InitAndBuildHdma:
+    ; Copy Cat CGRAM 4..15 (24 bytes at $41:$8008..$801F) -> WRAM !CAT_PAL12
+    sep #$20
+    rep #$10
+    ldx #$0000
+.cp_catpal:
+    lda $418008,x
+    sta !CAT_PAL12,x
+    inx
+    cpx.w #24
+    bne .cp_catpal
+
+    ; Configure HDMA Channels 1..4 (Mode $03 -> $2121/$2122 from WRAM Bank $7E)
+    lda #$03
+    sta $4310 : sta $4320 : sta $4330 : sta $4340
+    lda #$21
+    sta $4311 : sta $4321 : sta $4331 : sta $4341
+    lda #$7E
+    sta $4314 : sta $4324 : sta $4334 : sta $4344
+    rep #$20
+    lda.w #!HDMA_CH1 : sta $4312
+    lda.w #!HDMA_CH2 : sta $4322
+    lda.w #!HDMA_CH3 : sta $4332
+    lda.w #!HDMA_CH4 : sta $4342
+
+    ; Build Channels 1..4 tables (51 bytes each)
+    rep #$30
+    ldx #$0000
+    ldy.w #!HDMA_CH1
+    lda #$0004
+    sta !TMP0
+.hch_lp:
+    phy
+    sep #$20
+    ; Header Zone (y=3..42): load HUD c+0 (1), c+1 (1), c+2 (40)
+    lda #1  : sta $0000,y : lda !TMP0 : sta $0001,y : sta $0002,y
+    lda HudHdmaPal+0,x : sta $0003,y : lda HudHdmaPal+1,x : sta $0004,y
+    lda #1  : sta $0005,y : lda !TMP0 : inc a : sta $0006,y : sta $0007,y
+    lda HudHdmaPal+2,x : sta $0008,y : lda HudHdmaPal+3,x : sta $0009,y
+    lda #40 : sta $000A,y : lda !TMP0 : inc a : inc a : sta $000B,y : sta $000C,y
+    lda HudHdmaPal+4,x : sta $000D,y : lda HudHdmaPal+5,x : sta $000E,y
+
+    ; Viewport Zone (y=45..176): restore exact Cat CGRAM c+0 (1), c+1 (1), c+2 (127+5)
+    lda #1  : sta $000F,y : lda !TMP0 : sta $0010,y : sta $0011,y
+    lda !CAT_PAL12+0,x : sta $0012,y : lda !CAT_PAL12+1,x : sta $0013,y
+    lda #1  : sta $0014,y : lda !TMP0 : inc a : sta $0015,y : sta $0016,y
+    lda !CAT_PAL12+2,x : sta $0017,y : lda !CAT_PAL12+3,x : sta $0018,y
+    lda #127 : sta $0019,y : lda !TMP0 : inc a : inc a : sta $001A,y : sta $001B,y
+    lda !CAT_PAL12+4,x : sta $001C,y : lda !CAT_PAL12+5,x : sta $001D,y
+    lda #5  : sta $001E,y : lda !TMP0 : inc a : inc a : sta $001F,y : sta $0020,y
+    lda !CAT_PAL12+4,x : sta $0021,y : lda !CAT_PAL12+5,x : sta $0022,y
+
+    ; Footer Zone (y=179..223): load HUD c+0 (1), c+1 (1), c+2 (1) + terminator
+    lda #1  : sta $0023,y : lda !TMP0 : sta $0024,y : sta $0025,y
+    lda HudHdmaPal+0,x : sta $0026,y : lda HudHdmaPal+1,x : sta $0027,y
+    lda #1  : sta $0028,y : lda !TMP0 : inc a : sta $0029,y : sta $002A,y
+    lda HudHdmaPal+2,x : sta $002B,y : lda HudHdmaPal+3,x : sta $002C,y
+    lda #1  : sta $002D,y : lda !TMP0 : inc a : inc a : sta $002E,y : sta $002F,y
+    lda HudHdmaPal+4,x : sta $0030,y : lda HudHdmaPal+5,x : sta $0031,y
+    lda #0  : sta $0032,y
+
+    rep #$20
+    ply
+    tya : clc : adc #$0040 : tay
+    txa : clc : adc #$0006 : tax
+    lda !TMP0 : clc : adc #$0003 : sta !TMP0
+    cmp #$0010
+    bcs .hch_done
+    jmp .hch_lp
+.hch_done:
+    rts
+
+; ============================================================================
+; DrawStaticHud: Sleek 1993 Argonaut/Nintendo SuperFX Retail Console UI
 ; ============================================================================
 DrawStaticHud:
     sep #$20
@@ -565,139 +653,238 @@ DrawStaticHud:
     sta $2115
     rep #$20
 
-    ; Row 2 ($7400 + 2*32 + 1 = $7441): Cat emblem + gold title + cat emblem
-    lda #$7441
+    ; ---- Header Panel Top Bevel (Row 1: $7420..$743F) ----
+    lda #$7420
+    jsr DrawPanelTopBevel
+
+    ; ---- Header Row 2 ($7440..$745F): [CAT]  SUPER FX2 <> PERSIAN CAT GEN  [CAT] ----
+    lda #$7440
     sta $2116
-    lda #$208B               ; tile 139: gold cat face emblem!
+    lda #$20D6               ; col 0: panel left cap
     sta $2118
-    lda #$7443
-    ldx #HudBannerStr : jsr WriteStaticStrGold
-    lda #$745E
-    sta $2116
-    lda #$208B
+    lda #$20E7               ; col 1: 4bpp multi-color Persian cat emblem
+    sta $2118
+    lda #$2040               ; col 2: panel fill
+    sta $2118
+    lda #$2040               ; col 3: panel fill
+    sta $2118
+    ldx #HudBrandA : jsr StreamStrGold   ; cols 4..12: "SUPER FX2" (9)
+    lda #$20DC               ; col 13: gold diamond separator
+    sta $2118
+    ldx #HudBrandB : jsr StreamStrGold   ; cols 14..28: "PERSIAN CAT GEN" (15)
+    lda #$2040               ; col 29: panel fill
+    sta $2118
+    lda #$20E7               ; col 30: 4bpp multi-color Persian cat emblem
+    sta $2118
+    lda #$20D7               ; col 31: panel right cap
     sta $2118
 
-    ; Top frame rail at row 5, cols 7..24 ($7400 + 5*32 + 7 = $74A7)
+    ; ---- Header Panel Bottom Bevel (Row 4: $7480..$749F) ----
+    lda #$7480
+    jsr DrawPanelBotBevel
+
+    ; ---- CRT Viewport Top Bevel Frame (Row 5, cols 7..24: $74A7) ----
     lda #$74A7
     sta $2116
-    lda #$2084               ; top-left gold corner
+    lda #$20C4               ; col 7: top-left riveted gold/steel corner
     sta $2118
-    ldx.w #16
-    lda #$2080               ; top gray rail
-.top_bar:
-    sta $2118 : dex : bne .top_bar
-    lda #$2085               ; top-right gold corner
+    ldx.w #7
+    lda #$20C0               ; cols 8..14: top metallic bevel rail
+.top_l:
+    sta $2118 : dex : bne .top_l
+    lda #$20C8               ; col 15: top center hardware notch left
+    sta $2118
+    lda #$20C9               ; col 16: top center hardware notch right
+    sta $2118
+    ldx.w #7
+    lda #$20C0               ; cols 17..23: top metallic bevel rail
+.top_r:
+    sta $2118 : dex : bne .top_r
+    lda #$20C5               ; col 24: top-right riveted gold/steel corner
     sta $2118
 
-    ; Bottom frame rail at row 22, cols 7..24 ($7400 + 22*32 + 7 = $76C7)
+    ; ---- CRT Viewport Bottom Bevel Frame (Row 22, cols 7..24: $76C7) ----
     lda #$76C7
     sta $2116
-    lda #$2086               ; bottom-left gold corner
+    lda #$20C6               ; col 7: bottom-left riveted corner
     sta $2118
-    ldx.w #16
-    lda #$2081               ; bottom gray rail
-.bot_bar:
-    sta $2118 : dex : bne .bot_bar
-    lda #$2087               ; bottom-right gold corner
+    ldx.w #7
+    lda #$20C1               ; cols 8..14: bottom metallic bevel rail
+.bot_l:
+    sta $2118 : dex : bne .bot_l
+    lda #$20CA               ; col 15: bottom center hardware notch left
+    sta $2118
+    lda #$20CB               ; col 16: bottom center hardware notch right
+    sta $2118
+    ldx.w #7
+    lda #$20C1               ; cols 17..23: bottom metallic bevel rail
+.bot_r:
+    sta $2118 : dex : bne .bot_r
+    lda #$20C7               ; col 24: bottom-right riveted corner
     sta $2118
 
-    ; Side rails at rows 6..21, cols 7 and 24
+    ; ---- CRT Viewport Left & Right Bevel Rails (Rows 6..21, cols 7 and 24) ----
     ldy.w #6
 .side_lp:
     tya : asl : asl : asl : asl : asl
-    clc : adc #$7407
+    clc : adc #$7407         ; col 7
     sta $2116
-    lda #$2082
+    lda #$20C2
     sta $2118
     tya : asl : asl : asl : asl : asl
-    clc : adc #$7418
+    clc : adc #$7418         ; col 24
     sta $2116
-    lda #$2083
+    lda #$20C3
     sta $2118
     iny : cpy.w #22 : bne .side_lp
 
-    ; Subtle left margin hardware badges (cols 2..5)
-    lda #$7522 : ldx #HudL0 : jsr WriteStaticStrGold
-    lda #$7562 : ldx #HudL1 : jsr WriteStaticStrWhite
-    lda #$75A2 : ldx #HudL2 : jsr WriteStaticStrGold
-    lda #$75E2 : ldx #HudL3 : jsr WriteStaticStrWhite
+    ; ---- Clean Minimal Left Hardware Trim Rail (col 3, rows 9..18) ----
+    lda #$7523 : sta $2116 : lda #$20CC : sta $2118 ; row 9: top cap
+    ldy.w #10
+.ltrim_lp:
+    tya : asl : asl : asl : asl : asl : clc : adc #$7403 : sta $2116
+    lda #$20CD               ; sleek vertical steel rib (zero debug clutter!)
+    sta $2118
+    iny : cpy.w #18 : bne .ltrim_lp
+    lda #$7643 : sta $2116 : lda #$20CF : sta $2118 ; row 18: bottom cap
 
-    ; Subtle right margin architecture badges (cols 26..29)
-    lda #$753A : ldx #HudR0 : jsr WriteStaticStrGold
-    lda #$757A : ldx #HudR1 : jsr WriteStaticStrWhite
-    lda #$75BA : ldx #HudR2 : jsr WriteStaticStrGold
-    lda #$75FA : ldx #HudR3 : jsr WriteStaticStrWhite
+    ; ---- Right Live 8-Strip Vertical Progress Rail Caps (col 28, rows 9 & 18) ----
+    lda #$753C : sta $2116 : lda #$20CC : sta $2118 ; row 9: top cap
+    lda #$765C : sta $2116 : lda #$20CF : sta $2118 ; row 18: bottom cap
 
-    ; Controls legend at row 25, col 1 ($7400 + 25*32 + 1 = $7721)
-    lda #$7721
-    ldx #HudCtrlStr : jsr WriteStaticStrGold
+    ; ---- Footer Command Dock Top Bevel (Row 23: $76E0..$76FF) ----
+    lda #$76E0
+    jsr DrawPanelTopBevel
+
+    ; ---- Footer Row 25 ($7720..$773F): Iconified Colored SNES Button Controls ----
+    ; Centered in cols 2..29: [A]NEW CAT [L][R]COAT [D-PAD]SEED [ST]AUTO
+    lda #$7720
+    sta $2116
+    lda #$20D6               ; col 0: panel left cap
+    sta $2118
+    lda #$2040               ; col 1: panel fill
+    sta $2118
+    lda #$20DE               ; col 2: [A] emerald circle button
+    sta $2118
+    ldx #HudCtrlNew  : jsr StreamStrSilver ; cols 3..10: "NEW CAT "
+    lda #$20E1               ; col 11: [L] lavender shoulder cap
+    sta $2118
+    lda #$20E2               ; col 12: [R] lavender shoulder cap
+    sta $2118
+    ldx #HudCtrlCoat : jsr StreamStrSilver ; cols 13..17: "COAT "
+    lda #$20DD               ; col 18: [D-PAD] cross icon
+    sta $2118
+    ldx #HudCtrlSeed : jsr StreamStrSilver ; cols 19..23: "SEED "
+    lda #$20E5               ; col 24: [ST left]
+    sta $2118
+    lda #$20E6               ; col 25: [ST right]
+    sta $2118
+    ldx #HudCtrlAuto : jsr StreamStrSilver ; cols 26..29: "AUTO"
+    lda #$2040               ; col 30: panel fill
+    sta $2118
+    lda #$20D7               ; col 31: panel right cap
+    sta $2118
+
+    ; ---- Footer Command Dock Bottom Bevel (Row 26: $7740..$775F) ----
+    lda #$7740
+    jsr DrawPanelBotBevel
     rts
 
-WriteStaticStrGold:
+DrawPanelTopBevel:
     sta $2116
+    lda #$20D4 : sta $2118
+    ldx.w #30
+    lda #$20D3
+.ptb_lp:
+    sta $2118 : dex : bne .ptb_lp
+    lda #$20D5 : sta $2118
+    rts
+
+DrawPanelBotBevel:
+    sta $2116
+    lda #$20D9 : sta $2118
+    ldx.w #30
+    lda #$20D8
+.pbb_lp:
+    sta $2118 : dex : bne .pbb_lp
+    lda #$20DA : sta $2118
+    rts
+
+StreamStrGold:
     lda #$2040
-    bra WriteStaticStrCommon
-WriteStaticStrWhite:
-    sta $2116
-    lda #$2000
-WriteStaticStrCommon:
+    bra StreamStrCommon
+StreamStrSilver:
+    lda #$2080
+StreamStrCommon:
     sta !TMP0
-.ws_lp:
+.ss_lp:
     sep #$20
     lda $0000,x
-    beq .ws_done
+    beq .ss_done
     sec : sbc #$20
     rep #$20
     and #$003F
     ora !TMP0
     sta $2118
     inx
-    bra .ws_lp
-.ws_done:
+    bra .ss_lp
+.ss_done:
     rep #$20
     rts
 
 ; ============================================================================
-; BuildHeaderRow / DmaHeaderRow: Row 3 " COAT:WHITE/CREAM  SEED:00000 "
+; BuildHeaderRow / DmaHeaderRow: Row 3 on Dark Slate Panel
+;   "COAT:ANY PERSIAN  | SEED:00001"
 ; ============================================================================
 BuildHeaderRow:
     rep #$30
     ldx #$0000
 .clr_hr:
-    lda #$2000 : sta !HUD_ROW_BUF,x
+    lda #$2040 : sta !HUD_ROW_BUF,x ; solid dark slate panel fill (color 4)
     inx : inx : cpx.w #64 : bne .clr_hr
+    lda #$20D6 : sta !HUD_ROW_BUF+0  ; col 0: panel left cap
+    lda #$20D7 : sta !HUD_ROW_BUF+62 ; col 31: panel right cap
 
-    ; "COAT:" in gold at cols 2..6
-    ldx #$0000 : ldy #$0004
+    ; "COAT:" in ice-silver ($2080) at cols 1..5
+    ldx #$0000 : ldy #$0002
 .clbl:
     sep #$20 : lda HudCoatLbl,x : beq .cname
-    sec : sbc #$20 : rep #$20 : and #$003F : ora #$2040
+    sec : sbc #$20 : rep #$20 : and #$003F : ora #$2080
     sta !HUD_ROW_BUF,y : inx : iny : iny : bra .clbl
 
 .cname:
-    ; Coat name (12 chars per entry in CoatNameTbl) in white at cols 7..18
+    ; Coat name (12 chars) in pure white ($2000) at cols 6..17 (spaces -> $2040!)
     rep #$20
     lda !TEL_COAT
     asl : asl : sta !TMP0
     asl : clc : adc !TMP0    ; coat * 12
     tax
-    ldy.w #14                ; col 7
+    ldy.w #12                ; col 6 = byte offset 12
     lda.w #12 : sta !TMP1
 .cn_lp:
     sep #$20 : lda CoatNameTbl,x
+    cmp #$20 : beq .cn_sp
     sec : sbc #$20 : rep #$20 : and #$003F : ora #$2000
+    bra .cn_st
+.cn_sp:
+    rep #$20 : lda #$2040
+.cn_st:
     sta !HUD_ROW_BUF,y
     inx : iny : iny : dec !TMP1 : bne .cn_lp
 
-    ; "SEED:" in gold at cols 20..24
+    ; Col 18: Engraved vertical panel divider
+    rep #$20
+    lda #$20DB : sta !HUD_ROW_BUF+36 ; col 18
+
+    ; "SEED:" in ice-silver ($2080) at cols 20..24
     ldx #$0000 : ldy.w #40
 .slbl:
     sep #$20 : lda HudSeedLbl,x : beq .snum
-    sec : sbc #$20 : rep #$20 : and #$003F : ora #$2040
+    sec : sbc #$20 : rep #$20 : and #$003F : ora #$2080
     sta !HUD_ROW_BUF,y : inx : iny : iny : bra .slbl
 
 .snum:
-    ; 5-digit decimal seed at cols 25..29 (byte offset 50)
+    ; 5-digit decimal seed in pure white ($2000) at cols 25..29
     rep #$20
     lda !TEL_SEED
     ldy.w #50
@@ -710,16 +897,30 @@ DmaHeaderRow:
     jmp DmaHudBufCommon
 
 ; ============================================================================
-; BuildStatusRow / DmaStatusRow: Row 24 " GEN  [########]  06.4S  MAN "
+; BuildStatusRow / DmaStatusRow: Row 24 on Dark Slate Panel + Right Strip LEDs!
+;   [LED] READY [########] 17.4S | [HOLD] / [AUTO]
 ; ============================================================================
 BuildStatusRow:
     rep #$30
     ldx #$0000
 .clr_sr:
-    lda #$2000 : sta !HUD_ROW_BUF,x
+    lda #$2040 : sta !HUD_ROW_BUF,x
     inx : inx : cpx.w #64 : bne .clr_sr
+    lda #$20D6 : sta !HUD_ROW_BUF+0  ; col 0: panel left cap
+    lda #$20D7 : sta !HUD_ROW_BUF+62 ; col 31: panel right cap
 
-    ; State tag at cols 2..6: "MAP  " (0), "GEN  " (1), "READY" (2)
+    ; Col 1: Status LED (Emerald when READY, Sky-Blue when MAP/GEN!)
+    lda !TEL_STATE
+    cmp #$0002
+    beq .led_rdy
+    lda #$20E9               ; Tile 233: sky-blue active LED
+    bra .led_st
+.led_rdy:
+    lda #$20E8               ; Tile 232: emerald ready LED
+.led_st:
+    sta !HUD_ROW_BUF+2       ; col 1
+
+    ; State tag at cols 2..6: "MAP  " (0), "GEN  " (1), "READY" (2) in warm gold ($2040)
     lda !TEL_STATE
     beq .st_map
     cmp #$0001
@@ -737,32 +938,40 @@ BuildStatusRow:
     sta !HUD_ROW_BUF,y : inx : iny : iny : bra .st_lp
 
 .prog_bar:
-    ; 8-segment progress bar at cols 8..15 (byte offsets 16..30)
+    ; Graphical 8-segment beveled progress bar with chrome endcaps at cols 7..16!
     rep #$20
+    lda #$20EA : sta !HUD_ROW_BUF+14 ; col 7: left chrome endcap
+    lda #$20EB : sta !HUD_ROW_BUF+32 ; col 16: right chrome endcap
     ldx #$0000               ; i = 0..7
-    ldy.w #16
+    ldy.w #16                ; col 8..15
 .pb_lp:
     txa
     cmp !TEL_STRIP
     bcc .pb_full
     beq .pb_chk_act
 .pb_empty:
-    lda #$2088               ; tile 136: empty slot
+    lda #$20EC               ; Tile 236: recessed empty slot
     bra .pb_st
 .pb_chk_act:
     lda !TEL_STATE
     cmp #$0002
     beq .pb_empty
-    lda #$208A               ; tile 138: white active slot!
+    lda #$20EE               ; Tile 238: sky-blue active pulse slot!
     bra .pb_st
 .pb_full:
-    lda #$2089               ; tile 137: gold filled slot!
+    lda !TEL_STATE
+    cmp #$0002
+    beq .pb_done_grn
+    lda #$20ED               ; Tile 237: warm gold beveled streaming slot
+    bra .pb_st
+.pb_done_grn:
+    lda #$20EF               ; Tile 239: emerald completed glow slot!
 .pb_st:
     sta !HUD_ROW_BUF,y
     iny : iny : inx
     cpx #$0008 : bne .pb_lp
 
-    ; Elapsed time "XX.XS" at cols 18..22 (byte offset 36)
+    ; Elapsed time "XX.XS" at cols 18..22 (digits white, 'S' ice-silver!)
     lda !TEL_SEC10
     ldx.w #100 : ldy.w #36 : jsr WriteDigit
     ldx.w #10  : jsr WriteDigit
@@ -770,28 +979,64 @@ BuildStatusRow:
     lda.w #('.'-$20)|$2000 : sta !HUD_ROW_BUF,y : iny : iny
     pla
     clc : adc.w #('0'-$20) : ora #$2000 : sta !HUD_ROW_BUF,y : iny : iny
-    lda.w #('S'-$20)|$2040 : sta !HUD_ROW_BUF,y
+    lda.w #('S'-$20)|$2080 : sta !HUD_ROW_BUF,y
 
-    ; Mode tag at cols 26..29 (byte offset 52): "AUTO" (gold) or "HOLD" (white)
+    ; Col 24: Engraved vertical divider
+    lda #$20DB : sta !HUD_ROW_BUF+48 ; col 24
+
+    ; Cols 26..29: 4-Tile Illuminated Hardware Mode Pill ([AUTO] emerald vs [HOLD] slate!)
     lda !AUTO_MODE
     beq .m_hold
-    ldx #HudAutoStr : lda #$2040 : bra .m_cp
+    lda #$20F0 : sta !HUD_ROW_BUF+52
+    lda #$20F1 : sta !HUD_ROW_BUF+54
+    lda #$20F2 : sta !HUD_ROW_BUF+56
+    lda #$20F3 : sta !HUD_ROW_BUF+58
+    rts
 .m_hold:
-    ldx #HudHoldStr : lda #$2000
-.m_cp:
-    sta !TMP0
-    ldy.w #52
-.m_lp:
-    sep #$20 : lda $0000,x : beq .sr_done
-    sec : sbc #$20 : rep #$20 : and #$003F : ora !TMP0
-    sta !HUD_ROW_BUF,y : inx : iny : iny : bra .m_lp
-.sr_done:
-    rep #$20
+    lda #$20F4 : sta !HUD_ROW_BUF+52
+    lda #$20F5 : sta !HUD_ROW_BUF+54
+    lda #$20F6 : sta !HUD_ROW_BUF+56
+    lda #$20F7 : sta !HUD_ROW_BUF+58
     rts
 
 DmaStatusRow:
     sep #$20 : lda #$80 : sta $2115
     rep #$20 : lda #$7700 : sta $2116 ; Row 24 ($7400 + 24*32)
+    jsr DmaHudBufCommon
+
+    ; Update live 8-strip vertical streaming LED meter on right rail (col 28, rows 10..17)!
+    rep #$20
+    ldx #$0000
+    lda #$755C               ; row 10, col 28 ($7400 + 10*32 + 28)
+    sta !TMP0
+.vs_lp:
+    lda !TMP0
+    sta $2116
+    txa
+    cmp !TEL_STRIP
+    bcc .vs_gold
+    beq .vs_chk
+.vs_dim:
+    lda #$20D0               ; unfilled steel slot
+    bra .vs_wr
+.vs_chk:
+    lda !TEL_STATE
+    cmp #$0002
+    beq .vs_dim
+    lda #$20D2               ; active streaming white pulse!
+    bra .vs_wr
+.vs_gold:
+    lda #$20D1               ; completed gold LED!
+.vs_wr:
+    sta $2118
+    lda !TMP0
+    clc : adc #$0020
+    sta !TMP0
+    inx
+    cpx #$0008
+    bne .vs_lp
+    rts
+
 DmaHudBufCommon:
     lda #$1801 : sta $4300
     lda.w #!HUD_ROW_BUF : sta $4302
@@ -820,15 +1065,27 @@ WriteDigit:
     sta !HUD_ROW_BUF,y : iny : iny : pla
     rts
 
-; ---- Constant Strings & Data ----
+; ---- Constant Strings & 12-Color HDMA HUD Palette (CGRAM 4..15) ----
 ZeroWord:
     dw $0000
-HudBannerStr:
-    db "SUPER FX2  PERSIAN CAT GEN", 0
-HudCoatLbl:
-    db "COAT:", 0
-HudSeedLbl:
-    db "SEED:", 0
+HudHdmaPal:
+    dw $1C83                 ;  4: Dark Slate Panel Surface (24, 32, 56)
+    dw $0C21                 ;  5: Deep Shadow / Recessed Well (8, 8, 24)
+    dw $2CE6                 ;  6: Brushed Gunmetal Mid-Dark (48, 56, 88)
+    dw $6AB2                 ;  7: Silver-Blue Bevel Highlight (144, 168, 208)
+    dw $4365                 ;  8: Emerald Green (A button, LED, AUTO, READY bar)
+    dw $25C2                 ;  9: Deep Emerald Shadow
+    dw $7EE7                 ; 10: Sky-Blue Cyan (active strip pulse, GEN LED)
+    dw $5563                 ; 11: Deep Cobalt Shadow
+    dw $2D5E                 ; 12: Coral-Red (cat nose, B accent)
+    dw $75D2                 ; 13: SNES Lavender-Purple (L/R, ST pill)
+    dw $0DF6                 ; 14: Warm Copper / Gold Shadow
+    dw $7337                 ; 15: Ice-Silver Secondary Text
+
+HudBrandA:   db "SUPER FX2", 0
+HudBrandB:   db "PERSIAN CAT GEN", 0
+HudCoatLbl:  db "COAT:", 0
+HudSeedLbl:  db "SEED:", 0
 CoatNameTbl:
     db "ANY PERSIAN " ; 0
     db "WHITE/CREAM " ; 1
@@ -836,21 +1093,13 @@ CoatNameTbl:
     db "SILVER/GRAY " ; 3
     db "BLACK/SMOKE " ; 4
     db "CALICO/TABBY" ; 5
-HudStMap:   db "MAP  ", 0
-HudStGen:   db "GEN  ", 0
-HudStReady: db "READY", 0
-HudAutoStr: db "AUTO", 0
-HudHoldStr: db "HOLD", 0
-HudCtrlStr:
-    db "A:NEW L/R:COAT </>:SD ST:AUTO", 0
-HudL0: db "GSU2", 0
-HudL1: db "21MH", 0
-HudL2: db " M3 ", 0
-HudL3: db "256C", 0
-HudR0: db "RGAN", 0
-HudR1: db "INT8", 0
-HudR2: db "64PX", 0
-HudR3: db "1993", 0
+HudStMap:    db "MAP  ", 0
+HudStGen:    db "GEN  ", 0
+HudStReady:  db "READY", 0
+HudCtrlNew:  db "NEW CAT ", 0
+HudCtrlCoat: db "COAT ", 0
+HudCtrlSeed: db "SEED ", 0
+HudCtrlAuto: db "AUTO", 0
 
 ; ============================================================================
 ; Relocatable WRAM Routines (copied to $7E:0200 — runs while SuperFX RON=1!)

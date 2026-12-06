@@ -7,8 +7,8 @@
     "map_mode": "0x20",
     "cart_type": "0x15",
     "rom_size_code": "0x09",
-    "checksum": "0xDEE9",
-    "complement": "0x2116",
+    "checksum": "0xB356",
+    "complement": "0x4CA9",
     "checksum_valid": true,
     "gsu2_opcodes": {
       "CACHE (0x02)": 32,
@@ -38,7 +38,7 @@
       "GsuBlock9": 317
     }
   },
-  "pcfx": "snes-persian-gen/ml/out/persian_snes.bin",
+  "pcfx": "/Users/dcower/anach/snes-persian-gen/ml/out/persian_snes.bin",
   "tests": {
     "boot_bsnes": {
       "seed": 1,
@@ -104,18 +104,6 @@
       "exact_rgb555_px": 4096,
       "total_px": 4096,
       "ref_fb_sha256": "9c782f4b418eea0fba0526b43be66ee39f0c0aac82ad725edb31b93dc9e26aad",
-      "golden_manifest_sha256_match": true
-    },
-    "bsnes_s314_c0": {
-      "seed": 314,
-      "coat": 0,
-      "uniform_2x2": true,
-      "mae_rgb888": 0.0,
-      "max_abs_diff": 0,
-      "exact_rgb888_px": 4096,
-      "exact_rgb555_px": 4096,
-      "total_px": 4096,
-      "ref_fb_sha256": "d04f8cd40487344a4bb4d6b7ed68669d53007a37671f883dabcc71a094d46e4c",
       "golden_manifest_sha256_match": true
     },
     "start_auto_toggle": {
