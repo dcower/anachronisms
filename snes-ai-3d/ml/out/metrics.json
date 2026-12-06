@@ -1,0 +1,85 @@
+{
+  "spec": "M3D1 v1",
+  "bin_size": 47508,
+  "crc16": "0x84EE",
+  "n_params": 150308,
+  "fp32_val_loss": 0.398,
+  "qat_best_val_loss": 0.3915,
+  "qat_best_ppl": 1.479,
+  "selected_temp": 0.6,
+  "train_seconds": 229.0,
+  "showcase_seeds": {
+    "STARFIGHTER": 1,
+    "MECH": 1,
+    "TOWER": 2,
+    "SATELLITE": 1,
+    "CRYSTAL": 2,
+    "ROCKET": 1
+  },
+  "eval_120": {
+    "n_samples": 120,
+    "valid_pct": 100.0,
+    "quality_pct": 90.83,
+    "novel_pct": 100.0,
+    "unique_prog_pct": 100.0,
+    "unique_fb_pct": 100.0,
+    "avg_len": 41.92,
+    "avg_tris": 76.1,
+    "per_prompt": {
+      "STARFIGHTER": {
+        "valid_pct": 100.0,
+        "quality_pct": 75.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 43.1,
+        "avg_tris": 56.0,
+        "invalid_reasons": {}
+      },
+      "MECH": {
+        "valid_pct": 100.0,
+        "quality_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 45.0,
+        "avg_tris": 92.6,
+        "invalid_reasons": {}
+      },
+      "TOWER": {
+        "valid_pct": 100.0,
+        "quality_pct": 85.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 43.0,
+        "avg_tris": 83.9,
+        "invalid_reasons": {}
+      },
+      "SATELLITE": {
+        "valid_pct": 100.0,
+        "quality_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 39.0,
+        "avg_tris": 83.8,
+        "invalid_reasons": {}
+      },
+      "CRYSTAL": {
+        "valid_pct": 100.0,
+        "quality_pct": 85.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 38.5,
+        "avg_tris": 67.6,
+        "invalid_reasons": {}
+      },
+      "ROCKET": {
+        "valid_pct": 100.0,
+        "quality_pct": 100.0,
+        "novel_pct": 100.0,
+        "unique_pct": 100.0,
+        "avg_len": 42.9,
+        "avg_tris": 72.9,
+        "invalid_reasons": {}
+      }
+    }
+  }
+}
