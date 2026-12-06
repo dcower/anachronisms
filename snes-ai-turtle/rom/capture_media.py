@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Capture 100% real cycle-accurate bsnes_libretro showcase media for SUPER FX2 // AI TURTLE.
+"""Capture 100% real cycle-accurate bsnes_libretro showcase media for
+SUPER FX2 // AI TURTLE v2 (TRTL v2 — 3-Word Compositional OOD Prompt System).
 
 Produces:
-  1. rom/out/turtle_grid_bsnes.png     : 3x2 gallery of all 6 finished AI-generated artworks
-                                         (CASTLE, TREE, ROCKET, FLOWER, CAT, MANDALA) on bsnes.
-  2. rom/out/turtle_showcase_bsnes.gif : Animated showcase of the SNES streaming bytecode live
-                                         and visibly sketching Castle, Rocket, Flower, Cat, and
-                                         Mandala stroke-by-stroke with the glowing OAM turtle cursor!
-  3. Milestone PNGs in --brain-dir     : bsnes_turtle_grid.png, bsnes_live_codegen.png,
-                                         bsnes_live_sketch.png for visual inspection & board posts.
+  1. rom/out/turtle_grid_bsnes.png     : 3x2 gallery of 6 held-out [OOD] multi-word
+                                         drawings (e.g. NEON CAT +ROCKET, GOLD CASTLE +RING,
+                                         ICE TWIN ROCKET, ...) with glowing [OOD] badges!
+  2. rom/out/turtle_showcase_bsnes.gif : Animated showcase of the SNES streaming bytecode
+                                         live and visibly sketching held-out [OOD] mashups
+                                         stroke-by-stroke with the glowing OAM turtle cursor!
+  3. Milestone PNGs in --brain-dir     : bsnes_turtle_ood_grid.png, bsnes_live_codegen.png,
+                                         bsnes_live_sketch.png for visual QA & board posts.
 """
 
 from __future__ import annotations
@@ -30,7 +32,9 @@ REPO_ROOT = PROJECT_DIR.parent
 RUNNER = REPO_ROOT / "snes-superfx-3dgs" / "rom" / "tools" / "snes_runner"
 BSNES = REPO_ROOT / "snes-superfx-3dgs" / "rom" / "tools" / "cores" / "bsnes_libretro.dylib"
 
+sys.path.insert(0, str(ML_DIR))
 sys.path.insert(0, str(ROM_DIR))
+import ref_turtle  # noqa: E402
 import verify_rom  # noqa: E402
 
 
@@ -47,43 +51,54 @@ def vp_crop(arr: np.ndarray) -> np.ndarray:
     return arr[32:160, 48:208]
 
 
-def capture_subject_bsnes(
+def capture_case_bsnes(
     sfc: Path,
-    prompt_id: int,
-    seed: int,
-    prog_len: int,
-    vm_steps: int,
+    model: ref_turtle.TRTLModel,
+    case: dict,
     tmp: Path,
     tag: str,
 ) -> tuple[list[tuple[int, Image.Image]], list[tuple[int, Image.Image]], Image.Image]:
     """Run one full animated boot on real bsnes, capturing live codegen frames,
-    every distinct live-sketching stroke frame (with glowing OAM turtle cursor!),
-    and the clean finished frame!"""
-    holds, tap_end = verify_rom.build_seed_holds(prompt_id, seed, start_frame=8, fast_mode=False)
+    distinct live-sketching stroke frames (with glowing OAM turtle cursor!),
+    and the 100% bit-exact finished frame!"""
+    sid = int(case["style_id"])
+    mid = int(case["main_id"])
+    wid = int(case["with_id"])
+    seed = int(case["seed"])
+    prog_len = int(case["prog_len"])
+    vm_steps = int(case["vm_steps"])
+    exp_rgb, _exp_sha, _ = verify_rom.expected_rgb_160x128(model, list(case["prog_bytes"]), sid)
 
-    # On real bsnes, Engine A runs at ~6.9 VBlanks/token; Engine B draws 1 stroke every 3 VBlanks!
-    est_llm = int(prog_len * 7.0) + 12
-    # Actual visible draw ops <= min(vm_steps, 65), each taking 3 VBlanks
-    est_draw = min(vm_steps, 65) * 3 + 35
+    holds, tap_end, _nav = verify_rom.build_composer_holds(
+        model, sid, mid, wid, seed, start_frame=8, fast_mode=False
+    )
 
-    gen_start = tap_end + 18
-    win_start = max(gen_start + 20, tap_end + int(prog_len * 6.5) - 10)
+    # On real bsnes, Engine A runs 2 prefill + prog_len tokens at ~6.9-7.4 VBlanks/step;
+    # Engine B draws 1 visible stroke primitive every 3 VBlanks!
+    est_llm = int((prog_len + 2) * 7.6) + 24
+    est_draw = min(vm_steps, 95) * 3 + 60
+
+    gen_start = tap_end + 22
+    win_start = max(gen_start + 24, tap_end + int((prog_len + 2) * 6.4) - 12)
     win_end = tap_end + est_llm + est_draw
 
-    # snes_runner supports up to 64 --dump events per run -> use 6 + 50 + 1 = 57 dumps!
     gen_sample_frs = sorted(set(int(round(x)) for x in np.linspace(gen_start, win_start - 6, 6)))
     sketch_sample_frs = sorted(set(int(round(x)) for x in np.linspace(win_start, win_end, 50)))
-    fin_fr = win_end + 12
+    fin_fr = win_end + 24
 
     all_frs = sorted(set(gen_sample_frs + sketch_sample_frs + [fin_fr]))
     dumps = [(fr, tmp / f"{tag}_{fr}.ppm") for fr in all_frs]
     run_bsnes(sfc, num_frames=fin_fr + 4, holds=holds, dumps=dumps)
 
-    # Identify exact canvas baseline (empty sky during codegen) vs sketching vs finished
     base_im = Image.open(tmp / f"{tag}_{gen_sample_frs[0]}.ppm").convert("RGB")
     base_vp = vp_crop(np.asarray(base_im))
     fin_im = Image.open(tmp / f"{tag}_{fin_fr}.ppm").convert("RGB")
     fin_vp = vp_crop(np.asarray(fin_im))
+
+    exact_px = int(np.all(fin_vp == exp_rgb, axis=2).sum())
+    assert exact_px == 20480, (
+        f"{tag}: finished frame at fr={fin_fr} did not match bit-exact target ({exact_px}/20480)!"
+    )
 
     codegen_frames: list[tuple[int, Image.Image]] = []
     sketch_frames: list[tuple[int, Image.Image]] = []
@@ -96,11 +111,9 @@ def capture_subject_bsnes(
         arr = np.asarray(im)
         vp = vp_crop(arr)
         if np.array_equal(vp, base_vp):
-            # Still in Engine A codegen!
             if fr in gen_sample_frs:
                 codegen_frames.append((fr, im))
         elif not np.array_equal(vp, fin_vp):
-            # Active live sketching (canvas changing and/or glowing OAM turtle cursor visible!)
             if last_sketch_vp is None or not np.array_equal(vp, last_sketch_vp):
                 sketch_frames.append((fr, im))
                 last_sketch_vp = vp
@@ -108,71 +121,63 @@ def capture_subject_bsnes(
     return codegen_frames, sketch_frames, fin_im
 
 
-def capture_all(sfc: Path, golden: dict, out_grid: Path, out_gif: Path, brain_dir: Path | None) -> None:
-    cases = golden["prompts"]
-    by_name = {c["prompt"]: c for c in cases}
-    showcase_order = ["CASTLE", "ROCKET", "FLOWER", "CAT", "MANDALA"]
+def capture_all(
+    sfc: Path,
+    model: ref_turtle.TRTLModel,
+    golden: dict,
+    out_grid: Path,
+    out_gif: Path,
+    brain_dir: Path | None,
+) -> None:
+    cases = golden["prompts"][:6]
+    assert len(cases) == 6, f"Expected at least 6 OOD showcase prompts, got {len(cases)}"
 
-    grid_tiles: dict[str, Image.Image] = {}
+    grid_tiles: list[Image.Image] = []
     gif_frames: list[Image.Image] = []
     gif_durations: list[int] = []
+    captured: list[tuple[dict, list, list, Image.Image]] = []
 
-    saved_codegen = False
-    saved_sketch = False
-
-    with tempfile.TemporaryDirectory(prefix="trtl_media_") as td:
+    with tempfile.TemporaryDirectory(prefix="trtl_v2_media_") as td:
         tmp = Path(td)
-        for c in cases:
-            name = c["prompt"]
-            pid = int(c["prompt_id"])
-            seed = int(c["seed"])
-            cg, sk, fin = capture_subject_bsnes(
-                sfc, pid, seed, int(c["prog_len"]), int(c["vm_steps"]), tmp, name
-            )
+        for i, c in enumerate(cases):
+            label = c.get("label", f"OOD_{i}")
+            tag = f"ood{i}"
+            cg, sk, fin = capture_case_bsnes(sfc, model, c, tmp, tag)
             fin2x = fin.resize((fin.width * 2, fin.height * 2), Image.Resampling.NEAREST)
-            grid_tiles[name] = fin2x
-            print(f"  {name:7s} sd={seed:<2d}: {len(cg)} codegen frames, {len(sk)} distinct live sketch strokes captured!")
+            grid_tiles.append(fin2x)
+            captured.append((c, cg, sk, fin2x))
+            print(
+                f"  [{i+1}/6] {label:20s} sd={c['seed']:<2d}: "
+                f"{len(cg)} codegen frames, {len(sk)} distinct live sketch strokes captured (20480/20480 exact!)"
+            )
 
-            # Save milestone PNGs to brain_dir
-            if brain_dir and name == "CASTLE" and cg and not saved_codegen:
+            if brain_dir and i == 0 and cg:
                 brain_dir.mkdir(parents=True, exist_ok=True)
                 mid_cg = cg[min(len(cg) - 1, max(0, len(cg) - 2))][1]
                 mid_cg.resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_live_codegen.png")
-                saved_codegen = True
-            if brain_dir and name == "FLOWER" and sk and not saved_sketch:
+            if brain_dir and i == 1 and sk:
                 brain_dir.mkdir(parents=True, exist_ok=True)
                 mid_sk = sk[len(sk) // 2][1]
                 mid_sk.resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_live_sketch.png")
-                saved_sketch = True
 
-            # Store frames for GIF ordering below
-            by_name[name]["_cg"] = cg
-            by_name[name]["_sk"] = sk
-            by_name[name]["_fin2x"] = fin2x
-
-        # 1. Assemble 3x2 6-Prompt Finished Gallery PNG (authentic [ANM] boot mode!)
-        order_grid = ["CASTLE", "TREE", "ROCKET", "FLOWER", "CAT", "MANDALA"]
+        # 1. Assemble 3x2 6-OOD Finished Gallery PNG (authentic [ANM] mode + glowing [OOD] badges!)
         tw, th = 512, 448
         pad = 8
         grid = Image.new("RGB", (3 * tw + 4 * pad, 2 * th + 3 * pad), (12, 14, 22))
-        for i, name in enumerate(order_grid):
+        for i, tile in enumerate(grid_tiles):
             r, col = divmod(i, 3)
-            grid.paste(grid_tiles[name], (pad + col * (tw + pad), pad + r * (th + pad)))
+            grid.paste(tile, (pad + col * (tw + pad), pad + r * (th + pad)))
         out_grid.parent.mkdir(parents=True, exist_ok=True)
         grid.save(out_grid)
         print(f"\nSaved {out_grid} ({grid.size[0]}x{grid.size[1]}, {out_grid.stat().st_size:,} B)")
         if brain_dir:
-            bp = brain_dir / "bsnes_turtle_grid.png"
+            brain_dir.mkdir(parents=True, exist_ok=True)
+            bp = brain_dir / "bsnes_turtle_ood_grid.png"
             grid.save(bp)
             print(f"Saved {bp}")
 
-        # 2. Assemble Live Animated Showcase GIF (Castle, Rocket, Flower, Cat, Mandala)
-        for s_idx, name in enumerate(showcase_order):
-            cg = by_name[name]["_cg"]
-            sk = by_name[name]["_sk"]
-            fin2x = by_name[name]["_fin2x"]
-
-            # Codegen frames: 6 for Castle (show token streaming!), 2 for subsequent subjects
+        # 2. Assemble Live Animated Showcase GIF across first 4 iconic held-out [OOD] mashups
+        for s_idx, (c, cg, sk, fin2x) in enumerate(captured[:4]):
             n_cg = 6 if s_idx == 0 else 2
             if cg:
                 idxs = sorted(set(int(round(x)) for x in np.linspace(0, len(cg) - 1, min(n_cg, len(cg)))))
@@ -180,17 +185,15 @@ def capture_all(sfc: Path, golden: dict, out_grid: Path, out_gif: Path, brain_di
                     gif_frames.append(cg[k][1].resize((512, 448), Image.Resampling.NEAREST))
                     gif_durations.append(150)
 
-            # Live sketching frames: subsample to ~18-24 crisp progressive stroke frames!
-            max_sk = 22 if name in ("FLOWER", "MANDALA") else 18
+            max_sk = 20
             if sk:
                 idxs = sorted(set(int(round(x)) for x in np.linspace(0, len(sk) - 1, min(max_sk, len(sk)))))
                 for k in idxs:
                     gif_frames.append(sk[k][1].resize((512, 448), Image.Resampling.NEAREST))
                     gif_durations.append(105)
 
-            # Hold finished masterpiece cleanly for 1.4s!
             gif_frames.append(fin2x)
-            gif_durations.append(1400)
+            gif_durations.append(1500)
 
         q_frames = [f.quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for f in gif_frames]
         out_gif.parent.mkdir(parents=True, exist_ok=True)
@@ -208,17 +211,20 @@ def capture_all(sfc: Path, golden: dict, out_grid: Path, out_gif: Path, brain_di
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rom", default=str(ROM_DIR / "out" / "snes_ai_turtle.sfc"))
+    ap.add_argument("--trtl", default=str(ML_DIR / "out" / "turtle_llm.bin"))
     ap.add_argument("--golden", default=str(ML_DIR / "out" / "golden_manifest.json"))
-    ap.add_argument("--brain-dir", default="/Users/dcower/.gemini/antigravity/brain/14985aea-d61f-4f27-860e-afc4c558b010")
+    ap.add_argument("--brain-dir", default="/Users/dcower/.gemini/antigravity/brain/6e101cd3-732e-4d51-88e4-17d490b8714d")
     args = ap.parse_args()
 
     sfc = Path(args.rom)
+    model = ref_turtle.TRTLModel.unpack(Path(args.trtl).read_bytes())
     golden = json.loads(Path(args.golden).read_text())
     brain_dir = Path(args.brain_dir) if args.brain_dir else None
 
-    print("=== Capturing Real bsnes 6-Prompt Gallery & Live Sketching Showcase GIF ===")
+    print("=== Capturing Real bsnes 6-OOD Compositional Gallery & Live Sketching Showcase GIF ===")
     capture_all(
         sfc,
+        model,
         golden,
         ROM_DIR / "out" / "turtle_grid_bsnes.png",
         ROM_DIR / "out" / "turtle_showcase_bsnes.gif",

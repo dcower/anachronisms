@@ -39,24 +39,33 @@ def crc16_ccitt(data: bytes) -> int:
 
 
 def validate_trtl(raw: bytes) -> bytes:
-    assert len(raw) == 0xABA2, f"Expected 43,938 B TRTL v1, got {len(raw)} B"
-    fields = struct.unpack_from("<4sBBBBBBBBBBBBHHHHHHHH32s", raw, 0)
-    magic, ver, nl, dm, dff, vs, mout, nprompt, tk, minl, maxl, w, h = fields[:13]
+    assert len(raw) == 0xB1A2, f"Expected 45,474 B TRTL v2, got {len(raw)} B"
+    fields = struct.unpack_from("<4sBBBBBBBBBBBBHHHHHHHHBBHHHH22s", raw, 0)
+    magic, ver, nl, dm, dff, vs, mout, nstyles, tk, minl, maxl, w, h = fields[:13]
     off_luts, off_pal, off_emb, off_layers, off_lm, total_b, crc_stored, _flags = fields[13:21]
-    assert magic == b"TRTL" and ver == 1, f"Invalid TRTL header: {magic!r} v{ver}"
-    assert (nl, dm, dff, vs, mout, nprompt, tk, minl, maxl, w, h) == (
-        3, 96, 96, 56, 50, 6, 8, 16, 48, 160, 128
-    ), f"Unexpected TRTL dims: {fields[2:13]}"
+    n_main, n_with, max_vm_steps, off_ood_mask, off_ood_show, off_ood_seeds = fields[21:27]
+    assert magic == b"TRTL" and ver == 2, f"Invalid TRTL header: {magic!r} v{ver}"
+    assert (nl, dm, dff, vs, mout, nstyles, tk, minl, maxl, w, h) == (
+        3, 96, 96, 70, 50, 4, 8, 16, 64, 160, 128
+    ), f"Unexpected TRTL v2 dims: {fields[2:13]}"
+    assert (n_main, n_with, max_vm_steps) == (6, 10, 640), f"Unexpected TRTL v2 counts: {fields[21:24]}"
     assert (off_luts, off_pal, off_emb, off_layers, off_lm, total_b) == (
-        0x0100, 0x0430, 0x0500, 0x1A00, 0xA6BE, 0xABA2
-    ), f"Unexpected TRTL offsets: {fields[13:19]}"
+        0x0100, 0x0430, 0x0500, 0x2000, 0xACBE, 0xB1A2
+    ), f"Unexpected TRTL v2 offsets: {fields[13:19]}"
+    assert (off_ood_mask, off_ood_show, off_ood_seeds) == (
+        0x04B0, 0x04D0, 0x04E0
+    ), f"Unexpected TRTL v2 OOD offsets: {fields[24:27]}"
 
     chk = bytearray(raw)
     chk[0x1C] = 0
     chk[0x1D] = 0
     crc_calc = crc16_ccitt(bytes(chk))
     assert crc_calc == crc_stored, f"TRTL CRC16 mismatch: calc=0x{crc_calc:04X} stored=0x{crc_stored:04X}"
-    print(f"Validated TRTL v1: {len(raw):,} B, CRC16=0x{crc_stored:04X} (fits ONE GSU-2 Bank $41!)")
+    ood_bits = sum(bin(b).count("1") for b in raw[0x04B0:0x04CE])
+    print(
+        f"Validated TRTL v2: {len(raw):,} B, CRC16=0x{crc_stored:04X}, "
+        f"OOD={ood_bits}/240 (fits ONE GSU-2 Bank $41!)"
+    )
 
     bank41 = bytearray(65536)
     bank41[: len(raw)] = raw

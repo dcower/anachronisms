@@ -196,8 +196,8 @@ def build_bg1_panel_tiles() -> bytes:
         [27, 36, 36, 36, 36, 36, 36, 27],
         # 324 ($0144): Status Badge Slate/Seed Recessed Fill
         [22, 39, 39, 39, 39, 39, 39, 22],
-        # 325 ($0145): Status Badge Emerald Recessed Fill
-        [22, 37, 37, 37, 37, 37, 37, 22],
+        # 325 ($0145): Glowing Cyan [OOD] Badge Fill (dark steel-cyan rim + deep cyan fill so bright cyan text pops!)
+        [22, 38, 38, 38, 38, 38, 38, 22],
         # 326 ($0146): Dev Monitor Terminal Interior Fill (rows 21..23)
         [34, 34, 34, 34, 34, 34, 34, 34],
         # 327 ($0147): Dev Monitor Terminal Status Footer (row 24, clean elevated navy + dark bottom edge)
@@ -710,8 +710,18 @@ def generate_assets(out_path: Path) -> None:
             "........",
             "........",
         ],
-        # 251..255: Reserved clean empty tiles
-        ["........"] * 8,
+        # 251 ($FB): SNES (SL) Select Pill Icon (Pal 1: crisp white SL inside dark steel pill!)
+        [
+            ".688888.",
+            "6FFF5F55",
+            "6F555F55",
+            "6FFF5F55",
+            "655F5F55",
+            "6FFF5FFF",
+            ".666666.",
+            "........",
+        ],
+        # 252..255: Reserved clean empty tiles
         ["........"] * 8,
         ["........"] * 8,
         ["........"] * 8,

@@ -1,32 +1,33 @@
 ; ============================================================================
-; SNES SuperFX (GSU-2 @ 21.47 MHz) Live Turtle / Vector Coder Engine (TRTL v1)
+; SNES SuperFX (GSU-2 @ 21.47 MHz) Compositional Turtle / Vector Engine (TRTL v2)
 ; ============================================================================
 ; Implements snes-ai-turtle/ml/SPEC.md bit-for-bit on genuine 1993 SuperFX
-; GSU-2 hardware in ONE single ROM bank (ROMB = $41, 43,938 B) and 64 KB SRAM:
+; GSU-2 hardware in ONE single ROM bank (ROMB = $41, 45,474 B) and 64 KB SRAM:
 ;
-;   V_CMD = 0: Engine A LLM Init (zero h[3][96], Galois LFSR, prompt tok 50..55)
-;   V_CMD = 1: Engine A LLM Step 1 Token (3-layer 1.58-bit MinGRU + ReLU FFN
-;              + Top-8 division-free UMULT+HIB sampler -> appends to PROG_BUF)
+;   V_CMD = 0: Engine A LLM Init (zero h[3][96], Galois LFSR from prompt_idx,
+;              start 3-token prompt prefill: STYLE -> MAIN -> WITH)
+;   V_CMD = 1: Engine A LLM Step (prefill STYLE/MAIN or generate 1 opcode via
+;              3-layer 1.58-bit MinGRU + ReLU FFN + Top-8 UMULT+HIB sampler)
 ;   V_CMD = 2: Engine B VM Init (clear 160x128 Mode 3 FB to color 7 via PLOT,
 ;              init Q10.6 turtle at (80,64) heading UP, stack/loop reset)
 ;   V_CMD = 3: Engine B VM Step (execute up to V_BUDGET ops or 1 draw primitive
-;              of the 50-opcode Turtle/Vector ISA via hardware PLOT + RPIX!)
+;              of the 50-opcode Turtle/Vector ISA up to MAX_VM_STEPS = 640!)
 ; ============================================================================
 
 ; ---- Cart SRAM Mailbox ($70:0000..$70:001F, RAMBR = $00) ----
 !V_CMD        = $0000    ; 0=LLM_INIT, 1=LLM_STEP, 2=VM_INIT, 3=VM_STEP
-!V_PROMPT     = $0002    ; uint16 prompt_id (0..5)
+!V_PROMPT     = $0002    ; uint16 prompt_idx = (style*6 + main)*10 + with (0..239)
 !V_SEED       = $0004    ; uint16 seed (0..65535)
 !V_BUDGET     = $0006    ; uint16 ops budget; bit 15 ($8000) = stop after 1 draw op
-!V_STEP       = $0008    ; uint16 current LLM token step (0..48)
-!V_CUR_TOK    = $000A    ; uint16 current LLM input token (0..55)
+!V_STEP       = $0008    ; uint16 current LLM token step (0..64)
+!V_CUR_TOK    = $000A    ; uint16 current LLM input token (0..69)
 !V_LAST_TOK   = $000C    ; uint16 last emitted LLM token (0..49)
 !V_RNG        = $000E    ; uint16 Galois LFSR state
-!V_PROG_LEN   = $0010    ; uint16 generated program length (0..48)
+!V_PROG_LEN   = $0010    ; uint16 generated program length (0..64)
 !V_LLM_DONE   = $0012    ; uint16 0=generating, 1=HALT emitted
 !V_VM_DONE    = $0014    ; uint16 0=drawing, 1=finished
 !V_VM_PC      = $0016    ; uint16 current VM program counter (0..prog_len)
-!V_VM_STEPS   = $0018    ; uint16 total VM ops executed (0..512)
+!V_VM_STEPS   = $0018    ; uint16 total VM ops executed (0..640)
 !V_TURTLE_PX  = $001A    ; int16 current turtle pixel X (for OAM cursor)
 !V_TURTLE_PY  = $001C    ; int16 current turtle pixel Y (for OAM cursor)
 !V_TURTLE_ANG = $001E    ; uint16 current turtle angle 0..23 (for OAM cursor)
@@ -68,9 +69,13 @@
 !V_TMP_C      = $005E    ; scratch r / h / row
 !V_TMP_D      = $0060    ; scratch y / y_end
 !V_VM_RET     = $0062    ; saved return PC for GsuHline
+!V_STYLE      = $0064    ; uint16 style_id (0..3 -> tok 50..53)
+!V_MAIN       = $0066    ; uint16 main_id (0..5 -> tok 54..59)
+!V_WITH       = $0068    ; uint16 with_id (0..9 -> tok 60..69)
+!V_PHASE      = $006A    ; uint16 0=prefill STYLE, 1=prefill MAIN, 2=gen from WITH
 
 ; ---- Cart SRAM Buffers ($70:0100..$70:54FF) ----
-!PROG_BUF     = $0100    ; 48 B: generated turtle bytecode (0..49)
+!PROG_BUF     = $0100    ; 64 B: generated turtle bytecode (0..49)
 !VM_STACK     = $0140    ; 32 B: 4 x 8B (x_fp, y_fp, ang, col_idx)
 !LLM_H        = $0200    ; 288 B: h[3][96] int8 ($0200, $0260, $02C0)
 !LLM_X        = $0320    ; 96 B:  x[96] int8
@@ -84,17 +89,20 @@
 !TOP_W        = $5480    ; 16 B:  8 x int16 top-k exp weights
 !LLM_LOGITS   = $54C0    ; 50 B:  logits[50] int8
 
-; ---- Bank $41 TRTL v1 Fixed Offsets (SPEC.md §6.2) ----
+; ---- Bank $41 TRTL v2 Fixed Offsets (SPEC.md §6.2) ----
 !TRTL_BANK    = $41
 !OFF_SIGMOID  = $0100    ; 256 B uint8
 !OFF_TANH     = $0200    ; 256 B int8
 !OFF_EXP      = $0300    ; 256 B uint8
 !OFF_DX_Q6    = $0400    ; 24 B int8
 !OFF_DY_Q6    = $0418    ; 24 B int8
-!OFF_PALETTES = $0430    ; 192 B (6 x 16 uint16 LE BGR555)
-!OFF_EMB      = $0500    ; 5,376 B int8 (56 x 96)
-!OFF_LAYERS   = $1A00    ; 36,030 B (3 x 12,010 B)
-!OFF_LM_HEAD  = $A6BE    ; 1,252 B (50 x 96 ternary block)
+!OFF_PALETTES = $0430    ; 128 B (4 x 16 uint16 LE BGR555)
+!OFF_OOD_MASK = $04B0    ; 30 B (240-bit LSB-first OOD bitmap)
+!OFF_OOD_SHOW = $04D0    ; 16 B (0xFF-terminated showcase prompt_idx list)
+!OFF_OOD_SEED = $04E0    ; 16 B (uint8 recommended showcase seed)
+!OFF_EMB      = $0500    ; 6,720 B int8 (70 x 96)
+!OFF_LAYERS   = $2000    ; 36,030 B (3 x 12,010 B)
+!OFF_LM_HEAD  = $ACBE    ; 1,252 B (50 x 96 ternary block)
 
 macro gsu_call(target)
     iwt r11, #?ret
@@ -158,12 +166,13 @@ GsuLlmInit:
 .rng_ok:
     sms (!V_RNG), r0
 
-    ; 3. tok = 50 + prompt, step = 0, prog_len = 0, llm_done = 0
-    lms r0, (!V_PROMPT)
+    ; 3. Start 3-token prefill: phase=0, cur_tok = 50 + style_id, step = 0
+    lms r0, (!V_STYLE)
     iwt r1, #50
     add r1
     sms (!V_CUR_TOK), r0
     sub r0
+    sms (!V_PHASE), r0
     sms (!V_STEP), r0
     sms (!V_PROG_LEN), r0
     sms (!V_LLM_DONE), r0
@@ -225,17 +234,22 @@ org $018200
 GsuBlock1Start:
 GsuLlmStep:
     cache
-    ; Check forced HALT at step == 47 (SPEC.md §5: do NOT run forward or advance rng!)
-    lms r0, (!V_STEP)
-    iwt r1, #47
+    ; Check forced HALT at phase == 2 and step == 63 (SPEC.md §5: no forward or rng!)
+    lms r0, (!V_PHASE)
+    ibt r1, #2
     cmp r1
     bne .run_fwd
     nop
-    iwt r2, #(!PROG_BUF+47)
+    lms r0, (!V_STEP)
+    iwt r1, #63
+    cmp r1
+    bne .run_fwd
+    nop
+    iwt r2, #(!PROG_BUF+63)
     ibt r0, #48
     stb (r2)
     sms (!V_LAST_TOK), r0
-    ibt r0, #48
+    ibt r0, #64
     sms (!V_STEP), r0
     sms (!V_PROG_LEN), r0
     ibt r0, #1
@@ -354,6 +368,33 @@ GsuLlmStep:
     nop
 
 .do_lm_head:
+    ; Check 3-token prompt prefill phase (0=STYLE done -> MAIN, 1=MAIN done -> WITH, 2=gen!)
+    lms r0, (!V_PHASE)
+    moves r0, r0
+    bne .chk_ph1
+    nop
+    ibt r0, #1
+    sms (!V_PHASE), r0
+    lms r0, (!V_MAIN)
+    ibt r1, #54
+    add r1
+    sms (!V_CUR_TOK), r0
+    stop
+    nop
+.chk_ph1:
+    dec r0
+    bne .run_lm_head
+    nop
+    ibt r0, #2
+    sms (!V_PHASE), r0
+    lms r0, (!V_WITH)
+    ibt r1, #60
+    add r1
+    sms (!V_CUR_TOK), r0
+    stop
+    nop
+
+.run_lm_head:
     ; 3. logits[0..49] = LM_HEAD(x) (M=50, mode=0 plain)
     ibt r0, #50
     sms (!V_M_ROWS), r0
@@ -819,7 +860,7 @@ GsuVmStepLoop:
 
 .chk_cap:
     lms r0, (!V_VM_STEPS)
-    iwt r1, #512
+    iwt r1, #640
     cmp r1
     blt .cap_ok
     nop
