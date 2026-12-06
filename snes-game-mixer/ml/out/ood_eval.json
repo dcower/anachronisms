@@ -1,0 +1,38 @@
+{
+  "selected_temp": 0.45,
+  "overall_ood": {
+    "n_rollouts": 224,
+    "valid_pct": 100.0,
+    "playable_pct": 99.55,
+    "fusion_all_pct": 73.66,
+    "novel_pct": 100.0
+  },
+  "ood_2g_all48": {
+    "n_rollouts": 96,
+    "valid_pct": 100.0,
+    "playable_pct": 100.0,
+    "fusion_all_pct": 70.83,
+    "fusion_game_a_pct": 87.5,
+    "fusion_game_b_pct": 83.33,
+    "fusion_game_c_pct": 100.0,
+    "fusion_twist_pct": 100.0,
+    "novel_pct": 100.0,
+    "avg_len": 40.0,
+    "fail_reasons": {}
+  },
+  "ood_3g_sampled": {
+    "n_rollouts": 128,
+    "valid_pct": 100.0,
+    "playable_pct": 99.22,
+    "fusion_all_pct": 75.78,
+    "fusion_game_a_pct": 89.84,
+    "fusion_game_b_pct": 90.62,
+    "fusion_game_c_pct": 94.53,
+    "fusion_twist_pct": 100.0,
+    "novel_pct": 100.0,
+    "avg_len": 41.9,
+    "fail_reasons": {
+      "not_lively": 1
+    }
+  }
+}
