@@ -69,6 +69,16 @@ Across all 12 held-out showcase drawings, the cartridge averages **85.2% IoU** (
 
 ---
 
+## Interactive Browser Demo
+
+Open [`index.html`](index.html) over any local HTTP server (for example `uv run python -m http.server 8000` from the repository root, then visit `http://localhost:8000/snes-ai-sketch/`) to run the 1.58-bit residual synthesizer directly in the browser from `ml/out/sketch_llm.bin`:
+
+- **Draw Anything**: Paint or erase pixels directly on the 16×16 sketchpad with mouse or touch, or pick any of the 12 unseen showcase shapes, then click **Synthesize (`A`)** to watch the model write ADD/SUB vector bytecode live.
+- **Primitive Step Scrubber & Residual Map**: Scrub stroke-by-stroke through the synthesized program with live matched / missing / extra pixel heat maps and monotonic IoU tracking.
+- **Visual Pipeline & Assembly Walkthrough**: Explore the 4-stage closed-loop architecture, zero-memorization generalization across all 12 unseen icons, and a verbatim walkthrough of `rom/src/gsu_sketch.asm`.
+
+---
+
 ## Building & Verifying
 
 Requires `uv`, `asar` (SNES/SuperFX assembler), and the libretro cores (`bsnes_libretro.dylib` / `snes9x_libretro.dylib`):

@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SNES AI Sketch — Draw Anything to Vector Bytecode on a 1993 SuperFX</title>
+  <meta name="description" content="Draw anything on a 16×16 sketchpad and watch a 1993 SNES SuperFX 1.58-bit residual neural synthesizer write compact ADD/SUB vector bytecode to reconstruct your drawing step by step." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c101b' stroke='%2324d8f8' stroke-width='2'/%3E%3Crect x='6' y='7' width='8' height='18' rx='1.5' fill='%2324d8f8'/%3E%3Crect x='18' y='7' width='8' height='18' rx='1.5' fill='%23ffb828'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">FX</span>
+        <span>SNES AI SKETCH</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#viewport">Draw &amp; Synthesize</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#cartridge">Real Hardware</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link" href="../snes-ai-turtle/">
+          <span>AI Turtle</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link" href="../hub/">
+          <span>All Demos</span>
+        </a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Interactive "Draw Anything" SNES Handheld Deck + Primitive Step Scrubber -->
+    <section class="hero" id="viewport">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">SuperFX GSU-2 · 1993 · 62.9 KB Residual Synthesizer</div>
+            <h1>Draw Anything. A 1993 SNES Writes the Code.</h1>
+            <p class="hero-sub">
+              Paint any 16&times;16 shape on the left pad—or pick one of <strong>12 never-seen icons</strong>
+              held completely out of training—and hit <strong>Synthesize</strong>. Running directly from
+              <code>sketch_llm.bin</code>, a pure-integer 1.58-bit neural network reads its own live pixel error
+              after every stroke and emits up to 8 additive and subtractive drawing primitives
+              (<code>RECT±</code>, <code>CIRC±</code>, <code>TRI+</code>, lines, and diagonals) to sculpt
+              your drawing in 32&nbsp;bytes of bytecode.
+            </p>
+          </div>
+
+          <!-- Right Column: Cohesive Handheld SNES Sketch Deck -->
+          <div class="handheld">
+            <!-- Direct Sketchpad Toolbar -->
+            <div class="sketch-toolbar">
+              <div class="sketch-tools-left">
+                <div class="segmented" role="group" aria-label="Brush mode">
+                  <button type="button" class="seg-btn active" id="btn-tool-draw" title="Paint pixels (click/drag on left pad)">Draw</button>
+                  <button type="button" class="seg-btn" id="btn-tool-erase" title="Erase pixels (click/drag on left pad)">Erase</button>
+                </div>
+                <button type="button" class="tool-btn" id="btn-clear" title="Clear sketchpad (SELECT)">Clear</button>
+                <button type="button" class="tool-btn" id="btn-invert" title="Invert all 256 sketch pixels">Invert</button>
+              </div>
+              <button type="button" class="synth-cta-btn" id="btn-synthesize" title="Run 1.58-bit SuperFX synthesis on current drawing (A)">
+                <span class="synth-cta-key">A</span>
+                <span>Synthesize</span>
+              </button>
+            </div>
+
+            <!-- 12 Unseen OOD Shape Quick-Pick Grid -->
+            <div class="preset-strip" id="preset-strip" role="group" aria-label="12 never-seen showcase shapes"></div>
+
+            <!-- Seamless Screen + Docked SNES Controller -->
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="viewport-frame" id="viewport-frame">
+                  <canvas id="sketch-canvas" width="256" height="224" aria-label="Interactive SNES SuperFX AI Sketch dual 16x16 screen. Paint on the left sketchpad."></canvas>
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="loading-overlay" id="loading-overlay">Loading sketch_llm.bin…</div>
+                </div>
+              </div>
+
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Previous unseen shape (L)">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl">Prev Shape</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Next unseen shape (R)">
+                    <span class="bumper-lbl">Next Shape</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad sketchpad cursor">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" aria-label="Move cursor up" title="Cursor Up">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" aria-label="Move cursor left" title="Cursor Left">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" aria-label="Move cursor right" title="Cursor Right">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" aria-label="Move cursor down" title="Cursor Down">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Clear sketchpad (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl active" id="pad-start" title="Toggle Real Pace / Instant (START)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="Face buttons">
+                    <button type="button" class="face-btn face-x" id="pad-x" title="Toggle Residual Diff Overlay (X)">X</button>
+                    <button type="button" class="face-btn face-y" id="pad-y" title="Replay Primitives Step-by-Step (Y)">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Synthesize Bytecode (A)">A</button>
+                    <button type="button" class="face-btn face-b" id="pad-b" title="Toggle Pixel at Cursor (B)">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend">
+                  <span><strong>A</strong> Synthesize</span>
+                  <span><strong>B</strong> Toggle Px</span>
+                  <span><strong>Y</strong> Replay</span>
+                  <span><strong>X</strong> Diff</span>
+                  <span><strong>L/R</strong> Shapes</span>
+                  <span><strong>SEL</strong> Clear</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <div class="segmented" role="group" aria-label="Simulation speed">
+                <button type="button" class="seg-btn active" id="btn-pace-real">21 MHz Pace</button>
+                <button type="button" class="seg-btn" id="btn-pace-instant">Instant</button>
+              </div>
+
+              <div class="segmented" role="group" aria-label="Screen framing">
+                <button type="button" class="seg-btn active" id="btn-view-hud">SNES HUD</button>
+                <button type="button" class="seg-btn" id="btn-view-pads">Dual Pads</button>
+              </div>
+
+              <button type="button" class="toggle-chip" id="btn-diff-toggle" aria-pressed="false" title="Toggle Residual Diff Overlay (X)">
+                <span class="toggle-dot"></span>
+                <span>Diff</span>
+              </button>
+
+              <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                <span class="toggle-dot"></span>
+                <span>Scanlines</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Left Column: Primitive Step Scrubber + Live Residual Heat Map & IoU Curve -->
+          <div class="hero-meta">
+            <div class="panel scrubber-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Primitive Step Scrubber</h2>
+                <span class="panel-note" id="scrub-step-badge">Step 0 / 0 · 0% IoU</span>
+              </div>
+
+              <div class="scrubber-bar">
+                <button type="button" class="play-btn" id="btn-scrub-play" aria-pressed="false">
+                  <span aria-hidden="true">▶</span>
+                  <span>Replay</span>
+                </button>
+                <input
+                  type="range"
+                  class="studio-range"
+                  id="prog-scrubber"
+                  min="0"
+                  max="8"
+                  step="1"
+                  value="0"
+                  aria-label="Scrub synthesized primitives step by step"
+                />
+              </div>
+
+              <div class="prog-list" id="prog-list" aria-label="Synthesized drawing primitives"></div>
+              <div class="step-explain" id="step-explain">
+                Paint directly on the left pad or select an unseen shape, then press Synthesize.
+              </div>
+            </div>
+
+            <div class="panel residual-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Live Residual Feedback</h2>
+                <span class="panel-note" id="res-shape-tag">HOUSE · Unseen</span>
+              </div>
+
+              <div class="residual-body">
+                <div class="res-map-wrap">
+                  <canvas id="res-heatmap-canvas" width="96" height="96" aria-label="Live 16x16 residual error map showing matched, missing, and overdrawn pixels"></canvas>
+                  <div class="res-legend">
+                    <span class="rl-item"><i class="rl-dot rl-match"></i>Match</span>
+                    <span class="rl-item"><i class="rl-dot rl-miss"></i>+Miss</span>
+                    <span class="rl-item"><i class="rl-dot rl-over"></i>-Extra</span>
+                  </div>
+                </div>
+
+                <div class="res-stats-col">
+                  <div class="res-kpi-grid">
+                    <div class="res-kpi">
+                      <span class="res-kpi-lbl">IoU Match</span>
+                      <strong class="res-kpi-val gold" id="kpi-iou">0%</strong>
+                    </div>
+                    <div class="res-kpi">
+                      <span class="res-kpi-lbl">Matched</span>
+                      <strong class="res-kpi-val cyan" id="kpi-match">0</strong>
+                    </div>
+                    <div class="res-kpi">
+                      <span class="res-kpi-lbl">+Missing</span>
+                      <strong class="res-kpi-val emerald" id="kpi-miss">0</strong>
+                    </div>
+                    <div class="res-kpi">
+                      <span class="res-kpi-lbl">-Extra</span>
+                      <strong class="res-kpi-val coral" id="kpi-over">0</strong>
+                    </div>
+                  </div>
+                  <div class="iou-curve-box">
+                    <div class="iou-curve-head">
+                      <span>Monotonic IoU Climb</span>
+                      <span id="kpi-cands">0 cands</span>
+                    </div>
+                    <canvas id="iou-curve-canvas" width="220" height="54" aria-label="IoU progression across synthesized primitives"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p class="key-hints">
+              Click or drag on left pad to paint · <kbd>A</kbd> Synthesize · <kbd>Y</kbd> Replay ·
+              <kbd>X</kbd> Diff · <kbd>B</kbd> Toggle Px · <kbd>C</kbd> Clear · <kbd>[</kbd><kbd>]</kbd> Shapes
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How Is This Even Possible? [ Visual Pipeline | Inside the Assembly ] -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Under the Hood</div>
+          <h2>How does a 62.9&nbsp;KB model code shapes it never saw?</h2>
+          <p class="section-desc">
+            The model was never shown a house, crown, heart, sword, or letter&nbsp;A during training—only
+            <strong>60,000 random geometric shapes</strong>. Instead of memorizing object templates, it solves a
+            simpler local problem at every step: look at the remaining pixel error (<code>TARGET − RENDERED</code>),
+            propose one primitive that closes the biggest gap or carves away excess ink, test the top candidates
+            directly on a scratch canvas in SRAM, and repeat.
+          </p>
+        </div>
+
+        <div class="arch-tabs-bar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+            <button type="button" class="arch-tab active" id="tab-arch-visual" data-arch-tab="visual" role="tab" aria-selected="true" aria-controls="arch-panel-visual">
+              Visual Pipeline
+            </button>
+            <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
+              Inside the Assembly
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Visual Pipeline -->
+        <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+          <!-- Stock SNES vs SuperFX GSU-2 -->
+          <div class="sfx-vs-grid" aria-label="Stock SNES CPU versus SuperFX GSU-2 cartridge chip">
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag">Stock 1990 SNES</span>
+                <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
+              </div>
+              <p>
+                An 8/16-bit console CPU with no fast signed multiply, slow memory bus, and planar 4bpp
+                tile formats. Evaluating a 576-input residual encoder, four autoregressive decoder heads,
+                and 16 candidate rasterizations per step would take well over half a minute per stroke.
+              </p>
+            </div>
+            <div class="sfx-vs-card sfx-vs-highlight">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag gold">1993 SuperFX Cartridge Chip</span>
+                <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
+              </div>
+              <p>
+                <strong>6&times; the clock</strong> plus single-cycle <code>FMULT</code> scaling,
+                <code>LMULT</code> for division-free unsigned IoU checks, a hardware <code>PLOT</code> unit
+                that draws beveled 4bpp cells straight into SRAM, and <strong>10 instruction-cache blocks</strong>
+                (every routine under 512&nbsp;bytes)—completing a full 7-step synthesis in ~4&nbsp;seconds.
+              </p>
+            </div>
+          </div>
+
+          <!-- Interactive 4-Stage Closed-Loop Pipeline Strip -->
+          <div class="panel pipeline-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Live 4-Stage Closed-Loop Synthesis</h3>
+                <p class="pipeline-sub">Inspect one synthesis step on a never-seen shape from raw pixel error to verified bytecode.</p>
+              </div>
+              <div class="segmented" id="pipe-shape-pills" role="group" aria-label="Select unseen showcase shape"></div>
+            </div>
+
+            <div class="pipe-step-bar">
+              <span class="pipe-step-lbl">Inspecting Step</span>
+              <div class="segmented" id="pipe-step-pills" role="group" aria-label="Select synthesis step"></div>
+              <span class="pipe-step-note" id="pipe-step-summary">Step 1</span>
+            </div>
+
+            <div class="pipeline-grid">
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">01</span>
+                  <span class="stage-meta" id="pipe-meta-0">576 int8 inputs</span>
+                </div>
+                <h4 class="stage-title">Residual Error &amp; Margins</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-0" width="160" height="128" aria-label="Stage 1: Residual pixel map and row/column error projections"></canvas>
+                </div>
+                <p>
+                  Every step feeds the 16&times;16 signed residual (<code>+48</code> missing, <code>-48</code> extra),
+                  the target silhouette, and 64 row/column error counts into SRAM.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">02</span>
+                  <span class="stage-meta" id="pipe-meta-1">1.58-bit trits</span>
+                </div>
+                <h4 class="stage-title">Ternary Policy &amp; AR Heads</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-1" width="160" height="128" aria-label="Stage 2: Live opcode logits from 1.58-bit ternary encoder"></canvas>
+                </div>
+                <p>
+                  A 5-layer ternary visual encoder produces a 128-byte code, then four autoregressive
+                  heads predict <code>op → x → y → p1 → p2</code> sequentially.
+                </p>
+              </article>
+
+              <article class="stage-card">
+                <div class="stage-top">
+                  <span class="stage-num">03</span>
+                  <span class="stage-meta" id="pipe-meta-2">Up to 16 cands</span>
+                </div>
+                <h4 class="stage-title">On-Chip SmartBeam Check</h4>
+                <div class="stage-code-box" id="pipe-stage-2" aria-label="Stage 3: Candidate primitives tested on scratch SRAM canvas"></div>
+                <p>
+                  The GSU rasterizes top proposals onto a 256-byte scratch canvas and compares
+                  <code>inter &times; best_u &gt; best_i &times; union</code> in unsigned 16-bit math—zero divisions.
+                </p>
+              </article>
+
+              <article class="stage-card stage-final">
+                <div class="stage-top">
+                  <span class="stage-num">04</span>
+                  <span class="stage-meta" id="pipe-meta-3">Monotonic IoU</span>
+                </div>
+                <h4 class="stage-title">Sculpted Canvas &amp; Loop</h4>
+                <div class="stage-frame">
+                  <canvas id="pipe-stage-3" width="160" height="128" aria-label="Stage 4: Updated reconstruction after committing winning primitive"></canvas>
+                </div>
+                <p>
+                  Only a strictly improving stroke commits; otherwise the chip emits <code>HALT</code>.
+                  The updated canvas immediately becomes the next step's error map.
+                </p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Zero-Memorization Generalization & Additive/Subtractive Sculpting Explorer -->
+          <div class="panel gen-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">Zero-Memorization Generalization: 60,000 Random Shapes → 85.2% Unseen IoU</h3>
+                <p class="pipeline-sub">
+                  Trained exclusively on random procedural CSG compositions, the model scores <strong>85.2% mean IoU</strong>
+                  on 12 held-out human icons—virtually identical to its <strong>85.2% IoU</strong> on 200 random validation
+                  shapes. Click any unseen shape to inspect its ADD/SUB sculpting sequence or load it into the sketchpad.
+                </p>
+              </div>
+              <div class="gen-stat-pills">
+                <span class="gen-pill gold">12 Unseen Icons: <strong>85.2%</strong></span>
+                <span class="gen-pill cyan">200 Random Val: <strong>85.2%</strong></span>
+              </div>
+            </div>
+
+            <div class="gen-grid">
+              <div class="ood-board" id="ood-board" aria-label="12 unseen out-of-distribution icon scores"></div>
+
+              <div class="sculpt-inspector">
+                <div class="sculpt-head">
+                  <div>
+                    <div class="sculpt-title" id="sculpt-title">HOUSE — 91% IoU in 7 primitives</div>
+                    <div class="sculpt-sub" id="sculpt-sub">Coarse additive silhouette first, then subtractive carving for windows and doorway</div>
+                  </div>
+                  <button type="button" class="tool-btn gold-btn" id="btn-load-into-deck">Load in Deck ↑</button>
+                </div>
+                <div class="sculpt-strip" id="sculpt-strip" aria-label="Step-by-step ADD and SUB primitive thumbnails"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hardware Architecture SVG Diagram -->
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 -4 980 284" role="img" aria-label="SNES 65C816, 128 KB LoROM, SuperFX GSU-2, 64 KB SRAM, and PPU Mode 1 architecture">
+              <defs>
+                <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--gold)" />
+                </marker>
+                <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--emerald)" />
+                </marker>
+                <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--cyan)" />
+                </marker>
+              </defs>
+
+              <rect x="275" y="18" width="435" height="252" rx="12" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke-soft)" stroke-dasharray="5 5" />
+              <text x="292" y="36" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (128 KB LoROM + 64 KB SRAM)</text>
+
+              <!-- 65C816 -->
+              <rect x="14" y="48" width="212" height="196" rx="10" fill="var(--svg-panel)" stroke="var(--svg-indigo-stroke)" stroke-width="1.3" />
+              <text x="30" y="74" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">RICOH 5A22 (65C816)</text>
+              <text x="30" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">3.58 MHz · Console CPU</text>
+              <line x1="30" y1="103" x2="210" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="30" y="124" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.4">• 16×16 Sketchpad Input</text>
+              <text x="30" y="144" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.4">• Bytecode Terminal HUD</text>
+              <text x="30" y="164" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.4">• Glowing OAM Cursor</text>
+              <text x="30" y="184" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.4">• VBlank Split-Half DMA</text>
+              <text x="30" y="204" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="10.4">• Diff Overlay &amp; Replay</text>
+              <text x="30" y="226" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="9.5">WRAM NMI reads joypad at 60 Hz</text>
+
+              <!-- LoROM -->
+              <rect x="292" y="48" width="186" height="94" rx="8" fill="var(--svg-panel)" stroke="var(--svg-border)" />
+              <text x="306" y="70" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">128 KB LoROM</text>
+              <text x="306" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.7">$00: 65C816 + HUD Engine</text>
+              <text x="306" y="103" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.7">$01: 10 GSU Cache Blocks</text>
+              <text x="306" y="118" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.7">$41: Weights + LUTs (62.9 KB)</text>
+              <text x="306" y="133" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.5">Single ROM bank · 0 crossings</text>
+
+              <!-- GSU-2 -->
+              <rect x="292" y="158" width="186" height="96" rx="8" fill="var(--svg-card)" stroke="var(--svg-gold-stroke-strong)" stroke-width="1.4" />
+              <text x="306" y="180" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SUPERFX GSU-2</text>
+              <text x="306" y="196" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.7">21.47 MHz · 16-bit RISC</text>
+              <text x="306" y="213" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.7">• 1.58b Residual + AR Net</text>
+              <text x="306" y="228" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.7">• 10-Op CSG + SmartBeam</text>
+              <text x="306" y="243" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.7">• Hardware 4bpp PLOT</text>
+
+              <!-- Cart SRAM -->
+              <rect x="506" y="48" width="188" height="206" rx="8" fill="var(--svg-panel)" stroke="var(--svg-emerald-stroke)" stroke-width="1.3" />
+              <text x="520" y="72" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">64 KB CART SRAM</text>
+              <text x="520" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.7">Bank $70:0000..$70:FFFF</text>
+              <line x1="520" y1="99" x2="680" y2="99" stroke="var(--svg-border-soft)" />
+              <rect x="520" y="108" width="160" height="24" rx="4" fill="var(--svg-bg)" stroke="var(--svg-cyan-stroke-soft)" />
+              <text x="528" y="124" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.2">$0100 PROG_BUF (32 B)</text>
+              <rect x="520" y="138" width="160" height="24" rx="4" fill="var(--svg-bg)" stroke="var(--svg-indigo-stroke-soft)" />
+              <text x="528" y="154" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="9.2">$0200 4× Canvases (1 KB)</text>
+              <rect x="520" y="168" width="160" height="26" rx="4" fill="var(--svg-bg)" stroke="var(--svg-emerald-stroke-soft)" />
+              <text x="528" y="185" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.2">$0700 Residual + H (1.4 KB)</text>
+              <rect x="520" y="200" width="160" height="38" rx="4" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke)" />
+              <text x="528" y="216" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.3">$4000 / $6000 Dual 4bpp</text>
+              <text x="528" y="230" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.7">96×96 Beveled Canvases</text>
+
+              <!-- SNES PPU -->
+              <rect x="752" y="48" width="214" height="196" rx="10" fill="var(--svg-panel)" stroke="var(--svg-border)" stroke-width="1.2" />
+              <text x="768" y="74" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">SNES PPU (MODE 1)</text>
+              <text x="768" y="91" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="10">256×224 · 60 Hz NTSC</text>
+              <line x1="768" y1="103" x2="950" y2="103" stroke="var(--svg-border-soft)" />
+              <text x="768" y="124" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2">BG1 · Dual 96×96 Pads</text>
+              <text x="768" y="140" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  Left cyan sketchpad</text>
+              <text x="768" y="156" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  Right gold AI / diff</text>
+              <text x="768" y="182" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="10.2">BG2 · Bytecode HUD</text>
+              <text x="768" y="198" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  IoU meter + 8 ops + keys</text>
+              <text x="768" y="220" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="10.2">OBJ · Sketch Cursor</text>
+              <text x="768" y="235" fill="var(--svg-text-sub)" font-family="ui-monospace, monospace" font-size="9.5">  Gold/coral 8×8 bracket</text>
+
+              <!-- Connectors -->
+              <path d="M226 196 L288 196" stroke="var(--cyan)" stroke-width="1.8" marker-end="url(#arr-cyan)" />
+              <text x="256" y="189" text-anchor="middle" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="8.8">CMD</text>
+              <path d="M385 142 L385 154" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" />
+              <path d="M478 206 L502 206" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+              <path d="M694 176 L748 176" stroke="var(--emerald)" stroke-width="1.8" marker-end="url(#arr-em)" />
+              <text x="721" y="168" text-anchor="middle" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="8.8">DMA</text>
+              <text x="721" y="190" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.2">4.6 KB</text>
+              <path d="M226 108 L254 108 L254 11 L600 11 L600 45" fill="none" stroke="var(--cyan)" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arr-cyan)" />
+              <text x="425" y="9" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.6">TARGET[256] + CMD → $70:0000</text>
+            </svg>
+          </div>
+
+          <!-- Two Clean Technical Summary Cards -->
+          <div class="tricks-grid">
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Engine A · 1.58-Bit Residual Policy</h3>
+                <span class="panel-note">62.9 KB · Bank $41</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>1. Live spatial error + margin projections</span>
+                    <span>576 int8 inputs</span>
+                  </div>
+                  <code>v_in = [48·(T − R), ±48·T, 3·miss_row/col, 3·over_row/col]</code>
+                  <p>Bounding every input to <code>[-48, +48]</code> guarantees the 576-wide dot product never exceeds <code>±27,648</code>—completely safe inside a 16-bit signed accumulator.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>2. Zero-skip trits + single-cycle FMULT</span>
+                    <span>4 trits / byte</span>
+                  </div>
+                  <code>val = (acc * mult_q15) &gt;&gt; 15; out = clamp_i8(val + bias)</code>
+                  <p>Zero trits skip Cart SRAM reads entirely, while a single hardware <code>FMULT; ROL</code> scales each row without floating point or 32-bit math.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Engine B · CSG VM &amp; SmartBeam</h3>
+                <span class="panel-note">10 opcodes · 32 B max</span>
+              </div>
+              <div class="math-list">
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>3. Additive + subtractive sculpting ISA</span>
+                    <span>4 bytes / op</span>
+                  </div>
+                  <code>RECT± · CIRC± · HLIN+ · VLIN+ · DGR+ · DGL+ · TRI+ · HALT</code>
+                  <p>Giving the chip erase primitives (<code>RECT-</code>, <code>CIRC-</code>) lets it lay down a bold silhouette first and punch out doors, eyes, and letter counters afterward.</p>
+                </div>
+                <div class="math-item">
+                  <div class="math-item-head">
+                    <span>4. Division-free uint16 execution check</span>
+                    <span>Max 65,280</span>
+                  </div>
+                  <code>inter * best_union &gt; best_inter * union</code>
+                  <p>Because <code>inter ≤ 255</code> and <code>union ≤ 256</code>, cross-multiplying IoU fractions fits inside unsigned 16-bit <code>LMULT</code> with zero division—locking monotonic improvement on every step.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Inside the Assembly -->
+        <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+          <div id="code-tour-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Hardware Captures & Bootable Cartridge -->
+    <section class="section" id="cartridge">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Cartridge</div>
+          <h2>Running on <code>bsnes</code></h2>
+          <p class="section-desc">
+            Captured directly from unmodified <code>snes_ai_sketch.sfc</code> running on cycle-accurate
+            <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX speed—every stroke synthesized, verified,
+            and plotted on-cartridge.
+          </p>
+        </div>
+
+        <div class="hardware-grid">
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img src="./rom/out/sketch_showcase_bsnes.gif" alt="Live bsnes capture of SNES SuperFX AI Sketch synthesizing unseen icons and custom drawings step by step" loading="lazy" />
+            </div>
+            <figcaption class="capture-cap">
+              Live step-by-step synthesis on <code>bsnes</code>: residual error flashes between strokes while the GSU streams syntax-colored ADD/SUB bytecode into the lower terminal.
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img src="./rom/out/sketch_grid_bsnes.png" alt="Six unseen shapes synthesized on bsnes including Heart, House, Crown, Smiley, Sword, and Letter A" loading="lazy" />
+            </div>
+            <figcaption class="capture-cap">
+              Six unseen icons synthesized directly on the 128&nbsp;KB cartridge—showing coarse silhouettes followed by subtractive carving for windows, doors, and eyes.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_ai_sketch.sfc</code> — Bootable 128&nbsp;KB SuperFX Cartridge</h3>
+            <p>
+              Boots in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, or on
+              original SNES hardware via FXPAK Pro. Press <code>SELECT</code> to clear the canvas, draw with
+              <code>D-Pad</code> + <code>B</code>/<code>Y</code>, tap <code>A</code> to synthesize bytecode,
+              <code>X</code> for the residual diff overlay, and <code>START</code> to replay strokes.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_ai_sketch.sfc" download="snes_ai_sketch.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (128 KB)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SUPER FX2 // AI SKETCH</div>
+        <div class="footer-links">
+          <a href="./README.md">README</a>
+          <a href="./rom/src/gsu_sketch.asm">GSU-2 Assembly</a>
+          <a href="../snes-ai-turtle/">AI Turtle →</a>
+          <a href="../snes-superfx-3dgs/">SNES 3DGS →</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent, non-commercial hobbyist research project. Not affiliated with, endorsed by, or sponsored by
+        Nintendo Co., Ltd. or Argonaut Software. Super Nintendo Entertainment System, SNES, Super Famicom, and
+        SuperFX are trademarks or registered trademarks of Nintendo Co., Ltd.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function syncLabel(theme) {
+        if (!btn) return;
+        btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      }
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try { localStorage.setItem('anach-theme', theme); } catch (e) {}
+        }
+        syncLabel(theme);
+        window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme: theme } }));
+      }
+      syncLabel(document.documentElement.dataset.theme || 'dark');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+          applyTheme(current === 'dark' ? 'light' : 'dark', true);
+        });
+      }
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          var stored = null;
+          try { stored = localStorage.getItem('anach-theme'); } catch (err) {}
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'dark' : 'light', false);
+          }
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
