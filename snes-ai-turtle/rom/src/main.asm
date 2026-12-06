@@ -68,6 +68,7 @@ lorom
 !HDR_ROW_BUF = $0400    ; 64-byte (32-tile) staging buffer for Header Row 2
 !TEL_ROW_BUF = $0440    ; 64-byte (32-tile) staging buffer for Telemetry Row 24
 !ASM_BUF     = $0480    ; 192-byte (3 x 32 tiles) staging buffer for Rows 21..23
+!GAUGE_BUF   = $0540    ; 16-byte (8-tile) vertical progress gauge for Col 2 Rows 7..14
 
 ; ---- SNES SuperFX LoROM Header ($00:FFB0..$00:FFFF) ----
 org $00FFB0
@@ -230,7 +231,7 @@ Reset:
     lda #$01
     sta $420B
 
-    ; Upload 216 4bpp tiles (HUD font + chrome + 8-dir OBJ turtle sprites = 6,912 B) -> VRAM $6000
+    ; Upload 256 4bpp tiles (HUD font + studio chrome + SNES buttons + OBJ turtle = 8,192 B) -> VRAM $6000
     rep #$20
     lda #$6000
     sta $2116
@@ -238,11 +239,38 @@ Reset:
     sta $4300
     lda #HudAssetsData
     sta $4302
-    lda.w #6912
+    lda.w #8192
     sta $4305
     sep #$20
     lda #$00
     sta $4304
+    lda #$01
+    sta $420B
+
+    ; Upload 8 8bpp BG1 recessed panel backdrop tiles (512 B) -> Buffer A ($2820) & Buffer B ($5820)
+    rep #$20
+    lda #$2820
+    sta $2116
+    lda #$1801
+    sta $4300
+    lda.w #(HudAssetsData+8192)
+    sta $4302
+    lda.w #512
+    sta $4305
+    sep #$20
+    lda #$00
+    sta $4304
+    lda #$01
+    sta $420B
+
+    rep #$20
+    lda #$5820
+    sta $2116
+    lda.w #(HudAssetsData+8192)
+    sta $4302
+    lda.w #512
+    sta $4305
+    sep #$20
     lda #$01
     sta $420B
 
@@ -762,17 +790,17 @@ UploadPromptPalette:
     rts
 
 UploadAuxPalettes:
-    ; BG2 Palette 1 (CGRAM 16..23): Cyan / Emerald / Coral HUD highlight text!
+    ; BG2 Palette 1 (CGRAM 16..31) + BG2 Palette 2 (CGRAM 32..47): 64 bytes!
     sep #$20
     lda #16
     sta $2121
     ldx #$0000
-.bg2p1_lp:
+.bg2p12_lp:
     lda Bg2Pal1Data,x
     sta $2122
     inx
-    cpx.w #16
-    bne .bg2p1_lp
+    cpx.w #64
+    bne .bg2p12_lp
 
     ; OBJ Palette 0 (CGRAM 128..135): Glowing 8-dir Turtle/Pen Cursor!
     lda #128
@@ -787,45 +815,72 @@ UploadAuxPalettes:
     rts
 
 ; ============================================================================
-; Static BG2 HUD Layout (Banner, Viewport Chrome, Side Specs & Controls)
+; Static BG1 Recessed Studio Panels & BG2 Retail 16-Bit HUD Layout
 ; ============================================================================
+; Helper: FillBg1Span (A=VRAM word addr, X=count, Y=tile word)
+FillBg1Span:
+    rep #$20
+    sta $2116
+    tya
+.lp:
+    sta $2118
+    dex
+    bne .lp
+    rts
+
 DrawStaticHud:
     rep #$20
-    ; Row 0: Title Banner with mini turtle icon + AI spark emblem
-    lda.w #($7400+0*32+1)
-    sta $2116
-    lda #$20CE               ; Tile 206 (mini turtle icon!)
-    sta $2118
-    lda.w #($7400+0*32+2)
-    ldx #HudBannerStr
-    ldy #$2040               ; Gold font (pal 0, tile+64)
-    jsr WriteHudStrVram
-    lda.w #($7400+0*32+30)
-    sta $2116
-    lda #$20CF               ; Tile 207 (AI spark emblem)
-    sta $2118
+    ; ---- 1. Stamp BG1 Recessed Studio Panel Backdrops (100% outside 20x16 viewport!) ----
+    ; Row 0 (cols 0..31): Elevated studio header bar (tile 321 = $0141)
+    lda.w #($7000+0*32+0)  : ldx.w #32 : ldy #$0141 : jsr FillBg1Span
+    ; Row 1 (cols 0..31): Header bottom bevel cap + clean obsidian breathing room ($0142)
+    lda.w #($7000+1*32+0)  : ldx.w #32 : ldy #$0142 : jsr FillBg1Span
+    ; Row 2: Highlighted Subject Pill (cols 2..8 = $0143), Seed Badge (cols 13..19 = $0144),
+    ;        Mode Pill (cols 21..25 = $0145), Status Badge (cols 27..30 = $0144)
+    lda.w #($7000+2*32+2)  : ldx.w #7  : ldy #$0143 : jsr FillBg1Span
+    lda.w #($7000+2*32+13) : ldx.w #7  : ldy #$0144 : jsr FillBg1Span
+    lda.w #($7000+2*32+21) : ldx.w #5  : ldy #$0145 : jsr FillBg1Span
+    lda.w #($7000+2*32+27) : ldx.w #4  : ldy #$0144 : jsr FillBg1Span
+    ; Rows 21..23 (cols 1..30): Recessed dark navy Dev Monitor Terminal interior ($0146)
+    lda.w #($7000+21*32+1) : ldx.w #30 : ldy #$0146 : jsr FillBg1Span
+    lda.w #($7000+22*32+1) : ldx.w #30 : ldy #$0146 : jsr FillBg1Span
+    lda.w #($7000+23*32+1) : ldx.w #30 : ldy #$0146 : jsr FillBg1Span
+    ; Row 24 (cols 1..30): Recessed Dev Monitor Status Footer ($0147)
+    lda.w #($7000+24*32+1) : ldx.w #30 : ldy #$0147 : jsr FillBg1Span
+    ; Row 25 (cols 0..31): Bottom SNES Button Control Dock ($0148)
+    lda.w #($7000+25*32+0) : ldx.w #32 : ldy #$0148 : jsr FillBg1Span
 
-    ; Row 1: Subtitle
-    lda.w #($7400+1*32+1)
-    ldx #HudSubStr
-    ldy #$2080               ; Slate gray font
+    ; ---- 2. Row 0: Sleek Recessed Title Bar w/ Custom Multi-Color Turtle & AI Spark ----
+    lda.w #($7400+0*32+1) : sta $2116
+    lda #$24CE : sta $2118               ; Tile 206 (Pal 1 multi-color mini turtle emblem!)
+    lda.w #($7400+0*32+5)
+    ldx #HudBannerGold
+    ldy #$2040                           ; Gold font: "SUPER FX2"
     jsr WriteHudStrVram
+    lda.w #($7400+0*32+15)
+    ldx #HudBannerSlash
+    ldy #$2400                           ; Cyan font: "//"
+    jsr WriteHudStrVram
+    lda.w #($7400+0*32+18)
+    ldx #HudBannerTitle
+    ldy #$2000                           ; Crisp white font: "AI TURTLE"
+    jsr WriteHudStrVram
+    lda.w #($7400+0*32+30) : sta $2116
+    lda #$24CF : sta $2118               ; Tile 207 (Pal 1 AI spark emblem!)
 
-    ; Row 3: Top Viewport Chrome (cols 5..26)
-    lda.w #($7400+3*32+5)
-    sta $2116
-    lda #$20C4               ; 196: TL gold corner
-    sta $2118
+    ; ---- 3. Beveled Metallic SuperFX Studio Viewport Bezel (Cols 5..26, Rows 3..20) ----
+    ; Row 3: Top bezel w/ gold-riveted corner brackets
+    lda.w #($7400+3*32+5) : sta $2116
+    lda #$24C4 : sta $2118               ; 196: TL beveled gold corner
     ldx.w #20
-    lda #$20C0               ; 192: top rail
+    lda #$24C0                           ; 192: top 5px metallic bezel
 .top_rail:
     sta $2118
     dex
     bne .top_rail
-    lda #$20C5               ; 197: TR gold corner
-    sta $2118
+    lda #$24C5 : sta $2118               ; 197: TR beveled gold corner
 
-    ; Rows 4..19: Left (col 5) & Right (col 26) rails
+    ; Rows 4..19: Left (col 5) & Right (col 26) 5px beveled rails w/ center machined notches
     ldy #$0000
 .side_lp:
     tya : clc : adc #$0004
@@ -834,47 +889,81 @@ DrawStaticHud:
     sta !TMP0
     clc : adc #$0005
     sta $2116
-    lda #$20C2               ; 194: left rail
+    cpy #$0007 : beq .l_notch
+    cpy #$0008 : beq .l_notch
+    lda #$24C2                           ; 194: left beveled rail
+    bra .l_wr
+.l_notch:
+    lda #$24CC                           ; 204: left machined center notch
+.l_wr:
     sta $2118
     lda !TMP0
     clc : adc.w #26
     sta $2116
-    lda #$20C3               ; 195: right rail
+    cpy #$0007 : beq .r_notch
+    cpy #$0008 : beq .r_notch
+    lda #$24C3                           ; 195: right beveled rail
+    bra .r_wr
+.r_notch:
+    lda #$24D8                           ; 216: right machined center notch
+.r_wr:
     sta $2118
     iny
     cpy.w #16
     bne .side_lp
 
-    ; Row 20: Bottom Viewport Chrome (cols 5..26)
-    lda.w #($7400+20*32+5)
-    sta $2116
-    lda #$20C6               ; 198: BL gold corner
-    sta $2118
+    ; Row 20: Bottom bezel w/ gold-riveted corner brackets
+    lda.w #($7400+20*32+5) : sta $2116
+    lda #$24C6 : sta $2118               ; 198: BL beveled gold corner
     ldx.w #20
-    lda #$20C1               ; 193: bottom rail
+    lda #$24C1                           ; 193: bottom 5px metallic bezel
 .bot_rail:
     sta $2118
     dex
     bne .bot_rail
-    lda #$20C7               ; 199: BR gold corner
+    lda #$24C7 : sta $2118               ; 199: BR beveled gold corner
+
+    ; ---- 4. Clean Architectural Side Wings: Live Progress Gauge (L) + 8-Color Palette Strip (R) ----
+    ; Left Wing architectural brackets + "VM" header + Gauge caps (Rows 6 & 15, Col 2)
+    lda.w #($7400+4*32+1)  : sta $2116 : lda #$24F6 : sta $2118
+    lda.w #($7400+16*32+1) : sta $2116 : lda #$24F8 : sta $2118
+    lda.w #($7400+5*32+2)  : ldx #HudVmTag : ldy #$2080 : jsr WriteHudStrVram
+    lda.w #($7400+6*32+2)  : sta $2116 : lda #$24E0 : sta $2118 ; Gauge top cap
+    lda.w #($7400+15*32+2) : sta $2116 : lda #$24E1 : sta $2118 ; Gauge bot cap
+
+    ; Right Wing architectural brackets + "CL" header + 8 Live Prompt Palette Swatches (Rows 7..14, Col 29)!
+    lda.w #($7400+4*32+30)  : sta $2116 : lda #$24F7 : sta $2118
+    lda.w #($7400+16*32+30) : sta $2116 : lda #$24F9 : sta $2118
+    lda.w #($7400+5*32+28)  : ldx #HudClTag : ldy #$2080 : jsr WriteHudStrVram
+    lda.w #($7400+6*32+29)  : sta $2116 : lda #$24EA : sta $2118 ; Palette top cap
+    ldy #$0000
+.sw_lp:
+    tya : clc : adc #$0007
+    asl : asl : asl : asl : asl
+    clc : adc.w #($7400+29)
+    sta $2116
+    tya : clc : adc #$20E2               ; BG2 Pal 0 tiles 226..233 (COL_0..COL_7 live swatches!)
     sta $2118
+    iny
+    cpy.w #8
+    bne .sw_lp
+    lda.w #($7400+15*32+29) : sta $2116 : lda #$24EB : sta $2118 ; Palette bot cap
 
-    ; Left & Right Vertical Margin Hardware Specs
-    lda.w #($7400+6*32+1)  : ldx #HudL0 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+8*32+1)  : ldx #HudL1 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+13*32+1) : ldx #HudL2 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+15*32+1) : ldx #HudL3 : ldy #$2080 : jsr WriteHudStrVram
-
-    lda.w #($7400+6*32+27)  : ldx #HudR0 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+8*32+27)  : ldx #HudR1 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+13*32+27) : ldx #HudR2 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+15*32+27) : ldx #HudR3 : ldy #$2080 : jsr WriteHudStrVram
-
-    ; Row 25: Controls Legend (Y=200..207, safely above scanline 212!)
-    lda.w #($7400+25*32+1)
-    ldx #HudCtrlStr
-    ldy #$2080
-    jsr WriteHudStrVram
+    ; ---- 5. Row 25: Pixel-Art Colored SNES Button Control Dock (Y=200..207) ----
+    ; (A)NEW  (L)(R)ART  (+)SEED  (X)ASM  (Y)RPL  (ST)MD
+    lda.w #($7400+25*32+1)  : sta $2116 : lda #$24EC : sta $2118 ; (A) crimson
+    lda.w #($7400+25*32+2)  : ldx #HudBtnNew  : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+6)  : sta $2116 : lda #$28EF : sta $2118 ; (L) silver
+    lda #$28F0 : sta $2118                                       ; (R) silver
+    lda.w #($7400+25*32+8)  : ldx #HudBtnArt  : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+12) : sta $2116 : lda #$24F1 : sta $2118 ; (+) D-pad
+    lda.w #($7400+25*32+13) : ldx #HudBtnSd   : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+18) : sta $2116 : lda #$24ED : sta $2118 ; (X) cobalt blue
+    lda.w #($7400+25*32+19) : ldx #HudBtnAsm  : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+23) : sta $2116 : lda #$24EE : sta $2118 ; (Y) emerald
+    lda.w #($7400+25*32+24) : ldx #HudBtnRpl  : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+28) : sta $2116 : lda #$24F2 : sta $2118 ; (ST) pill
+    lda.w #($7400+25*32+29) : ldx #HudBtnMd   : ldy #$2080 : jsr WriteHudStrVram
     rts
 
 ; WriteHudStrVram: A=VRAM word addr, X=null-term str ptr, Y=tile base ($2000/$2040/$2080)
@@ -901,7 +990,7 @@ WriteHudStrVram:
 ; Dynamic HUD Row Builders (WRAM staging -> fast VBlank DMA)
 ; ============================================================================
 
-; ---- Header Row 2: "ART:CASTLE  SD:0000  [ANIM] DRW" ----
+; ---- Header Row 2: "[ CASTLE ]  SD:0000 [ANM] DONE" ----
 BuildHeaderRow:
     rep #$20
     ldx #$0000
@@ -912,22 +1001,20 @@ BuildHeaderRow:
     cpx.w #64
     bne .clr
 
-    ; Col 1: "ART:" (gray)
-    ldy.w #(!HDR_ROW_BUF+1*2)
-    ldx #HudArtLbl
-    lda #$2080
-    jsr WriteStrBuf
-
-    ; Col 5: Active prompt name (gold)
+    ; Col 1..9: Highlighted Subject Pill (gold brackets + centered 7-char gold subject name)
+    lda #$24F4               ; Gold left pill bracket
+    sta !HDR_ROW_BUF+1*2
     lda !TEL_PROMPT
     asl : asl : asl          ; prompt * 8
     clc : adc #PromptNameTbl
     tax
-    ldy.w #(!HDR_ROW_BUF+5*2)
-    lda #$2040               ; gold
+    ldy.w #(!HDR_ROW_BUF+2*2)
+    lda #$2040               ; bright gold
     jsr WriteStrBuf
+    lda #$24F5               ; Gold right pill bracket
+    sta !HDR_ROW_BUF+9*2
 
-    ; Col 13: "SD:" (gray) + 4-digit decimal seed (white)
+    ; Col 13..19: "SD:" (slate) + 4-digit decimal seed (white) inside recessed badge
     ldy.w #(!HDR_ROW_BUF+13*2)
     ldx #HudSdLbl
     lda #$2080
@@ -936,7 +1023,7 @@ BuildHeaderRow:
     lda !TEL_SEED
     jsr WriteDec4Buf
 
-    ; Col 21: Mode tag [ANIM] (emerald pal 1) or [FAST] (gold)
+    ; Col 21..25: Mode tag [ANM] (emerald pal 1) or [FST] (gold)
     ldy.w #(!HDR_ROW_BUF+21*2)
     lda !TEL_FAST
     bne .h_fast
@@ -949,7 +1036,7 @@ BuildHeaderRow:
 .h_wr_m:
     jsr WriteStrBuf
 
-    ; Col 27: State tag: GEN. / DRAW / DONE
+    ; Col 27..30: State tag: GEN. / DRAW / DONE
     ldy.w #(!HDR_ROW_BUF+27*2)
     lda !TEL_STATE
     beq .h_gen
@@ -979,7 +1066,7 @@ DmaHeaderRow:
     sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
     rts
 
-; ---- Live Bytecode Listing Rows 21..23 (auto-scrolling window + active op highlight!) ----
+; ---- Live Bytecode Listing Rows 21..23 (framed SNES Dev Monitor + active op highlight!) ----
 BuildAsmRows:
     rep #$20
     ; Clear all 3 rows (96 tiles = 192 bytes)
@@ -991,10 +1078,18 @@ BuildAsmRows:
     cpx.w #192
     bne .clr
 
+    ; Stamp Dev Monitor left & right beveled frame rails (Col 0 & Col 31 of Rows 21..23)
+    lda #$24DD : sta !ASM_BUF+0
+    lda #$24DE : sta !ASM_BUF+62
+    lda #$24D9 : sta !ASM_BUF+64
+    lda #$24DA : sta !ASM_BUF+126
+    lda #$24D9 : sta !ASM_BUF+128
+    lda #$24DA : sta !ASM_BUF+190
+
     ; Check ASM_SHOW (X toggles full 3-row bytecode vs compact 1-row active instruction!)
     lda !ASM_SHOW
     bne .full_listing
-    ; Compact mode: Row 21 shows "EXEC> <MNEM>  PC:XX/YY  X:CODE"
+    ; Compact mode: Row 21 shows "EXEC> <MNEM>  PC:XX/YY  X:LIST"
     ldy.w #(!ASM_BUF+1*2)
     ldx #HudExecLbl
     lda #$2400               ; cyan
@@ -1077,14 +1172,14 @@ BuildAsmRows:
     sta !ASM_WIN_ST
 .win_ready:
 
-    ; Write label prefix at Row 21 Col 1: ">" in cyan (drawing) or gold (codegen/done)
+    ; Write label prefix at Row 21 Col 1: Pal 1 play arrow (drawing) or Pal 1 turtle emblem
     lda !TEL_STATE
     cmp #$0001
     beq .pfx_cyan
-    lda #$20CE               ; mini turtle icon!
+    lda #$24CE               ; multi-color mini turtle emblem!
     bra .pfx_st
 .pfx_cyan:
-    lda #$20CD               ; emerald play triangle!
+    lda #$24CD               ; emerald play triangle!
 .pfx_st:
     sta !ASM_BUF+2
 
@@ -1122,10 +1217,10 @@ BuildAsmRows:
     and #$00FF
     sta !TMP0                ; TMP0 = len (3..5)
 
-    ; Check if it fits on current row (col + len <= 31)
+    ; Check if it fits on current row (col + len <= 30, preserving Col 31 right rail!)
     lda !ASM_CUR_COL
     clc : adc !TMP0
-    cmp.w #32
+    cmp.w #31
     bcc .fits_row
     ; Advance to next row (0 -> 1 -> 2)
     inc !ASM_CUR_ROW
@@ -1231,7 +1326,7 @@ DmaAsmRows:
     sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
     rts
 
-; ---- Telemetry Row 24: "LLM:2.85S  OP:36  ST:084  FWD16" ----
+; ---- Telemetry Row 24 + Vertical Live Progress Gauge (Col 2, Rows 7..14) ----
 BuildTelemetryRow:
     rep #$20
     ldx #$0000
@@ -1241,6 +1336,59 @@ BuildTelemetryRow:
     inx : inx
     cpx.w #64
     bne .clr
+
+    ; Stamp Dev Monitor bottom frame joints at Col 0 & Col 31
+    lda #$24DB : sta !TEL_ROW_BUF+0
+    lda #$24DC : sta !TEL_ROW_BUF+62
+
+    ; Build 8-segment vertical live progress gauge in !GAUGE_BUF (filled bottom-to-top!)
+    lda !TEL_STATE
+    beq .g_llm
+    cmp #$0002
+    beq .g_done
+    ; VM sketching live: emerald fill proportional to LAST_PC_W (0..proglen -> 1..8)
+    lda !LAST_PC_W
+    lsr : lsr
+    inc a
+    cmp.w #8 : bcc .g_vm_c
+    lda.w #8
+.g_vm_c:
+    sta !TMP0                ; lit count (1..8)
+    lda #$24CB               ; glowing emerald segment
+    bra .g_fill
+.g_llm:
+    ; LLM generating: cyan fill proportional to TEL_PROGLEN (0..48 -> 0..8)
+    lda !TEL_PROGLEN
+    lsr : lsr
+    cmp.w #8 : bcc .g_lm_c
+    lda.w #8
+.g_lm_c:
+    sta !TMP0
+    lda #$24CA               ; glowing cyan segment
+    bra .g_fill
+.g_done:
+    lda.w #8 : sta !TMP0
+    lda #$24CB               ; full glowing emerald!
+.g_fill:
+    sta !TMP1                ; lit tile
+    ; Row index k = 0 (top, row 7) .. 7 (bottom, row 14); lit when (8 - k) <= TMP0, i.e. k >= (8 - TMP0)
+    lda.w #8 : sec : sbc !TMP0
+    sta !TMP2                ; threshold: k < TMP2 -> empty, k >= TMP2 -> lit
+    ldx #$0000               ; k = 0..7
+    ldy #$0000               ; byte offset 0..14
+.g_lp:
+    cpx !TMP2
+    bcc .g_em
+    lda !TMP1
+    bra .g_st
+.g_em:
+    lda #$24C9               ; empty recessed gauge slot
+.g_st:
+    sta !GAUGE_BUF,y
+    iny : iny
+    inx
+    cpx.w #8
+    bne .g_lp
 
     ; Col 1: "LLM:" (gray) + time or token count
     ldy.w #(!TEL_ROW_BUF+1*2)
@@ -1281,7 +1429,7 @@ BuildTelemetryRow:
     lda !TEL_VMSTEPS
     jsr WriteDec3Buf
 
-    ; Col 25: Active opcode mnemonic in CYAN (while drawing) or "OK!" (done)
+    ; Col 25: Active opcode mnemonic in CYAN (while drawing) or "READY" (done)
     lda !TEL_STATE
     beq .t_end
     cmp #$0002
@@ -1314,6 +1462,15 @@ DmaTelemetryRow:
     lda #!TEL_ROW_BUF : sta $4302
     lda.w #64 : sta $4305
     sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
+
+    ; Vertical column DMA (+32 word increment!) for 8-segment live progress gauge (Col 2, Rows 7..14)
+    lda #$81 : sta $2115
+    rep #$20
+    lda.w #($7400+7*32+2) : sta $2116
+    lda #!GAUGE_BUF : sta $4302
+    lda.w #16 : sta $4305
+    sep #$20 : lda #$01 : sta $420B
+    lda #$80 : sta $2115     ; restore +1 increment!
     rts
 
 ; ---- Helpers ----
@@ -1411,9 +1568,21 @@ WriteDigitDiv:
 ZeroWord:
     dw $0000
 
-; BG2 Palette 1 (CGRAM 16..23): Cyan / Emerald / Coral highlight text
+; BG2 Palette 1 (CGRAM 16..31): Cyan/Emerald/Coral text + Beveled Studio Chrome + SNES Buttons!
+;   0=bg, 1=cyan, 2=emerald, 3=coral, 4=recessed chassis, 5=elevated header,
+;   6=steel-dark, 7=steel-mid, 8=steel-bright, 9=chrome, A=gold, B=gold-dark,
+;   C=(A)crimson, D=(X)blue, E=(Y)emerald, F=pure white
 Bg2Pal1Data:
-    dw $1041, $7F64, $2F47, $4DFF, $7FFF, $273F, $45EE, $2908
+    dw $0821, $7FA7, $3FA9, $3D7F, $1862, $2083, $30E5, $4989
+    dw $6EB1, $7FBA, $273F, $0DB4, $2D1E, $7DE7, $2F26, $7FFF
+
+; BG2 Palette 2 (CGRAM 32..47): Gold text + Recessed Terminal/Pill Fills + L/R/B Buttons!
+;   32=bg, 33=gold, 34=terminal navy, 35=footer bar, 36=amber pill, 37=emerald pill,
+;   38=cyan pill, 39=slate badge, 40=(A)dark, 41=(X)dark, 42=(Y)dark, 43=(B)gold,
+;   44=(B)dark, 45=(L/R)silver, 46=(L/R)shadow, 47=white
+Bg2Pal2Data:
+    dw $0821, $275F, $1041, $2083, $0887, $10C2, $20A2, $1C83
+    dw $1473, $4D03, $19C3, $1B1F, $0992, $66D3, $418A, $7FFF
 
 ; OBJ Palette 0 (CGRAM 128..135): Glowing 8-dir Turtle/Pen Cursor
 ObjPal0Data:
@@ -1429,40 +1598,38 @@ DirToSpr8:
     db 3, 3, 3, 4, 4, 4, 5, 5
     db 5, 6, 6, 6, 7, 7, 7, 0
 
-HudBannerStr: db "  SUPER FX2 // AI TURTLE   ", 0
-HudSubStr:    db "1.58B LLM -> LIVE VECTOR VM", 0
-HudArtLbl:    db "ART:", 0
-HudSdLbl:     db "SD:", 0
-HudAnimTag:   db "[ANM]", 0
-HudFastTag:   db "[FST]", 0
-HudGenTag:    db "GEN.", 0
-HudDrawTag:   db "DRAW", 0
-HudDoneTag:   db "DONE", 0
-HudLlmLbl:    db "LLM:", 0
-HudOpLbl:     db "OP:", 0
-HudStLbl:     db "ST:", 0
-HudExecLbl:   db "EXEC>", 0
-HudPcLbl:     db "PC:", 0
-HudXHint:     db "X:LIST", 0
-HudReadyStr:  db "READY!", 0
-HudCtrlStr:   db "A:NEW L/R:ART <>:SD X:ASM ST", 0
+HudBannerGold:  db "SUPER FX2", 0
+HudBannerSlash: db "//", 0
+HudBannerTitle: db "AI TURTLE", 0
+HudSdLbl:       db "SD:", 0
+HudAnimTag:     db "[ANM]", 0
+HudFastTag:     db "[FST]", 0
+HudGenTag:      db "GEN.", 0
+HudDrawTag:     db "DRAW", 0
+HudDoneTag:     db "DONE", 0
+HudLlmLbl:      db "LLM:", 0
+HudOpLbl:       db "OP:", 0
+HudStLbl:       db "ST:", 0
+HudExecLbl:     db "EXEC>", 0
+HudPcLbl:       db "PC:", 0
+HudXHint:       db "X:LIST", 0
+HudReadyStr:    db "READY", 0
+HudVmTag:       db "VM", 0
+HudClTag:       db "CL", 0
+HudBtnNew:      db "NEW", 0
+HudBtnArt:      db "ART", 0
+HudBtnSd:       db "SEED", 0
+HudBtnAsm:      db "ASM", 0
+HudBtnRpl:      db "RPL", 0
+HudBtnMd:       db "MD", 0
 
-HudL0: db "GSU2", 0
-HudL1: db "21MH", 0
-HudL2: db "1.58", 0
-HudL3: db "50OP", 0
-HudR0: db "MGRU", 0
-HudR1: db "Q106", 0
-HudR2: db "160P", 0
-HudR3: db "1993", 0
-
-; 6 Prompt names (8 bytes each, null-terminated)
+; 6 Prompt names centered in 7-char pill (8 bytes stride, null-terminated!)
 PromptNameTbl:
     db "CASTLE ", 0  ; 0
-    db "TREE   ", 0  ; 1
+    db " TREE  ", 0  ; 1
     db "ROCKET ", 0  ; 2
     db "FLOWER ", 0  ; 3
-    db "CAT    ", 0  ; 4
+    db "  CAT  ", 0  ; 4
     db "MANDALA", 0  ; 5
 
 ; 50-Opcode Disassembly Table (6 bytes each: len, 5 ASCII chars)

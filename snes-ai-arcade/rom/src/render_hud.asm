@@ -31,24 +31,40 @@
 !HUD_SLATE      = $3400  ; BG Pal 5
 !HUD_RED        = $3800  ; BG Pal 6
 
-; HUD Chrome Tile Indices (gen_sprites.py)
+; HUD Chrome Tile Indices (gen_sprites.py, 96 tiles = 3,072 B)
 !T_TRANS        = $0000  ; Transparent space
 !T_SPACE        = $0040  ; Solid dark HUD panel space
-!T_HTOP         = $0041
-!T_HBOT         = $0042
-!T_VLEFT        = $0043
-!T_VRIGHT       = $0044
-!T_TL           = $0045
-!T_TR           = $0046
-!T_BL           = $0047
-!T_BR           = $0048
-!T_HEART_FULL   = $0049
-!T_HEART_EMPTY  = $004A
-!T_STAR         = $004B
-!T_ARROW        = $004C
-!T_BAR_EMPTY    = $004D
-!T_BAR_FULL     = $004E
-!T_RAIL         = $004F
+!T_HTOP         = $0041  ; Double-line beveled modal top border
+!T_HBOT         = $0042  ; Double-line beveled modal bottom border
+!T_VLEFT        = $0043  ; Double-line beveled modal left border
+!T_VRIGHT       = $0044  ; Double-line beveled modal right border
+!T_TL           = $0045  ; Rounded beveled modal TL corner w/ gold rivet
+!T_TR           = $0046  ; Rounded beveled modal TR corner
+!T_BL           = $0047  ; Rounded beveled modal BL corner
+!T_BR           = $0048  ; Rounded beveled modal BR corner
+!T_HEART_FULL   = $0049  ; Glossy 16-bit crimson heart
+!T_HEART_EMPTY  = $004A  ; Recessed empty heart socket
+!T_STAR         = $004B  ; Gold trophy / goal star
+!T_ARROW        = $004C  ; Glowing emerald trigger arrow
+!T_BAR_EMPTY    = $004D  ; Beveled progress bar empty cell
+!T_BAR_FULL     = $004E  ; Beveled progress bar lit cell
+!T_RAIL         = $004F  ; 3px beveled metallic top HUD rail
+!T_DIV_L        = $0050  ; Modal horizontal divider left T-joint
+!T_DIV_M        = $0051  ; Modal horizontal divider middle bar
+!T_DIV_R        = $0052  ; Modal horizontal divider right T-joint
+!T_HDR_FILL     = $0053  ; Shaded elevated header fill accent
+!T_EMBLEM       = $0054  ; Mini arcade ship emblem
+!T_CLOCK        = $0055  ; Mini stopwatch / clock icon
+!T_SPARK        = $0056  ; Mini SuperFX AI Spark emblem
+!T_BTN_A        = $0057  ; SNES (A) crimson button cap
+!T_BTN_B        = $0058  ; SNES (B) amber-gold button cap
+!T_BTN_X        = $0059  ; SNES (X) cobalt-blue button cap
+!T_BTN_L        = $005A  ; SNES (L) brushed silver shoulder cap
+!T_BTN_R        = $005B  ; SNES (R) brushed silver shoulder cap
+!T_BTN_ST       = $005C  ; SNES (ST) start pill cap
+!T_PB_L         = $005D  ; Progress bar left rounded cap
+!T_PB_R         = $005E  ; Progress bar right rounded cap
+!T_COIN         = $005F  ; Mini gold coin / score badge icon
 
 ; ============================================================================
 ; OAM Helpers & BuildOamFrame
@@ -472,6 +488,15 @@ DrawModalBox:
 .dmb_b:
     sta !HUD_MAP,x : inx : inx : dey : bne .dmb_b
     lda.w #(!T_BR|!HUD_CYAN) : sta !HUD_MAP,x
+
+    ; Crisp metallic horizontal divider bar on Row 7 (separates header+progress/legend from bytecode!)
+    ldx.w #(7*64+1*2)
+    lda.w #(!T_DIV_L|!HUD_CYAN) : sta !HUD_MAP,x : inx : inx
+    lda.w #(!T_DIV_M|!HUD_CYAN)
+    ldy.w #28
+.dmb_div:
+    sta !HUD_MAP,x : inx : inx : dey : bne .dmb_div
+    lda.w #(!T_DIV_R|!HUD_CYAN) : sta !HUD_MAP,x
     rts
 
 ; ============================================================================
@@ -480,7 +505,7 @@ DrawModalBox:
 BuildHudFull:
     rep #$30
     jsr HudClearAll
-    ; Row 2: thin glowing separator rail (rest transparent!)
+    ; Row 2: sleek 3px beveled metallic separator rail (rest transparent!)
     ldx.w #(2*64)
     lda.w #(!T_RAIL|!HUD_CYAN)
     ldy.w #32
@@ -493,8 +518,9 @@ BuildHudPlayFast:
     lda.w #$0000 : jsr HudFillRowPanel
     lda.w #$0001 : jsr HudFillRowPanel
 
-    ; Row 0: GENRE  #SEED  SCR:00/10  HP:♥♥♥
-    ldx.w #(0*64+1*2)
+    ; Row 0: [EMBLEM] GENRE  #SEED  [COIN]SCR:00  HP:♥♥♥
+    ldx.w #(0*64+0*2)
+    lda.w #(!T_EMBLEM|!HUD_CYAN) : sta !HUD_MAP,x
     lda.w #!HUD_CYAN : sta !R_PAL
     lda !TEL_GENRE : asl : tax
     lda GenreStrPtrs,x : sta !R_PTR
@@ -507,14 +533,15 @@ BuildHudPlayFast:
     lda.w #'#' : jsr HudPutChar
     lda !TEL_SEED : jsr HudPutDec2
 
-    ; SCR:xx
+    ; [COIN] SCR:xx
     ldx.w #(0*64+13*2)
+    lda.w #(!T_COIN|!HUD_GOLD) : sta !HUD_MAP,x : inx : inx
     lda.w #!HUD_GOLD : sta !R_PAL
     lda.w #StrScr : sta !R_PTR : jsr HudPutStrRom
     lda !G_SCORE : jsr HudPutDec2
 
-    ; HP Hearts (up to 5 hearts at cols 25..29)
-    ldx.w #(0*64+22*2)
+    ; HP Hearts (up to 5 glossy hearts at cols 26..30)
+    ldx.w #(0*64+23*2)
     lda.w #!HUD_RED : sta !R_PAL
     lda.w #StrHp : sta !R_PTR : jsr HudPutStrRom
     ldy.w #$0000
@@ -529,7 +556,7 @@ BuildHudPlayFast:
     iny : cpy.w #5 : beq + : jmp .bhf_hp : +
 .bhf_hp_dn:
 
-    ; Row 1: Goal & Timer (or WIN/LOSE banner!)
+    ; Row 1: [STAR] GOAL & [CLOCK] Timer & 60FPS Badge (or WIN/LOSE banner!)
     lda !G_STATUS : bne + : jmp .bhf_r1_play : +
     cmp.w #$0001 : bne + : jmp .bhf_r1_win : +
     ; LOSE
@@ -544,26 +571,34 @@ BuildHudPlayFast:
     brl .bhf_bot
 
 .bhf_r1_play:
-    ldx.w #(1*64+1*2)
+    lda !TEL_STATE : bne .bhf_r1_goal
+    ldx.w #(1*64+0*2)
+    lda.w #(!T_SPARK|!HUD_GOLD) : sta !HUD_MAP,x : inx : inx
+    lda.w #!HUD_GOLD : sta !R_PAL
+    lda.w #StrCodingTop : sta !R_PTR : jsr HudPutStrRom
+    brl .bhf_r1_tmr
+.bhf_r1_goal:
+    ldx.w #(1*64+0*2)
+    lda.w #(!T_STAR|!HUD_GOLD) : sta !HUD_MAP,x
     lda.w #!HUD_WHITE : sta !R_PAL
     lda !CFG_GOAL : asl : tax
     lda GoalStrPtrs,x : sta !R_PTR
     ldx.w #(1*64+1*2)
     jsr HudPutStrRom
+.bhf_r1_tmr:
 
     ; Timer seconds = G_FRAME / 60 (fast hardware divider $4204/$4206!)
     lda !G_FRAME : sta $4204
     sep #$20 : lda.b #60 : sta $4206
     nop : nop : nop : nop : nop : nop : nop : nop
     rep #$20
-    lda $4214
-    ldx.w #(1*64+17*2)
+    ldx.w #(1*64+18*2)
+    lda.w #(!T_CLOCK|!HUD_CYAN) : sta !HUD_MAP,x : inx : inx
     lda.w #!HUD_SLATE : sta !R_PAL
-    lda.w #StrTime : sta !R_PTR : jsr HudPutStrRom
     lda $4214 : jsr HudPutDec2
     lda.w #'S' : jsr HudPutChar
 
-    ldx.w #(1*64+25*2)
+    ldx.w #(1*64+26*2)
     lda.w #!HUD_GREEN : sta !R_PAL
     lda.w #Str60Fps : sta !R_PTR : jsr HudPutStrRom
 
@@ -572,7 +607,7 @@ BuildHudPlayFast:
     lda.w #26 : jsr HudFillRowPanel
     lda.w #27 : jsr HudFillRowPanel
 
-    ; Row 26: Live Rule Flash if active, else controls
+    ; Row 26: Live Rule Flash if active, else pixel-art colored SNES button dock!
     lda !TEL_STATE : bne + : jmp .bhf_bot_gen : +
     lda !G_RULE_FLASH : bne + : jmp .bhf_bot_ctrl : +
     lda !G_LAST_RULE : cmp.w #80 : bcc + : jmp .bhf_bot_ctrl : +
@@ -585,19 +620,44 @@ BuildHudPlayFast:
 
 .bhf_bot_gen:
     ldx.w #(26*64+1*2)
+    lda.w #(!T_SPARK|!HUD_GOLD) : sta !HUD_MAP,x : inx : inx
     lda.w #!HUD_GOLD : sta !R_PAL
     lda.w #StrLlmRun : sta !R_PTR : jsr HudPutStrRom
     brl .bhf_row27
 
 .bhf_bot_ctrl:
+    ; Pixel-art colored SNES button icons: (A)NEW (L)(R)GENRE (X)CODE (B)ACT (ST)RST
     ldx.w #(26*64+1*2)
+    lda.w #(!T_BTN_A|!HUD_WHITE) : sta !HUD_MAP,x : inx : inx
+    lda.w #!HUD_WHITE : sta !R_PAL
+    lda.w #StrBtnNew : sta !R_PTR : jsr HudPutStrRom
+
+    ldx.w #(26*64+6*2)
+    lda.w #(!T_BTN_L|!HUD_WHITE) : sta !HUD_MAP,x : inx : inx
+    lda.w #(!T_BTN_R|!HUD_WHITE) : sta !HUD_MAP,x : inx : inx
+    lda.w #StrBtnGenre : sta !R_PTR : jsr HudPutStrRom
+
+    ldx.w #(26*64+14*2)
+    lda.w #(!T_BTN_X|!HUD_WHITE) : sta !HUD_MAP,x : inx : inx
+    lda.w #StrBtnCode : sta !R_PTR : jsr HudPutStrRom
+
+    ldx.w #(26*64+20*2)
+    lda.w #(!T_BTN_B|!HUD_WHITE) : sta !HUD_MAP,x : inx : inx
+    lda.w #StrBtnAct : sta !R_PTR : jsr HudPutStrRom
+
+    ldx.w #(26*64+25*2)
+    lda.w #(!T_BTN_ST|!HUD_WHITE) : sta !HUD_MAP,x : inx : inx
     lda.w #!HUD_SLATE : sta !R_PAL
-    lda.w #StrControls : sta !R_PTR : jsr HudPutStrRom
+    lda.w #StrBtnRst : sta !R_PTR : jsr HudPutStrRom
 
 .bhf_row27:
     ldx.w #(27*64+1*2)
+    lda.w #(!T_SPARK|!HUD_GOLD) : sta !HUD_MAP,x
+    ldx.w #(27*64+3*2)
     lda.w #!HUD_SLATE : sta !R_PAL
     lda.w #StrFooter : sta !R_PTR : jsr HudPutStrRom
+    ldx.w #(27*64+30*2)
+    lda.w #(!T_SPARK|!HUD_GOLD) : sta !HUD_MAP,x
 
     ; ---- Modal Overlays for STATE 0 (LLM Coding) or STATE 2 (X Code Inspector) ----
     lda !TEL_STATE
@@ -611,6 +671,7 @@ BuildHudPlayFast:
 .bhf_modal_gen:
     jsr DrawModalBox
     ldx.w #(5*64+3*2)
+    lda.w #(!T_SPARK|!HUD_GOLD) : sta !HUD_MAP,x : inx : inx
     lda.w #!HUD_GOLD : sta !R_PAL
     lda.w #StrCodingHdr : sta !R_PTR : jsr HudPutStrRom
     lda !TEL_GENRE : asl : tax
@@ -619,7 +680,7 @@ BuildHudPlayFast:
     lda.w #!HUD_CYAN : sta !R_PAL
     jsr HudPutStrRom
 
-    ; Progress bar on Row 6: BYTES: XX/40 [##########]
+    ; Progress bar on Row 6: CODE:XX/40 [##########]
     ldx.w #(6*64+3*2)
     lda.w #!HUD_WHITE : sta !R_PAL
     lda.w #StrBytes : sta !R_PTR : jsr HudPutStrRom
@@ -627,18 +688,20 @@ BuildHudPlayFast:
     lda.w #'/' : jsr HudPutChar
     lda.w #40 : jsr HudPutDec2
 
-    ; 12-cell visual progress bar at cols 17..28
-    ldx.w #(6*64+17*2)
+    ; Sleek bracketed 10-cell beveled visual progress bar at cols 16..27
+    ldx.w #(6*64+16*2)
+    lda.w #(!T_PB_L|!HUD_CYAN) : sta !HUD_MAP,x : inx : inx
     lda !TEL_PROGLEN : lsr : lsr : sta !R_TMP1  ; 0..10
     ldy.w #$0000
 .bhf_pbar:
     cpy !R_TMP1 : bcc + : jmp .bhf_pb_e : +
-    lda.w #(!T_BAR_FULL|!HUD_GREEN) : brl .bhf_pb_s
+    lda.w #(!T_BAR_FULL|!HUD_WHITE) : brl .bhf_pb_s
 .bhf_pb_e:
     lda.w #(!T_BAR_EMPTY|!HUD_SLATE)
 .bhf_pb_s:
     sta !HUD_MAP,x : inx : inx
     iny : cpy.w #10 : beq + : jmp .bhf_pbar : +
+    lda.w #(!T_PB_R|!HUD_CYAN) : sta !HUD_MAP,x
 
     ; Stream generated opcodes in 2 columns (up to 32 shown cleanly, rows 8..23!)
     jsr DrawProgramListing
@@ -648,10 +711,16 @@ BuildHudPlayFast:
 .bhf_modal_insp:
     jsr DrawModalBox
     ldx.w #(5*64+3*2)
+    lda.w #(!T_SPARK|!HUD_GOLD) : sta !HUD_MAP,x : inx : inx
     lda.w #!HUD_GOLD : sta !R_PAL
     lda.w #StrInspHdr : sta !R_PTR : jsr HudPutStrRom
+    ldx.w #(5*64+21*2)
+    lda.w #(!T_BTN_X|!HUD_WHITE) : sta !HUD_MAP,x : inx : inx
+    lda.w #!HUD_CYAN : sta !R_PAL
+    lda.w #StrResume : sta !R_PTR : jsr HudPutStrRom
 
     ldx.w #(6*64+3*2)
+    lda.w #(!T_ARROW|!HUD_GREEN) : sta !HUD_MAP,x : inx : inx
     lda.w #!HUD_GREEN : sta !R_PAL
     lda.w #StrInspLegG : sta !R_PTR : jsr HudPutStrRom
     ldx.w #(6*64+17*2)
@@ -830,16 +899,21 @@ StrGoal3: db "GOAL:CLEAR ALL ", 0
 
 StrScr:        db "SCR:", 0
 StrHp:         db "HP:", 0
-StrTime:       db "T:", 0
 Str60Fps:      db "60FPS", 0
 StrWinBanner:  db "* YOU WIN!  A:NEW  ST:RETRY *", 0
 StrLoseBanner: db "! GAME OVER ! A:NEW ST:RETRY", 0
 StrRuleHit:    db "RULE: ", 0
-StrLlmRun:     db "SUPERFX 1.58B LLM CODING...   ", 0
-StrControls:   db "A:NEW L/R:GENRE X:CODE B:ACT ", 0
-StrFooter:     db "SUPERFX AI ARCADE // 60FPS    ", 0
-StrCodingHdr:  db "AI CODING GAME: ", 0
+StrLlmRun:     db "SUPERFX 1.58B LLM CODING... ", 0
+StrBtnNew:     db "NEW", 0
+StrBtnGenre:   db "GENRE", 0
+StrBtnCode:    db "CODE", 0
+StrBtnAct:     db "ACT", 0
+StrBtnRst:     db "RST", 0
+StrFooter:     db "SUPERFX AI ARCADE // 60FPS", 0
+StrCodingHdr:  db "AI CODING GAME:", 0
+StrCodingTop:  db "GSU-2 AI CODING", 0
 StrBytes:      db "CODE:", 0
-StrInspHdr:    db "AI GAME RULES  (X:RESUME) ", 0
+StrInspHdr:    db "AI GAME RULES ", 0
+StrResume:     db "RESUME", 0
 StrInspLegG:   db "GREEN:FIRED", 0
 StrInspLegY:   db "GOLD:RULES", 0

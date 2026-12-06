@@ -1113,42 +1113,307 @@ def build_hud_tiles() -> bytes:
     chrome = [
         # 64 ($40): solid dark HUD panel space
         ["33333333"] * 8,
-        # 65 ($41): horizontal top bar
-        ["33333333", "33333333", "33333333", "44444444", "22222222", "33333333", "33333333", "33333333"],
-        # 66 ($42): horizontal bottom bar
-        ["33333333", "33333333", "22222222", "44444444", "33333333", "33333333", "33333333", "33333333"],
-        # 67 ($43): vertical left border
-        ["33342333"] * 8,
-        # 68 ($44): vertical right border
-        ["33324333"] * 8,
-        # 69 ($45): top-left corner
-        ["33333333", "33333333", "33333333", "33344444", "33342222", "33342333", "33342333", "33342333"],
-        # 70 ($46): top-right corner
-        ["33333333", "33333333", "33333333", "44444333", "22224333", "33324333", "33324333", "33324333"],
-        # 71 ($47): bottom-left corner
-        ["33342333", "33342333", "33342333", "33344444", "33322222", "33333333", "33333333", "33333333"],
-        # 72 ($48): bottom-right corner
-        ["33324333", "33324333", "33324333", "44444333", "22222333", "33333333", "33333333", "33333333"],
-        # 73 ($49): filled crimson heart (on panel bg)
-        ["33333333", "35533553", "51555555", "55555552", "35555523", "33555233", "33352333", "33333333"],
-        # 74 ($4A): empty heart (on panel bg)
-        ["33333333", "36633663", "63366336", "63333336", "36333363", "33633633", "33366333", "33333333"],
-        # 75 ($4B): gold trophy / goal star
-        ["33377333", "33377333", "37711773", "77111177", "33777733", "33733733", "37333373", "33333333"],
-        # 76 ($4C): cursor right arrow
-        ["33333333", "31133333", "31113333", "31111333", "31111333", "31113333", "31133333", "33333333"],
-        # 77 ($4D): progress bar empty
-        ["33333333", "36666663", "36333363", "36333363", "36333363", "36666663", "33333333", "33333333"],
-        # 78 ($4E): progress bar filled
-        ["33333333", "31111113", "31111113", "31111113", "31111113", "31111113", "33333333", "33333333"],
-        # 79 ($4F): thin bottom HUD separator line (top row solid line, rest transparent!)
-        ["44444444", "22222222", "........", "........", "........", "........", "........", "........"],
+        # 65 ($41): double-line beveled modal TOP border (row 3 = color 4 bright cyan for capture_showcase!)
+        ["22222222", "aaaaaaaa", "99999999", "44444444", "22222222", "33333333", "33333333", "33333333"],
+        # 66 ($42): double-line beveled modal BOTTOM border
+        ["33333333", "33333333", "33333333", "22222222", "44444444", "99999999", "aaaaaaaa", "22222222"],
+        # 67 ($43): double-line beveled modal LEFT border
+        ["2a942333"] * 8,
+        # 68 ($44): double-line beveled modal RIGHT border
+        ["333249a2"] * 8,
+        # 69 ($45): rounded beveled modal TOP-LEFT corner (white glint + gold corner rivet!)
+        [
+            "..222222",
+            ".2baaaaa",
+            "2ba99999",
+            "2a974444",
+            "2a942222",
+            "2a942333",
+            "2a942333",
+            "2a942333",
+        ],
+        # 70 ($46): rounded beveled modal TOP-RIGHT corner
+        [
+            "222222..",
+            "aaaaab2.",
+            "99999ab2",
+            "444479a2",
+            "222249a2",
+            "333249a2",
+            "333249a2",
+            "333249a2",
+        ],
+        # 71 ($47): rounded beveled modal BOTTOM-LEFT corner
+        [
+            "2a942333",
+            "2a942333",
+            "2a942333",
+            "2a942222",
+            "2a974444",
+            "2ba99999",
+            ".2baaaaa",
+            "..222222",
+        ],
+        # 72 ($48): rounded beveled modal BOTTOM-RIGHT corner
+        [
+            "333249a2",
+            "333249a2",
+            "333249a2",
+            "222249a2",
+            "444479a2",
+            "99999ab2",
+            "aaaaab2.",
+            "222222..",
+        ],
+        # 73 ($49): glossy 16-bit multi-shade filled crimson heart (on panel bg)
+        [
+            "33333333",
+            "3cc33cc3",
+            "cb55c552",
+            "c5555552",
+            "35555523",
+            "33555233",
+            "33352333",
+            "33333333",
+        ],
+        # 74 ($4A): recessed empty heart socket (on panel bg)
+        [
+            "33333333",
+            "36633663",
+            "62266226",
+            "62333326",
+            "36233263",
+            "33622633",
+            "33366333",
+            "33333333",
+        ],
+        # 75 ($4B): gold trophy / goal star icon
+        [
+            "33377333",
+            "333fb333",
+            "377bb773",
+            "77f77f77",
+            "33777733",
+            "33722733",
+            "37233273",
+            "33333333",
+        ],
+        # 76 ($4C): glowing emerald trigger arrow (▶)
+        [
+            "33333333",
+            "31b33333",
+            "31113333",
+            "31111333",
+            "31113333",
+            "31133333",
+            "31233333",
+            "33333333",
+        ],
+        # 77 ($4D): sleek beveled progress bar EMPTY recessed cell
+        [
+            "33333333",
+            "99999999",
+            "28888882",
+            "28333382",
+            "28333382",
+            "28888882",
+            "99999999",
+            "33333333",
+        ],
+        # 78 ($4E): sleek beveled progress bar FILLED glowing cell (emerald 'e' + white glint on navy '3'!)
+        [
+            "33333333",
+            "99999999",
+            "2bbbbbb2",
+            "2eeeeee2",
+            "2eeeeee2",
+            "2eeeeee2",
+            "99999999",
+            "33333333",
+        ],
+        # 79 ($4F): 3px beveled metallic top HUD separator rail (rest transparent!)
+        [
+            "aaaaaaaa",
+            "44444444",
+            "22222222",
+            "........",
+            "........",
+            "........",
+            "........",
+            "........",
+        ],
+        # 80 ($50): modal horizontal divider LEFT T-joint (connects to left rail!)
+        [
+            "2a942333",
+            "2a942333",
+            "2a942333",
+            "2a949999",
+            "2a942222",
+            "2a942333",
+            "2a942333",
+            "2a942333",
+        ],
+        # 81 ($51): modal horizontal divider MIDDLE bar
+        [
+            "33333333",
+            "33333333",
+            "33333333",
+            "99999999",
+            "22222222",
+            "33333333",
+            "33333333",
+            "33333333",
+        ],
+        # 82 ($52): modal horizontal divider RIGHT T-joint
+        [
+            "333249a2",
+            "333249a2",
+            "333249a2",
+            "999949a2",
+            "222249a2",
+            "333249a2",
+            "333249a2",
+            "333249a2",
+        ],
+        # 83 ($53): shaded elevated header fill accent tile
+        ["88888888"] * 8,
+        # 84 ($54): mini arcade ship/controller emblem (top-left of Row 0!)
+        [
+            "333bb333",
+            "33344333",
+            "334bb433",
+            "34444443",
+            "44344344",
+            "433ff334",
+            "333cc333",
+            "33333333",
+        ],
+        # 85 ($55): mini stopwatch / clock icon (Row 1 timer!)
+        [
+            "33399333",
+            "33aaaa33",
+            "3a88b8a3",
+            "3a88b8a3",
+            "3a88bba3",
+            "33aaaa33",
+            "33222233",
+            "33333333",
+        ],
+        # 86 ($56): mini SuperFX AI Spark emblem (modal header & footer!)
+        [
+            "33373333",
+            "34373433",
+            "337b7333",
+            "77b4b773",
+            "337b7333",
+            "34373433",
+            "33373333",
+            "33333333",
+        ],
+        # 87 ($57): SNES (A) Crimson Button Cap (on panel bg 3)
+        [
+            "33cccc33",
+            "3ccbbcc3",
+            "ccb33bcc",
+            "ccbbbbcc",
+            "ccb33bcc",
+            "3cccccc3",
+            "33222233",
+            "33333333",
+        ],
+        # 88 ($58): SNES (B) Amber-Gold Button Cap (on panel bg 3)
+        [
+            "33ffff33",
+            "3fbbbbf3",
+            "ffb33bff",
+            "ffbbbff3",
+            "ffb33bff",
+            "3fbbbbf3",
+            "33222233",
+            "33333333",
+        ],
+        # 89 ($59): SNES (X) Cobalt-Blue Button Cap (on panel bg 3)
+        [
+            "33dddd33",
+            "3ddb3bd3",
+            "dddb3bdd",
+            "ddddbbdd",
+            "dddb3bdd",
+            "3ddb3bd3",
+            "33222233",
+            "33333333",
+        ],
+        # 90 ($5A): SNES (L) Brushed Silver Shoulder Cap (7px w/ right gap!)
+        [
+            "3bbbbb33",
+            "aa2aaaa3",
+            "aa2aaaa3",
+            "aa2aaaa3",
+            "aa2222a3",
+            "99999993",
+            "32222233",
+            "33333333",
+        ],
+        # 91 ($5B): SNES (R) Brushed Silver Shoulder Cap (7px w/ left gap!)
+        [
+            "33bbbbb3",
+            "3aa222aa",
+            "3aa2a2aa",
+            "3aa222aa",
+            "3aa2a2aa",
+            "39999999",
+            "33222223",
+            "33333333",
+        ],
+        # 92 ($5C): SNES (ST) Start Pill Cap (crisp white ST on dark steel pill!)
+        [
+            "39aaaaa3",
+            "9bbb8bbb",
+            "9b8888b8",
+            "9bbb88b8",
+            "988b88b8",
+            "9bbb88b8",
+            "32222223",
+            "33333333",
+        ],
+        # 93 ($5D): Progress bar LEFT rounded cap
+        [
+            "33333333",
+            "33333a99",
+            "3333a928",
+            "3333a928",
+            "3333a928",
+            "3333a928",
+            "33333a99",
+            "33333333",
+        ],
+        # 94 ($5E): Progress bar RIGHT rounded cap
+        [
+            "33333333",
+            "99a33333",
+            "829a3333",
+            "829a3333",
+            "829a3333",
+            "829a3333",
+            "99a33333",
+            "33333333",
+        ],
+        # 95 ($5F): Mini Gold Coin / Score Badge Icon (Row 0 SCR!)
+        [
+            "337ff733",
+            "37fbff73",
+            "3fb77ff3",
+            "3fb77ff3",
+            "37ffff73",
+            "33777733",
+            "33322333",
+            "33333333",
+        ],
     ]
     for c in chrome:
         tiles.append(encode_4bpp_tile(parse_art(c, 8, 8)))
 
-    while len(tiles) < 96:
-        tiles.append(bytes(32))
+    assert len(tiles) == 96, f"Expected 96 HUD tiles, got {len(tiles)}"
 
     return b"".join(tiles)
 
@@ -1173,14 +1438,19 @@ def make_palette_set(
     # BG Palette 0: Theme Arena BG1
     put16(0, bg0)
 
-    # BG Palettes 1..6: Crisp HUD & Code-Inspector Overlay Palettes
-    hud_base = ["#000000", "#F8F8F8", "#060810", "#0C1224", "#3888C8", "#F83858", "#483850", "#F8D848"]
+    # BG Palettes 1..6: Full 16-Color Retail SNES HUD & RPG/Arcade Window Palettes!
+    # Indices 8..15 shared across HUD palettes:
+    #   8=#16223E elevated fill, 9=#2E4470 steel bevel, A=#88B8E8 bright steel/silver,
+    #   B=#F8F8F8 pure white glint, C=#F04058 (A)crimson, D=#3878F8 (X)blue,
+    #   E=#30C858 (Y)emerald, F=#F8C030 (B)gold
+    hud_hi = ["#16223E", "#2E4470", "#88B8E8", "#F8F8F8", "#F04058", "#3878F8", "#30C858", "#F8C030"]
+    hud_base = ["#000000", "#F8F8F8", "#060810", "#0C1224", "#3888C8", "#F83858", "#483850", "#F8D848"] + hud_hi
     put16(1, hud_base)  # White text
-    put16(2, ["#000000", "#F8D848", "#060810", "#0C1224", "#D89828", "#F83858", "#483850", "#F8D848"])  # Gold
-    put16(3, ["#000000", "#48F878", "#04140C", "#0E2A1C", "#48F878", "#F83858", "#483850", "#F8D848"])  # Green highlight!
-    put16(4, ["#000000", "#48E8F8", "#060810", "#0C1224", "#48E8F8", "#F83858", "#483850", "#F8D848"])  # Cyan
-    put16(5, ["#000000", "#8898B4", "#060810", "#0C1224", "#385070", "#F83858", "#483850", "#F8D848"])  # Slate muted
-    put16(6, ["#000000", "#F85068", "#180408", "#2A0C14", "#F85068", "#F83858", "#483850", "#F8D848"])  # Red alert
+    put16(2, ["#000000", "#F8D848", "#060810", "#0C1224", "#D89828", "#F83858", "#483850", "#F8D848"] + hud_hi)  # Gold
+    put16(3, ["#000000", "#48F878", "#04140C", "#0E2A1C", "#48F878", "#F83858", "#483850", "#F8D848"] + hud_hi)  # Green highlight!
+    put16(4, ["#000000", "#48E8F8", "#060810", "#0C1224", "#48E8F8", "#F83858", "#483850", "#F8D848"] + hud_hi)  # Cyan
+    put16(5, ["#000000", "#8898B4", "#060810", "#0C1224", "#385070", "#F83858", "#483850", "#F8D848"] + hud_hi)  # Slate muted
+    put16(6, ["#000000", "#F85068", "#180408", "#2A0C14", "#F85068", "#F83858", "#483850", "#F8D848"] + hud_hi)  # Red alert
     put16(7, bg0)
 
     # OBJ Palettes 0..7 (CGRAM slots 8..15 -> indices 128..255)

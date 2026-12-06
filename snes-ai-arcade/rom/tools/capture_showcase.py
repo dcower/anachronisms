@@ -172,19 +172,29 @@ def build_grid_png(genre_shots: list[tuple[str, Image.Image]], out_png: Path) ->
 
 
 def main() -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--brain-dir", default=None, help="Optional directory to also save inspection PNGs")
+    args = ap.parse_args()
+
     sfc_path = ROM_DIR / "out" / "snes_ai_arcade.sfc"
     golden = json.loads((ML_DIR / "out" / "golden_manifest.json").read_text())
     genres = golden["genres"]
 
     out_gif = ROM_DIR / "out" / "arcade_showcase_bsnes.gif"
     out_grid = ROM_DIR / "out" / "arcade_grid_bsnes.png"
-    brain_dir = Path("/Users/dcower/.gemini/antigravity/brain/af165c69-8298-45be-b6c8-78e8455459df")
+    brain_dir = Path(args.brain_dir) if args.brain_dir else None
+    if brain_dir:
+        brain_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="arcade_showcase_") as td:
         tmp_dir = Path(td)
         print("Capturing live coding + SHMUP + X Code Inspector on cycle-accurate bsnes...")
         gif_frames, hero_shmup, insp_img = capture_live_coding_and_shmup(sfc_path, genres[0], tmp_dir)
-        insp_img.save(brain_dir / "bsnes_showcase_inspector.png")
+        if brain_dir:
+            insp_img.resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_arcade_inspector.png")
+            gif_frames[6].resize((512, 448), Image.Resampling.NEAREST).save(brain_dir / "bsnes_arcade_coding.png")
 
         genre_shots: list[tuple[str, Image.Image]] = [("SHMUP", hero_shmup)]
         for g_entry in genres[1:]:
@@ -209,8 +219,8 @@ def main() -> None:
         print(f"Saved animated bsnes showcase GIF -> {out_gif} ({len(scaled_frames)} frames, {out_gif.stat().st_size // 1024} KB)")
 
         build_grid_png(genre_shots, out_grid)
-        # Copy collage PNG to brain dir for board inspection!
-        (brain_dir / "arcade_grid_bsnes.png").write_bytes(out_grid.read_bytes())
+        if brain_dir:
+            (brain_dir / "bsnes_arcade_grid.png").write_bytes(out_grid.read_bytes())
 
 
 if __name__ == "__main__":

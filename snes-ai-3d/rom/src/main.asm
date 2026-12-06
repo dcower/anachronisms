@@ -75,6 +75,11 @@ lorom
 !HDR_ROW_BUF  = $0400    ; 64-byte (32-tile) staging buffer for Header Row 2
 !TEL_ROW_BUF  = $0440    ; 64-byte (32-tile) staging buffer for Telemetry Row 24
 !ASM_BUF      = $0480    ; 192-byte (3 x 32 tiles) staging buffer for Rows 21..23
+!SIDE_V_BUF   = $0540    ; 6-byte (3-tile) Left Rail VERT count (Row 7, Cols 1..3)
+!SIDE_T_BUF   = $0546    ; 6-byte (3-tile) Left Rail TRI count (Row 11, Cols 1..3)
+!SIDE_VIS_BUF = $054C    ; 6-byte (3-tile) Left Rail VIS count (Row 15, Cols 1..3)
+!SIDE_FPS_BUF = $0552    ; 8-byte (4-tile) Right Rail FPS readout (Row 7, Cols 27..30)
+!GAUGE_BUF    = $055A    ; 12-byte (6-tile) Right Rail vertical FPS/LLM gauge (Col 28, Rows 10..15)
 
 ; ---- SNES SuperFX LoROM Header ($00:FFB0..$00:FFFF) ----
 org $00FFB0
@@ -205,14 +210,31 @@ Reset:
     lda #$00 : sta $4304
     lda #$01 : sta $420B
 
-    ; Upload 208 4bpp HUD tiles (6,656 B) -> VRAM $6000
+    ; Upload 256 4bpp HUD tiles (8,192 B) -> VRAM $6000
     rep #$20
     lda #$6000 : sta $2116
     lda #$1801 : sta $4300
     lda #HudAssetsData : sta $4302
-    lda.w #6656 : sta $4305
+    lda.w #8192 : sta $4305
     sep #$20
     lda #$00 : sta $4304
+    lda #$01 : sta $420B
+
+    ; Upload 8 8bpp BG1 recessed panel backdrop tiles (512 B) -> Buffer A ($2820) & Buffer B ($5820)
+    rep #$20
+    lda #$2820 : sta $2116
+    lda #$1801 : sta $4300
+    lda.w #(HudAssetsData+8192) : sta $4302
+    lda.w #512 : sta $4305
+    sep #$20
+    lda #$00 : sta $4304
+    lda #$01 : sta $420B
+
+    rep #$20
+    lda #$5820 : sta $2116
+    lda.w #(HudAssetsData+8192) : sta $4302
+    lda.w #512 : sta $4305
+    sep #$20
     lda #$01 : sta $420B
 
     ; Build BG1 tilemap at VRAM $7000:
@@ -630,73 +652,140 @@ UploadPromptPalette:
     lda #$2200 : sta $4300
     lda.w #192 : sta $4305
     sep #$20 : lda #$41 : sta $4304 : lda #$01 : sta $420B
+
+    ; 4. CGRAM 128..143 = BG1 8bpp Recessed Studio Panel Palette (32 bytes, 100% collision-free!)
+    sep #$20 : lda #128 : sta $2121
+    rep #$20
+    lda #Bg1PanelPalData : sta $4302
+    lda #$2200 : sta $4300
+    lda.w #32 : sta $4305
+    sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
     rts
 
 ; ============================================================================
-; Static BG2 HUD Layout (Banner, Viewport Chrome, Side Specs & Controls)
+; Static BG1 Recessed Studio Panels & BG2 Retail 16-Bit HUD Layout
 ; ============================================================================
+FillBg1Span:
+    rep #$20
+    sta $2116
+    tya
+.lp:
+    sta $2118
+    dex
+    bne .lp
+    rts
+
 DrawStaticHud:
     rep #$20
-    ; Row 0: Title Banner with mini Arwing fighter icon + AI spark emblem
+    ; ---- 1. Stamp BG1 Recessed Studio Panel Backdrops (100% outside 20x16 3D viewport!) ----
+    ; Row 0: Elevated studio header bar ($0141)
+    lda.w #($7000+0*32+0)  : ldx.w #32 : ldy #$0141 : jsr FillBg1Span
+    ; Row 1: Header bottom bevel + clean dark breathing room ($0142)
+    lda.w #($7000+1*32+0)  : ldx.w #32 : ldy #$0142 : jsr FillBg1Span
+    ; Row 2: Highlighted Subject Pill (cols 2..8 = $0143), Seed Badge (cols 12..15 = $0144),
+    ;        Render Mode Pill (cols 18..22 = $0145), State Badge (cols 25..28 = $0144)
+    lda.w #($7000+2*32+2)  : ldx.w #7  : ldy #$0143 : jsr FillBg1Span
+    lda.w #($7000+2*32+12) : ldx.w #4  : ldy #$0144 : jsr FillBg1Span
+    lda.w #($7000+2*32+18) : ldx.w #5  : ldy #$0145 : jsr FillBg1Span
+    lda.w #($7000+2*32+25) : ldx.w #4  : ldy #$0144 : jsr FillBg1Span
+    ; Rows 21..23 (cols 1..30): Recessed dark navy Dev Monitor Terminal interior ($0146)
+    lda.w #($7000+21*32+1) : ldx.w #30 : ldy #$0146 : jsr FillBg1Span
+    lda.w #($7000+22*32+1) : ldx.w #30 : ldy #$0146 : jsr FillBg1Span
+    lda.w #($7000+23*32+1) : ldx.w #30 : ldy #$0146 : jsr FillBg1Span
+    ; Row 24 (cols 1..30): Recessed Dev Monitor Status Footer ($0147)
+    lda.w #($7000+24*32+1) : ldx.w #30 : ldy #$0147 : jsr FillBg1Span
+    ; Row 25 (cols 0..31): Bottom SNES Button Control Dock ($0148)
+    lda.w #($7000+25*32+0) : ldx.w #32 : ldy #$0148 : jsr FillBg1Span
+
+    ; ---- 2. Row 0: Sleek Recessed Title Bar w/ Upgraded Star-Fox Arwing & AI Spark ----
     lda.w #($7400+0*32+1) : sta $2116
-    lda #$20CE : sta $2118   ; Tile 206 (Arwing icon!)
-    lda.w #($7400+0*32+2)
-    ldx #HudBannerStr
-    ldy #$2040               ; Gold font
+    lda #$24CE : sta $2118               ; Tile 206 (Pal 1 multi-color Arwing emblem!)
+    lda.w #($7400+0*32+4)
+    ldx #HudBannerGold
+    ldy #$2040                           ; Gold: "SUPER FX2"
+    jsr WriteHudStrVram
+    lda.w #($7400+0*32+14)
+    ldx #HudBannerSlash
+    ldy #$2400                           ; Cyan: "//"
+    jsr WriteHudStrVram
+    lda.w #($7400+0*32+17)
+    ldx #HudBannerTitle
+    ldy #$2000                           ; Crisp white: "AI 3D CODER"
     jsr WriteHudStrVram
     lda.w #($7400+0*32+30) : sta $2116
-    lda #$20CF : sta $2118   ; Tile 207 (AI spark!)
+    lda #$24CF : sta $2118               ; Tile 207 (Pal 1 AI spark!)
 
-    ; Row 1: Subtitle
-    lda.w #($7400+1*32+1)
-    ldx #HudSubStr
-    ldy #$2080
-    jsr WriteHudStrVram
-
-    ; Row 3: Top Viewport Chrome (cols 5..26)
+    ; ---- 3. Beveled Metallic SuperFX Studio Viewport Bezel (Cols 5..26, Rows 3..20) ----
     lda.w #($7400+3*32+5) : sta $2116
-    lda #$20C4 : sta $2118
-    ldx.w #20 : lda #$20C0
+    lda #$24C4 : sta $2118               ; 196: TL beveled gold corner
+    ldx.w #20 : lda #$24C0               ; 192: top 5px metallic bezel
 .top_rail:
     sta $2118 : dex : bne .top_rail
-    lda #$20C5 : sta $2118
+    lda #$24C5 : sta $2118               ; 197: TR beveled gold corner
 
-    ; Rows 4..19: Left (col 5) & Right (col 26) rails
+    ; Rows 4..19: Left (col 5) & Right (col 26) 5px beveled rails w/ center machined notches
     ldy #$0000
 .side_lp:
     tya : clc : adc #$0004
     asl : asl : asl : asl : asl
     clc : adc #$7400 : sta !TMP0
     clc : adc #$0005 : sta $2116
-    lda #$20C2 : sta $2118
+    cpy #$0007 : beq .l_notch
+    cpy #$0008 : beq .l_notch
+    lda #$24C2 : bra .l_wr
+.l_notch:
+    lda #$24CC
+.l_wr:
+    sta $2118
     lda !TMP0 : clc : adc.w #26 : sta $2116
-    lda #$20C3 : sta $2118
+    cpy #$0007 : beq .r_notch
+    cpy #$0008 : beq .r_notch
+    lda #$24C3 : bra .r_wr
+.r_notch:
+    lda #$24D8
+.r_wr:
+    sta $2118
     iny : cpy.w #16 : bne .side_lp
 
-    ; Row 20: Bottom Viewport Chrome (cols 5..26)
+    ; Row 20: Bottom bezel w/ gold-riveted corner brackets
     lda.w #($7400+20*32+5) : sta $2116
-    lda #$20C6 : sta $2118
-    ldx.w #20 : lda #$20C1
+    lda #$24C6 : sta $2118
+    ldx.w #20 : lda #$24C1
 .bot_rail:
     sta $2118 : dex : bne .bot_rail
-    lda #$20C7 : sta $2118
+    lda #$24C7 : sta $2118
 
-    ; Side Hardware Specs
-    lda.w #($7400+6*32+1)  : ldx #HudL0 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+8*32+1)  : ldx #HudL1 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+13*32+1) : ldx #HudL2 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+15*32+1) : ldx #HudL3 : ldy #$2080 : jsr WriteHudStrVram
+    ; ---- 4. Clean Architectural Side Wings: Live 3D Mesh Readouts (L) + Live FPS Meter (R) ----
+    ; Left Wing architectural brackets + VERT / TRI / VIS compact labels
+    lda.w #($7400+4*32+1)  : sta $2116 : lda #$24F6 : sta $2118
+    lda.w #($7400+17*32+1) : sta $2116 : lda #$24F8 : sta $2118
+    lda.w #($7400+6*32+1)  : ldx #HudVertLbl : ldy #$2080 : jsr WriteHudStrVram
+    lda.w #($7400+10*32+1) : ldx #HudTriLbl  : ldy #$2400 : jsr WriteHudStrVram
+    lda.w #($7400+14*32+1) : ldx #HudVisShort : ldy #$2440 : jsr WriteHudStrVram
 
-    lda.w #($7400+6*32+27)  : ldx #HudR0 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+8*32+27)  : ldx #HudR1 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+13*32+27) : ldx #HudR2 : ldy #$2080 : jsr WriteHudStrVram
-    lda.w #($7400+15*32+27) : ldx #HudR3 : ldy #$2080 : jsr WriteHudStrVram
+    ; Right Wing architectural brackets + FPS header + 6-segment vertical FPS/LLM gauge caps!
+    lda.w #($7400+4*32+30)  : sta $2116 : lda #$24F7 : sta $2118
+    lda.w #($7400+17*32+30) : sta $2116 : lda #$24F9 : sta $2118
+    lda.w #($7400+6*32+27)  : ldx #HudFpsLbl : ldy #$2440 : jsr WriteHudStrVram
+    lda.w #($7400+9*32+28)  : sta $2116 : lda #$24E0 : sta $2118 ; Gauge top cap
+    lda.w #($7400+16*32+28) : sta $2116 : lda #$24E1 : sta $2118 ; Gauge bot cap
 
-    ; Row 25: Controls Legend (Y=200..207, safely above scanline 212!)
-    lda.w #($7400+25*32+1)
-    ldx #HudCtrlStr
-    ldy #$2080
-    jsr WriteHudStrVram
+    ; ---- 5. Row 25: Pixel-Art Colored SNES Button Control Dock (Y=200..207) ----
+    ; (+)3D (Y)(B)ZM (A)NEW (L)(R)OBJ (X)WIR (ST)SPN
+    lda.w #($7400+25*32+1)  : sta $2116 : lda #$24F1 : sta $2118 ; (+) D-Pad
+    lda.w #($7400+25*32+2)  : ldx #HudBtn3d  : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+5)  : sta $2116 : lda #$24EE : sta $2118 ; (Y) emerald
+    lda #$20F3 : sta $2118                                       ; (B) amber-gold (Pal 0)
+    lda.w #($7400+25*32+7)  : ldx #HudBtnZm  : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+10) : sta $2116 : lda #$24EC : sta $2118 ; (A) crimson
+    lda.w #($7400+25*32+11) : ldx #HudBtnNew : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+15) : sta $2116 : lda #$20EF : sta $2118 ; (L) silver (Pal 0)
+    lda #$20F0 : sta $2118                                       ; (R) silver (Pal 0)
+    lda.w #($7400+25*32+17) : ldx #HudBtnObj : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+21) : sta $2116 : lda #$24ED : sta $2118 ; (X) cobalt blue
+    lda.w #($7400+25*32+22) : ldx #HudBtnWir : ldy #$2000 : jsr WriteHudStrVram
+    lda.w #($7400+25*32+26) : sta $2116 : lda #$24F2 : sta $2118 ; (ST) pill
+    lda.w #($7400+25*32+27) : ldx #HudBtnSpn : ldy #$2080 : jsr WriteHudStrVram
     rts
 
 WriteHudStrVram:
@@ -716,7 +805,7 @@ WriteHudStrVram:
     rts
 
 ; ============================================================================
-; Dynamic HUD Row Builders (Header Row 2, ASM Rows 21..23, Telemetry Row 24)
+; Dynamic HUD Row Builders (Header Row 2, ASM Rows 21..23, Telemetry + Side Wings)
 ; ============================================================================
 BuildHeaderRow:
     rep #$20
@@ -724,17 +813,18 @@ BuildHeaderRow:
 .clr:
     sta !HDR_ROW_BUF,x : inx : inx : cpx.w #64 : bne .clr
 
-    ; Col 1: "3D:" (gray) + Active Prompt Name (gold, 7 chars)
-    ldy.w #(!HDR_ROW_BUF+1*2) : ldx #Hud3dLbl : lda #$2080 : jsr WriteStrBuf
+    ; Col 1..9: Highlighted Subject Pill (gold brackets + centered 7-char 3D subject!)
+    lda #$24F4 : sta !HDR_ROW_BUF+1*2
     lda !TEL_PROMPT : asl : asl : asl : clc : adc #PromptNameTbl : tax
-    ldy.w #(!HDR_ROW_BUF+4*2) : lda #$2040 : jsr WriteStrBuf
+    ldy.w #(!HDR_ROW_BUF+2*2) : lda #$2040 : jsr WriteStrBuf
+    lda #$24F5 : sta !HDR_ROW_BUF+9*2
 
-    ; Col 12: "#" + 3-digit seed (white)
+    ; Col 12..16: "#" + 3-digit seed inside recessed slate badge
     ldy.w #(!HDR_ROW_BUF+12*2) : ldx #HudSdLbl : lda #$2080 : jsr WriteStrBuf
     ldy.w #(!HDR_ROW_BUF+13*2) : lda !TEL_SEED : jsr WriteDec3Buf
 
-    ; Col 17: Render mode [SOL] / [WIR]
-    ldy.w #(!HDR_ROW_BUF+17*2)
+    ; Col 18..22: Render mode pill [SOL] (emerald) / [WIR] (cyan)
+    ldy.w #(!HDR_ROW_BUF+18*2)
     lda !TEL_WIRE : bne .h_wire
     ldx #HudSolTag : lda #$2440 : bra .h_wr_r
 .h_wire:
@@ -742,8 +832,8 @@ BuildHeaderRow:
 .h_wr_r:
     jsr WriteStrBuf
 
-    ; Col 23: State / Turntable tag (GEN. / COMP / SPIN / HOLD)
-    ldy.w #(!HDR_ROW_BUF+23*2)
+    ; Col 25..28: State / Turntable badge (GEN. / COMP / SPIN / HOLD)
+    ldy.w #(!HDR_ROW_BUF+25*2)
     lda !TEL_STATE
     beq .h_gen
     cmp #$0001 : beq .h_cmp
@@ -775,7 +865,15 @@ BuildAsmRows:
 .clr:
     sta !ASM_BUF,x : inx : inx : cpx.w #192 : bne .clr
 
-    ; Compact mode if TEL_ASM == 0: Row 21 shows "YAW:XXX PIT:XXX DST:XX X:CODE"
+    ; Stamp Dev Monitor left & right beveled frame rails (Col 0 & Col 31 of Rows 21..23)
+    lda #$24DD : sta !ASM_BUF+0
+    lda #$24DE : sta !ASM_BUF+62
+    lda #$24D9 : sta !ASM_BUF+64
+    lda #$24DA : sta !ASM_BUF+126
+    lda #$24D9 : sta !ASM_BUF+128
+    lda #$24DA : sta !ASM_BUF+190
+
+    ; Compact mode if TEL_ASM == 0: Row 21 shows "YAW:XXX PIT:XXX VIS:XXX X:CODE"
     lda !TEL_ASM
     bne .full_listing
     ldy.w #(!ASM_BUF+1*2)  : ldx #HudYawLbl : lda #$2080 : jsr WriteStrBuf
@@ -800,12 +898,12 @@ BuildAsmRows:
 .win_set:
     sta !ASM_WIN_ST
 
-    ; Prefix icon at Row 21 Col 1
+    ; Prefix icon at Row 21 Col 1 (Pal 1 multi-color Arwing / emerald play arrow!)
     lda !TEL_STATE
     beq .pfx_gen
-    lda #$20CD : bra .pfx_st ; emerald play triangle
+    lda #$24CD : bra .pfx_st ; emerald play triangle
 .pfx_gen:
-    lda #$20CE               ; Arwing icon during codegen!
+    lda #$24CE               ; Arwing icon during codegen!
 .pfx_st:
     sta !ASM_BUF+2
 
@@ -834,8 +932,9 @@ BuildAsmRows:
     sep #$20 : lda $0000,x : rep #$20
     and #$00FF : sta !TMP0   ; mnemonic len (3..5)
 
+    ; Keep Col 31 right monitor rail clear (col + len <= 30)
     lda !ASM_CUR_COL : clc : adc !TMP0
-    cmp.w #32 : bcc .fits_row
+    cmp.w #31 : bcc .fits_row
     inc !ASM_CUR_ROW
     lda !ASM_CUR_ROW : cmp #$0003 : bcc .row_ok
     jmp .asm_done
@@ -895,16 +994,69 @@ DmaAsmRows:
     sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
     rts
 
-; ---- Telemetry Row 24: "V:084 T:112 OP:36 15.0FPS" ----
+; ---- Telemetry Row 24 + Side-Wing Live 3D Geometry & FPS Gauge Buffers ----
 BuildTelemetryRow:
     rep #$20
     ldx #$0000 : lda #$2000
 .clr:
     sta !TEL_ROW_BUF,x : inx : inx : cpx.w #64 : bne .clr
 
+    ; Dev Monitor footer T-joints at Col 0 & Col 31
+    lda #$24DB : sta !TEL_ROW_BUF+0
+    lda #$24DC : sta !TEL_ROW_BUF+62
+
+    ; Populate Left Wing live 3D geometry buffers (VERT, TRI, VIS)
+    ldy.w #!SIDE_V_BUF   : lda !TEL_NVERTS  : jsr WriteDec3Buf
+    ldy.w #!SIDE_T_BUF   : lda !TEL_NTRIS   : jsr WriteDec3Buf
+    ldy.w #!SIDE_VIS_BUF : lda !TEL_VISTRIS : jsr WriteDec3Buf
+
+    ; Populate Right Wing live FPS readout + 6-segment vertical FPS/LLM gauge
+    lda !TEL_STATE
+    bne .side_3d
+    ; During LLM codegen: show "--.-" for FPS and cyan progress gauge!
+    ldy.w #!SIDE_FPS_BUF : ldx #HudDashFps : lda #$2080 : jsr WriteStrBuf
+    lda !TEL_PROGLEN : lsr : lsr : lsr
+    cmp.w #6 : bcc .g_lm_ok
+    lda.w #6
+.g_lm_ok:
+    sta !TMP0
+    lda #$24CA               ; glowing cyan segment
+    bra .g_build
+.side_3d:
+    ldy.w #!SIDE_FPS_BUF : lda !TEL_FPS10 : jsr WriteFps10Buf
+    ; Map TEL_FPS10 (e.g. 150 = 15.0 FPS) -> 1..6 glowing emerald bars
+    lda !TEL_FPS10
+    cmp.w #145 : bcs .g_6
+    cmp.w #120 : bcs .g_5
+    cmp.w #95  : bcs .g_4
+    cmp.w #70  : bcs .g_3
+    cmp.w #45  : bcs .g_2
+    lda.w #1 : bra .g_em
+.g_6: lda.w #6 : bra .g_em
+.g_5: lda.w #5 : bra .g_em
+.g_4: lda.w #4 : bra .g_em
+.g_3: lda.w #3 : bra .g_em
+.g_2: lda.w #2
+.g_em:
+    sta !TMP0
+    lda #$24CB               ; glowing emerald segment
+.g_build:
+    sta !TMP1
+    lda.w #6 : sec : sbc !TMP0 : sta !TMP2 ; k < TMP2 -> empty, k >= TMP2 -> lit
+    ldx #$0000 : ldy #$0000
+.g_lp:
+    cpx !TMP2 : bcc .g_empty
+    lda !TMP1 : bra .g_st
+.g_empty:
+    lda #$24C9
+.g_st:
+    sta !GAUGE_BUF,y : iny : iny
+    inx : cpx.w #6 : bne .g_lp
+
+    ; Now populate Telemetry Row 24
     lda !TEL_STATE
     bne .t_3d_stats
-    ; During LLM codegen: "LLM:XXT  OP:XX  CODING 3D..."
+    ; During LLM codegen: "LLM:XXT  WRITING 3D CODE..."
     ldy.w #(!TEL_ROW_BUF+1*2)  : ldx #HudLlmLbl : lda #$2080 : jsr WriteStrBuf
     ldy.w #(!TEL_ROW_BUF+5*2)  : lda !TEL_PROGLEN : jsr WriteDec2Buf
     lda.w #('T'-$20) : ora #$2040 : sta $0000,y
@@ -912,15 +1064,15 @@ BuildTelemetryRow:
     rts
 
 .t_3d_stats:
-    ; "V:XXX T:XXX OP:XX XX.XFPS"
+    ; "V:XXX T:XXX OP:XX  XX.X FPS"
     ldy.w #(!TEL_ROW_BUF+1*2)  : ldx #HudVLbl : lda #$2080 : jsr WriteStrBuf
     ldy.w #(!TEL_ROW_BUF+3*2)  : lda !TEL_NVERTS : jsr WriteDec3Buf
     ldy.w #(!TEL_ROW_BUF+7*2)  : ldx #HudTLbl : lda #$2080 : jsr WriteStrBuf
     ldy.w #(!TEL_ROW_BUF+9*2)  : lda !TEL_NTRIS  : jsr WriteDec3Buf
     ldy.w #(!TEL_ROW_BUF+13*2) : ldx #HudOpLbl : lda #$2080 : jsr WriteStrBuf
     ldy.w #(!TEL_ROW_BUF+16*2) : lda !TEL_PROGLEN : jsr WriteDec2Buf
-    ldy.w #(!TEL_ROW_BUF+19*2) : lda !TEL_FPS10 : jsr WriteFps10Buf
-    ldy.w #(!TEL_ROW_BUF+24*2) : ldx #HudFpsLbl : lda #$2440 : jsr WriteStrBuf
+    ldy.w #(!TEL_ROW_BUF+20*2) : lda !TEL_FPS10 : jsr WriteFps10Buf
+    ldy.w #(!TEL_ROW_BUF+25*2) : ldx #HudFpsLbl : lda #$2440 : jsr WriteStrBuf
     rts
 
 DmaTelemetryRow:
@@ -931,6 +1083,27 @@ DmaTelemetryRow:
     lda #!TEL_ROW_BUF : sta $4302
     lda.w #64 : sta $4305
     sep #$20 : lda #$00 : sta $4304 : lda #$01 : sta $420B
+
+    ; Left Wing: VERT (Row 7 Cols 1..3), TRI (Row 11), VIS (Row 15) + Right Wing FPS (Row 7 Cols 27..30)
+    rep #$20
+    lda.w #($7400+7*32+1)  : sta $2116 : lda #!SIDE_V_BUF   : sta $4302 : lda.w #6 : sta $4305
+    sep #$20 : lda #$01 : sta $420B
+    rep #$20
+    lda.w #($7400+11*32+1) : sta $2116 : lda #!SIDE_T_BUF   : sta $4302 : lda.w #6 : sta $4305
+    sep #$20 : lda #$01 : sta $420B
+    rep #$20
+    lda.w #($7400+15*32+1) : sta $2116 : lda #!SIDE_VIS_BUF : sta $4302 : lda.w #6 : sta $4305
+    sep #$20 : lda #$01 : sta $420B
+    rep #$20
+    lda.w #($7400+7*32+27) : sta $2116 : lda #!SIDE_FPS_BUF : sta $4302 : lda.w #8 : sta $4305
+    sep #$20 : lda #$01 : sta $420B
+
+    ; Vertical column DMA (+32 word increment!) for 6-segment live FPS/LLM gauge (Col 28, Rows 10..15)
+    lda #$81 : sta $2115
+    rep #$20
+    lda.w #($7400+10*32+28) : sta $2116 : lda #!GAUGE_BUF : sta $4302 : lda.w #12 : sta $4305
+    sep #$20 : lda #$01 : sta $420B
+    lda #$80 : sta $2115     ; restore +1 increment!
     rts
 
 ; ---- Helpers ----
@@ -982,55 +1155,61 @@ ZeroWord:
     dw $0000
 
 ; HUD CGRAM 1..31 (31 x uint16 LE BGR555):
-;   1..15 (Pal 0): 1=white, 2=gold, 3=slate, 4=cyan, 5=emerald, 6=steel rail
-;   16..31 (Pal 1): 17=cyan, 18=emerald, 19=coral
+;   1..15 (Pal 0): 1=white, 2=gold, 3=slate, 4=cyan, 5=emerald, 6=dark L/R ink,
+;                  7=L/R silver, 8=L/R shadow, 9=B-gold dark, 10..15=accents
+;   16..31 (Pal 1): Full Beveled Studio Chrome + Cyan/Emerald/Coral + SNES Buttons (matches Turtle!)
 HudPalData:
     ; CGRAM 1..15 (15 colors)
-    dw $7FFF, $273F, $45EE, $7F64, $2F47, $35AD, $18C6, $294A
-    dw $56B5, $6F7B, $1F9F, $7E10, $3E00, $03FF, $7FFF
+    dw $7FFF, $273F, $522F, $7FA7, $3FA9, $1041, $66D3, $418A
+    dw $0992, $6EB1, $1F9F, $7E10, $3E00, $03FF, $7FFF
     ; CGRAM 16..31 (16 colors: BG2 Pal 1)
-    dw $1041, $7F64, $2F47, $4DFF, $7FFF, $273F, $45EE, $2908
-    dw $1041, $7F64, $2F47, $4DFF, $7FFF, $273F, $45EE, $2908
+    dw $0821, $7FA7, $3FA9, $3D7F, $1862, $2083, $30E5, $4989
+    dw $6EB1, $7FBA, $273F, $0DB4, $2D1E, $7DE7, $2F26, $7FFF
 
-HudBannerStr: db " SUPER FX2 // AI 3D CODER  ", 0
-HudSubStr:    db "1.58B LLM -> 3D MESH -> SFX", 0
-Hud3dLbl:     db "3D:", 0
-HudSdLbl:     db "#", 0
-HudSolTag:    db "[SOL]", 0
-HudWirTag:    db "[WIR]", 0
-HudSpinTag:   db "SPIN", 0
-HudHoldTag:   db "HOLD", 0
-HudGenTag:    db "GEN.", 0
-HudCmpTag:    db "COMP", 0
-HudLlmLbl:    db "LLM:", 0
-HudCodingStr: db "WRITING 3D CODE...", 0
-HudVLbl:      db "V:", 0
-HudTLbl:      db "T:", 0
-HudOpLbl:     db "OP:", 0
-HudFpsLbl:    db "FPS", 0
-HudYawLbl:    db "YAW:", 0
-HudPitLbl:    db "PIT:", 0
-HudVisLbl:    db "VIS:", 0
-HudXHint:     db "X:CODE", 0
-HudCtrlStr:   db "DPAD:3D Y/B:ZM A:NEW LR X ST", 0
+; BG1 8bpp Recessed Studio Panel Palette (CGRAM 128..143, 100% collision-free!)
+Bg1PanelPalData:
+    dw $0821, $1862, $2083, $4989, $30E5, $1041, $0887, $0DB4
+    dw $10C2, $1C83, $1862, $20A2, $1041, $1862, $2083, $7FFF
 
-HudL0: db "GSU2", 0
-HudL1: db "21MH", 0
-HudL2: db "1.58", 0
-HudL3: db "52OP", 0
-HudR0: db "MGRU", 0
-HudR1: db "FLAT", 0
-HudR2: db "160P", 0
-HudR3: db "1993", 0
+HudBannerGold:  db "SUPER FX2", 0
+HudBannerSlash: db "//", 0
+HudBannerTitle: db "AI 3D CODER", 0
+HudSdLbl:       db "#", 0
+HudSolTag:      db "[SOL]", 0
+HudWirTag:      db "[WIR]", 0
+HudSpinTag:     db "SPIN", 0
+HudHoldTag:     db "HOLD", 0
+HudGenTag:      db "GEN.", 0
+HudCmpTag:      db "COMP", 0
+HudLlmLbl:      db "LLM:", 0
+HudCodingStr:   db "WRITING 3D CODE...", 0
+HudVLbl:        db "V:", 0
+HudTLbl:        db "T:", 0
+HudOpLbl:       db "OP:", 0
+HudFpsLbl:      db "FPS", 0
+HudVertLbl:     db "VERT", 0
+HudTriLbl:      db "TRI", 0
+HudVisShort:    db "VIS", 0
+HudDashFps:     db "--.-", 0
+HudYawLbl:      db "YAW:", 0
+HudPitLbl:      db "PIT:", 0
+HudVisLbl:      db "VIS:", 0
+HudXHint:       db "X:CODE", 0
+HudBtn3d:       db "3D", 0
+HudBtnZm:       db "ZM", 0
+HudBtnNew:      db "NEW", 0
+HudBtnObj:      db "OBJ", 0
+HudBtnWir:      db "WIR", 0
+HudBtnSpn:      db "SPN", 0
 
-; 6 Prompt names (8 bytes each, null-terminated)
+; 6 Prompt names centered in 7-char pill (8 bytes stride, null-terminated!)
 PromptNameTbl:
     db "STARFTR", 0  ; 0
-    db "MECH   ", 0  ; 1
-    db "TOWER  ", 0  ; 2
+    db " MECH  ", 0  ; 1
+    db " TOWER ", 0  ; 2
     db "SATLITE", 0  ; 3
     db "CRYSTAL", 0  ; 4
-    db "ROCKET ", 0  ; 5
+    db " ROCKET", 0  ; 5
 
 ; 52-Opcode Disassembly Table (6 bytes each: len, 5 ASCII chars)
 OpMnemTbl:
