@@ -1,0 +1,2033 @@
+{
+  "format": "SKTC_v1",
+  "bin_file": "synthetic_sketch.bin",
+  "total_bytes": 62896,
+  "crc16": "0x3f8c",
+  "sha256": "a7f424487c0fac631de1707b0e69a8891b31d32eb6c5caf2bf44f31e3dd38100",
+  "rasterizer_unit_vectors": [
+    {
+      "name": "rect_add_clip",
+      "prog": [
+        [
+          0,
+          12,
+          11,
+          121
+        ]
+      ],
+      "canvas_bitmap_hex": "0000000000000000000000000000000000000000000000f000f000f000f000f0",
+      "canvas_sha256": "e6c77d6a218ae5d212dd29faba6b660f8dda94e9f8078a23f1c5e3edbdd94641",
+      "pixel_count": 20
+    },
+    {
+      "name": "rect_add_sub",
+      "prog": [
+        [
+          0,
+          2,
+          2,
+          187
+        ],
+        [
+          1,
+          5,
+          5,
+          85
+        ]
+      ],
+      "canvas_bitmap_hex": "00000000fc3ffc3ffc3f1c381c381c381c381c381c38fc3ffc3ffc3f00000000",
+      "canvas_sha256": "932d0c238f89f078cec7f6553be5deb0e932d992013451b997ff32209ec1b385",
+      "pixel_count": 108
+    },
+    {
+      "name": "circ_add_sub_ring",
+      "prog": [
+        [
+          2,
+          8,
+          8,
+          192
+        ],
+        [
+          3,
+          8,
+          8,
+          96
+        ]
+      ],
+      "canvas_bitmap_hex": "000000000000e00ff01f783c38381830183018303838783cf01fe00f00000000",
+      "canvas_sha256": "5a15035944af486fdf378820cb265fc734c9cb76b9f6cb6b430bed5ebf8a6b87",
+      "pixel_count": 72
+    },
+    {
+      "name": "hline_vline",
+      "prog": [
+        [
+          4,
+          1,
+          3,
+          209
+        ],
+        [
+          5,
+          7,
+          1,
+          224
+        ]
+      ],
+      "canvas_bitmap_hex": "000080008000fe7ffe7f80008000800080008000800080008000800080008000",
+      "canvas_sha256": "13630db15e2272c7334a2f2fb9f32a6449fc8a1927362dff8c3d8d32ab0f9882",
+      "pixel_count": 41
+    },
+    {
+      "name": "diag_r_l_thick",
+      "prog": [
+        [
+          6,
+          1,
+          1,
+          210
+        ],
+        [
+          7,
+          14,
+          1,
+          209
+        ]
+      ],
+      "canvas_bitmap_hex": "00000e601c303818700ce006c0038003c007600e301c18380c7006e003c00000",
+      "canvas_sha256": "a4ca98b4e0a2ae4c600aa1d86fcd47c54594d052618a46223c79c3a04f2d1735",
+      "pixel_count": 66
+    },
+    {
+      "name": "tri_up_down",
+      "prog": [
+        [
+          8,
+          7,
+          1,
+          96
+        ],
+        [
+          8,
+          8,
+          14,
+          81
+        ]
+      ],
+      "canvas_bitmap_hex": "00008000c001e003f007f80ffc1ffe3f0000f83ff01fe00fc007800300010000",
+      "canvas_sha256": "21b7857e84032cf00738bdf6e89dbe5dfaf880bf5a0e1759b17a46f6abd7b029",
+      "pixel_count": 85
+    },
+    {
+      "name": "halt_early",
+      "prog": [
+        [
+          0,
+          3,
+          3,
+          68
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ],
+      "canvas_bitmap_hex": "000000000000f800f800f800f800f80000000000000000000000000000000000",
+      "canvas_sha256": "fd55bdb9987fe129550f08c212dd84ed6668305dbfcc0655ad774e6002dc6969",
+      "pixel_count": 25
+    }
+  ],
+  "presets": [
+    {
+      "preset_id": 0,
+      "name": "HEART",
+      "target_bitmap_hex": "000000003c3c7e7efe7ffe7ffe7ffc3ff81ff00fe007c0038001000000000000",
+      "target_sha256": "2b133deff215220959803fd5794d19014acab4f9a2e2e0b73f53a1d3326429a1",
+      "prog": [
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          8,
+          2,
+          8,
+          65
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "TRI+  4,8 H7D",
+        "TRI+  2,8 H5D",
+        "HALT"
+      ],
+      "inter": 38,
+      "union": 118,
+      "iou_pct": 32,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01ff007f003e0014000000000000000000000000000000",
+      "rendered_sha256": "988ef1d01e474d50eaefce676492f5c2b713f44a7c047d48047de2db18b77606",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 36,
+          "union": 114,
+          "iou_pct": 31,
+          "n_cands": 16,
+          "rendered_sha256": "f4d3db314c03eeaee467634108f130fea6059346231e48160115b4e5c633a158",
+          "h_sha256": "67951a08ccf95a48f36293bb47afcb1bb82a45e69cd5d025636f8e79f5a701ce",
+          "logits_op": [
+            0,
+            -13,
+            -2,
+            -15,
+            -13,
+            -13,
+            -22,
+            47,
+            3,
+            -31
+          ]
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            2,
+            8,
+            65
+          ],
+          "asm": "TRI+  2,8 H5D",
+          "improved": true,
+          "inter": 38,
+          "union": 118,
+          "iou_pct": 32,
+          "n_cands": 16,
+          "rendered_sha256": "988ef1d01e474d50eaefce676492f5c2b713f44a7c047d48047de2db18b77606",
+          "h_sha256": "651cc2e105caa41abf63b8b5b01b3d8b9b21a79f11b0a3ad0847d3edea2593e0",
+          "logits_op": [
+            -1,
+            -13,
+            -3,
+            -15,
+            -12,
+            -15,
+            -22,
+            46,
+            3,
+            -30
+          ]
+        },
+        {
+          "step": 2,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 38,
+          "union": 118,
+          "iou_pct": 32,
+          "n_cands": 16,
+          "rendered_sha256": "988ef1d01e474d50eaefce676492f5c2b713f44a7c047d48047de2db18b77606",
+          "h_sha256": "17a9d4789ff8bac2248ff1166db8cf1803514d532f988266a4ca3e2946ff88c1",
+          "logits_op": [
+            0,
+            -14,
+            -3,
+            -15,
+            -11,
+            -14,
+            -23,
+            46,
+            2,
+            -30
+          ]
+        }
+      ]
+    },
+    {
+      "preset_id": 1,
+      "name": "SMILEY",
+      "target_bitmap_hex": "0000e007f81ffc3ffc3fce73ce73fe7ffe7ffe7fee77cc331c38f81fe0070000",
+      "target_sha256": "a72fad00d00b9cba24757c9ce35523a0ea62516dd5cfa1197c87f7cddd973548",
+      "prog": [
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          8,
+          4,
+          8,
+          96
+        ],
+        [
+          0,
+          2,
+          8,
+          73
+        ],
+        [
+          8,
+          2,
+          8,
+          65
+        ],
+        [
+          0,
+          4,
+          8,
+          108
+        ],
+        [
+          7,
+          2,
+          8,
+          65
+        ],
+        [
+          7,
+          4,
+          8,
+          97
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "TRI+  4,8 H7D",
+        "TRI+  4,8 H7U",
+        "RECT+ 2,8 5x10",
+        "TRI+  2,8 H5D",
+        "RECT+ 4,8 7x13",
+        "DGL+  2,8 L5t2",
+        "DGL+  4,8 L7t2",
+        "HALT"
+      ],
+      "inter": 89,
+      "union": 190,
+      "iou_pct": 46,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01ff007f003e00fe07ff07ff07ff07ff07ff07ff07fc07",
+      "rendered_sha256": "51055a6d1a621d094e13c248a01be6d4c257cac68d267c3c6907e6a676a8b93b",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 35,
+          "union": 155,
+          "iou_pct": 22,
+          "n_cands": 16,
+          "rendered_sha256": "f4d3db314c03eeaee467634108f130fea6059346231e48160115b4e5c633a158",
+          "h_sha256": "50daa3a9c9400b8d10f5e49c3e9f8836d4fad4607290a3ed0b3a7f8ed06839c8",
+          "logits_op": [
+            2,
+            -11,
+            -7,
+            -11,
+            -16,
+            -18,
+            -22,
+            48,
+            5,
+            -29
+          ]
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            4,
+            8,
+            96
+          ],
+          "asm": "TRI+  4,8 H7U",
+          "improved": true,
+          "inter": 62,
+          "union": 173,
+          "iou_pct": 35,
+          "n_cands": 16,
+          "rendered_sha256": "4a6f7ea46d407bf9069b7a41d737b934af6e57425e028f5420a7f8c6ba7f5a18",
+          "h_sha256": "08a00e4a52b67f0558b5176a559265908e19fb6b7e89f77cda63184eea8eb845",
+          "logits_op": [
+            1,
+            -11,
+            -7,
+            -11,
+            -14,
+            -21,
+            -23,
+            48,
+            4,
+            -27
+          ]
+        },
+        {
+          "step": 2,
+          "cmd": [
+            0,
+            2,
+            8,
+            73
+          ],
+          "asm": "RECT+ 2,8 5x10",
+          "improved": true,
+          "inter": 68,
+          "union": 178,
+          "iou_pct": 38,
+          "n_cands": 16,
+          "rendered_sha256": "336b2724510ec7ff8172aa7e489d719268ad7d3996367ec4df51f9c094586d03",
+          "h_sha256": "9735ab52eb1d6ff2a8cdeebf06817810d3ae1af81ac2f3f9e873541e091050d3",
+          "logits_op": [
+            1,
+            -11,
+            -8,
+            -12,
+            -14,
+            -17,
+            -24,
+            48,
+            3,
+            -28
+          ]
+        },
+        {
+          "step": 3,
+          "cmd": [
+            8,
+            2,
+            8,
+            65
+          ],
+          "asm": "TRI+  2,8 H5D",
+          "improved": true,
+          "inter": 71,
+          "union": 180,
+          "iou_pct": 39,
+          "n_cands": 16,
+          "rendered_sha256": "93af585b62005126763b38e37cdc7456a299341c52ba03de89d91bac04ba4416",
+          "h_sha256": "b096f28133d390ff363893c00709c37a3f2acc4484c6196c71262fbdf93c8db1",
+          "logits_op": [
+            1,
+            -11,
+            -8,
+            -11,
+            -14,
+            -18,
+            -24,
+            47,
+            3,
+            -28
+          ]
+        },
+        {
+          "step": 4,
+          "cmd": [
+            0,
+            4,
+            8,
+            108
+          ],
+          "asm": "RECT+ 4,8 7x13",
+          "improved": true,
+          "inter": 86,
+          "union": 187,
+          "iou_pct": 45,
+          "n_cands": 16,
+          "rendered_sha256": "eb17dbc76981b65fa6ddd400123a6fbd35b9eaa5a6c5fb97e27f718a2161e7df",
+          "h_sha256": "5f7fad119ecd721622ee48f48a85832706b332254b0fa654208280779d16805b",
+          "logits_op": [
+            2,
+            -11,
+            -7,
+            -12,
+            -13,
+            -18,
+            -23,
+            48,
+            2,
+            -28
+          ]
+        },
+        {
+          "step": 5,
+          "cmd": [
+            7,
+            2,
+            8,
+            65
+          ],
+          "asm": "DGL+  2,8 L5t2",
+          "improved": true,
+          "inter": 88,
+          "union": 189,
+          "iou_pct": 46,
+          "n_cands": 16,
+          "rendered_sha256": "81087157a6349293b82403f811b6c21e82ef40e7aa8a5e6780d4b67397df669f",
+          "h_sha256": "960d50cca09714f2adc05ad4abaef17c39af08a56bb06f401933e4fa98688d4b",
+          "logits_op": [
+            2,
+            -12,
+            -8,
+            -11,
+            -13,
+            -17,
+            -23,
+            47,
+            1,
+            -28
+          ]
+        },
+        {
+          "step": 6,
+          "cmd": [
+            7,
+            4,
+            8,
+            97
+          ],
+          "asm": "DGL+  4,8 L7t2",
+          "improved": true,
+          "inter": 89,
+          "union": 190,
+          "iou_pct": 46,
+          "n_cands": 16,
+          "rendered_sha256": "51055a6d1a621d094e13c248a01be6d4c257cac68d267c3c6907e6a676a8b93b",
+          "h_sha256": "5aa21d6b16fa4f9df2df794529eafb24f11e360d6f77a08b520d9264ba7e2db3",
+          "logits_op": [
+            2,
+            -12,
+            -9,
+            -10,
+            -14,
+            -16,
+            -24,
+            48,
+            1,
+            -29
+          ]
+        },
+        {
+          "step": 7,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 89,
+          "union": 190,
+          "iou_pct": 46,
+          "n_cands": 16,
+          "rendered_sha256": "51055a6d1a621d094e13c248a01be6d4c257cac68d267c3c6907e6a676a8b93b",
+          "h_sha256": "5983afd1e85c73863a5f8c022fa90ad633af22d1e507633cab087fc2cfc6e676",
+          "logits_op": [
+            2,
+            -13,
+            -8,
+            -11,
+            -14,
+            -16,
+            -24,
+            48,
+            1,
+            -29
+          ]
+        }
+      ]
+    },
+    {
+      "preset_id": 2,
+      "name": "HOUSE",
+      "target_bitmap_hex": "8001c003e007f00ff81ffc3ffe7ffc3fcc33cc33fc3f7c3e7c3e7c3e7c3e0000",
+      "target_sha256": "397736776e5a4bb9322de41f041d2b5f2145048f88d6d35b9e8c19a032d1a030",
+      "prog": [
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          7,
+          4,
+          3,
+          96
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,7 7x13",
+        "TRI+  4,8 H7D",
+        "DGL+  4,3 L7t1",
+        "HALT"
+      ],
+      "inter": 74,
+      "union": 169,
+      "iou_pct": 43,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01fe007e00fd01fc01fc01fc01fc01fc01fc01fc01fc01",
+      "rendered_sha256": "5306a904aa05a8b2924a122beeb223837b72563d023a9a674b6c9b3303a5123e",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 44,
+          "union": 155,
+          "iou_pct": 28,
+          "n_cands": 16,
+          "rendered_sha256": "d702fe137c58e6d62c6bc53ed0b5706e6f3ad7267e41dc190465f3bdeae3cdd9",
+          "h_sha256": "a41d90e2480aaadb6d880017dd0c6a0cd7afa9e5b14f31e9941131482da4cdcb",
+          "logits_op": [
+            -2,
+            -10,
+            -6,
+            -14,
+            -15,
+            -15,
+            -23,
+            47,
+            2,
+            -29
+          ]
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 73,
+          "union": 168,
+          "iou_pct": 43,
+          "n_cands": 16,
+          "rendered_sha256": "be3f5b5d68a99036dafc19bce83e84e82f28dc1f0f43edd2ce417bcb3c966f32",
+          "h_sha256": "6b4e2f18b517730e822e1d69d19422405307b953fa84a3046d42401cfffd1204",
+          "logits_op": [
+            -1,
+            -11,
+            -6,
+            -15,
+            -15,
+            -12,
+            -24,
+            47,
+            0,
+            -28
+          ]
+        },
+        {
+          "step": 2,
+          "cmd": [
+            7,
+            4,
+            3,
+            96
+          ],
+          "asm": "DGL+  4,3 L7t1",
+          "improved": true,
+          "inter": 74,
+          "union": 169,
+          "iou_pct": 43,
+          "n_cands": 16,
+          "rendered_sha256": "5306a904aa05a8b2924a122beeb223837b72563d023a9a674b6c9b3303a5123e",
+          "h_sha256": "b22d2e984d1175a85c32972cf26b9439ce09c635964d7c657e10859b38858a88",
+          "logits_op": [
+            -2,
+            -11,
+            -7,
+            -14,
+            -13,
+            -14,
+            -25,
+            47,
+            0,
+            -28
+          ]
+        },
+        {
+          "step": 3,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 74,
+          "union": 169,
+          "iou_pct": 43,
+          "n_cands": 16,
+          "rendered_sha256": "5306a904aa05a8b2924a122beeb223837b72563d023a9a674b6c9b3303a5123e",
+          "h_sha256": "beb70e537c1cd28ca0af3896ea2277b7c11aed01431b2bf16d680a83e177da46",
+          "logits_op": [
+            -1,
+            -12,
+            -7,
+            -14,
+            -12,
+            -14,
+            -24,
+            47,
+            0,
+            -28
+          ]
+        }
+      ]
+    },
+    {
+      "preset_id": 3,
+      "name": "SWORD",
+      "target_bitmap_hex": "00e000700038001c000e00078003c001ec00780030007800cc00060003000000",
+      "target_sha256": "27117332ef0c80404c5f59c913f823145f0dc1f8a07a164bdf0bc91dc7d02075",
+      "prog": [
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          8,
+          4,
+          8,
+          96
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,7 7x13",
+        "TRI+  4,8 H7U",
+        "HALT"
+      ],
+      "inter": 26,
+      "union": 94,
+      "iou_pct": 27,
+      "rendered_bitmap_hex": "0000000000000000000000000000fc01fc01fc01fc01fe01ff01ff03ff07fc01",
+      "rendered_sha256": "255eadeb3af3d3b35e5eb5600aad57e38eb855a9862bc4bb22fa3d7a911f8525",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 23,
+          "union": 87,
+          "iou_pct": 26,
+          "n_cands": 16,
+          "rendered_sha256": "d702fe137c58e6d62c6bc53ed0b5706e6f3ad7267e41dc190465f3bdeae3cdd9"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            4,
+            8,
+            96
+          ],
+          "asm": "TRI+  4,8 H7U",
+          "improved": true,
+          "inter": 26,
+          "union": 94,
+          "iou_pct": 27,
+          "n_cands": 16,
+          "rendered_sha256": "255eadeb3af3d3b35e5eb5600aad57e38eb855a9862bc4bb22fa3d7a911f8525"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 26,
+          "union": 94,
+          "iou_pct": 27,
+          "n_cands": 16,
+          "rendered_sha256": "255eadeb3af3d3b35e5eb5600aad57e38eb855a9862bc4bb22fa3d7a911f8525"
+        }
+      ]
+    },
+    {
+      "preset_id": 4,
+      "name": "STAR",
+      "target_bitmap_hex": "80018001c003c003fe7ffc3ff81ff00ff00ff81f781e3c3c0c30000000000000",
+      "target_sha256": "1c3540cbd9292e3f97aba86ce16c0c9c1a2482a5388e64777486a43cea55a9da",
+      "prog": [
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          8,
+          2,
+          8,
+          65
+        ],
+        [
+          0,
+          4,
+          8,
+          108
+        ],
+        [
+          2,
+          4,
+          8,
+          96
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,7 7x13",
+        "TRI+  2,8 H5D",
+        "RECT+ 4,8 7x13",
+        "CIRC+ 4,8 r6",
+        "HALT"
+      ],
+      "inter": 47,
+      "union": 149,
+      "iou_pct": 31,
+      "rendered_bitmap_hex": "00000000000000007f003f007f00fe01fe07fe07fc07fc07fc07fc07fc07fc07",
+      "rendered_sha256": "32a347a59998c49a52c422980571cb184e3877e4fdc503480b4bf06114521c9a",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 26,
+          "union": 131,
+          "iou_pct": 19,
+          "n_cands": 16,
+          "rendered_sha256": "d702fe137c58e6d62c6bc53ed0b5706e6f3ad7267e41dc190465f3bdeae3cdd9"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            2,
+            8,
+            65
+          ],
+          "asm": "TRI+  2,8 H5D",
+          "improved": true,
+          "inter": 38,
+          "union": 138,
+          "iou_pct": 27,
+          "n_cands": 16,
+          "rendered_sha256": "a843f08e2f78ba680368c0d5b8433a2bc376508147f4264d965030dcdfb64c38"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            0,
+            4,
+            8,
+            108
+          ],
+          "asm": "RECT+ 4,8 7x13",
+          "improved": true,
+          "inter": 45,
+          "union": 147,
+          "iou_pct": 30,
+          "n_cands": 16,
+          "rendered_sha256": "ac05fefd1d305c755fb341218bcc830c055911cb108107bc425e51a463a268da"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            2,
+            4,
+            8,
+            96
+          ],
+          "asm": "CIRC+ 4,8 r6",
+          "improved": true,
+          "inter": 47,
+          "union": 149,
+          "iou_pct": 31,
+          "n_cands": 15,
+          "rendered_sha256": "32a347a59998c49a52c422980571cb184e3877e4fdc503480b4bf06114521c9a"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 47,
+          "union": 149,
+          "iou_pct": 31,
+          "n_cands": 15,
+          "rendered_sha256": "32a347a59998c49a52c422980571cb184e3877e4fdc503480b4bf06114521c9a"
+        }
+      ]
+    },
+    {
+      "preset_id": 5,
+      "name": "CROWN",
+      "target_bitmap_hex": "0000000000008661ce73fe7ffe7ffe7ffe7ffe7ffe7ffc3ffc3f000000000000",
+      "target_sha256": "1630a5c331ae234cdd7d95a8422cc55f3965aacadc20d55fc965b015dae2ea3f",
+      "prog": [
+        [
+          0,
+          4,
+          8,
+          108
+        ],
+        [
+          8,
+          2,
+          8,
+          97
+        ],
+        [
+          0,
+          2,
+          8,
+          108
+        ],
+        [
+          7,
+          2,
+          8,
+          65
+        ],
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 4,8 7x13",
+        "TRI+  2,8 H7D",
+        "RECT+ 2,8 7x13",
+        "DGL+  2,8 L5t2",
+        "RECT+ 2,7 7x13",
+        "HALT"
+      ],
+      "inter": 71,
+      "union": 172,
+      "iou_pct": 41,
+      "rendered_bitmap_hex": "00000000ff01ff007f003f001f00fe01fe07ff07fd07fc07fc07fc07fc07fc07",
+      "rendered_sha256": "f5b6740ca0fe690ba3cecd947ba7674ce921a45bd06a6929ffc4cc93a3773ba9",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            4,
+            8,
+            108
+          ],
+          "asm": "RECT+ 4,8 7x13",
+          "improved": true,
+          "inter": 35,
+          "union": 145,
+          "iou_pct": 24,
+          "n_cands": 16,
+          "rendered_sha256": "3e9a62bed7b855ae8531e1e53e5b23d2767916b3e3b6c4dbdb682426aaae5079"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            2,
+            8,
+            97
+          ],
+          "asm": "TRI+  2,8 H7D",
+          "improved": true,
+          "inter": 55,
+          "union": 164,
+          "iou_pct": 33,
+          "n_cands": 16,
+          "rendered_sha256": "6b9aad5a4d8900ded4ab93c246595877db38c1e16f918997cb4432210c01b8c1"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            0,
+            2,
+            8,
+            108
+          ],
+          "asm": "RECT+ 2,8 7x13",
+          "improved": true,
+          "inter": 64,
+          "union": 170,
+          "iou_pct": 37,
+          "n_cands": 16,
+          "rendered_sha256": "25ac3243aa24373a222a1501a04914711f245d43dbac9c12ccb755981b33cd08"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            7,
+            2,
+            8,
+            65
+          ],
+          "asm": "DGL+  2,8 L5t2",
+          "improved": true,
+          "inter": 66,
+          "union": 172,
+          "iou_pct": 38,
+          "n_cands": 16,
+          "rendered_sha256": "56ac242f793ae6521c8b50848c587c61c0ede088131b84493d58016f9d7cc70a"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 71,
+          "union": 172,
+          "iou_pct": 41,
+          "n_cands": 16,
+          "rendered_sha256": "f5b6740ca0fe690ba3cecd947ba7674ce921a45bd06a6929ffc4cc93a3773ba9"
+        },
+        {
+          "step": 5,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 71,
+          "union": 172,
+          "iou_pct": 41,
+          "n_cands": 16,
+          "rendered_sha256": "f5b6740ca0fe690ba3cecd947ba7674ce921a45bd06a6929ffc4cc93a3773ba9"
+        }
+      ]
+    },
+    {
+      "preset_id": 6,
+      "name": "MUG",
+      "target_bitmap_hex": "00000000fc07fc07047c0444044404440444047c04040404fc07fc0700000000",
+      "target_sha256": "7194314193f3cd10331706c7af0d0b02d8beb8a5951ed6920acd1a0056a6d5ab",
+      "prog": [
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          8,
+          4,
+          8,
+          96
+        ],
+        [
+          8,
+          2,
+          8,
+          65
+        ],
+        [
+          7,
+          4,
+          8,
+          97
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "TRI+  4,8 H7D",
+        "TRI+  4,8 H7U",
+        "TRI+  2,8 H5D",
+        "DGL+  4,8 L7t2",
+        "HALT"
+      ],
+      "inter": 40,
+      "union": 125,
+      "iou_pct": 32,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01ff007f003e001c003c007e00ff00ff01ff03ff070000",
+      "rendered_sha256": "47f4bc1487da766b6edb42370e5c7eb0a4a7ea3c73c3d9f93a17420bae7fc8d4",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 20,
+          "union": 90,
+          "iou_pct": 22,
+          "n_cands": 16,
+          "rendered_sha256": "f4d3db314c03eeaee467634108f130fea6059346231e48160115b4e5c633a158"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            4,
+            8,
+            96
+          ],
+          "asm": "TRI+  4,8 H7U",
+          "improved": true,
+          "inter": 37,
+          "union": 118,
+          "iou_pct": 31,
+          "n_cands": 16,
+          "rendered_sha256": "4a6f7ea46d407bf9069b7a41d737b934af6e57425e028f5420a7f8c6ba7f5a18"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            8,
+            2,
+            8,
+            65
+          ],
+          "asm": "TRI+  2,8 H5D",
+          "improved": true,
+          "inter": 39,
+          "union": 122,
+          "iou_pct": 31,
+          "n_cands": 16,
+          "rendered_sha256": "fec3f7352f55bbea310bd327d1de0b45d2f91b03fd60f5fffb8af3d447446667"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            7,
+            4,
+            8,
+            97
+          ],
+          "asm": "DGL+  4,8 L7t2",
+          "improved": true,
+          "inter": 40,
+          "union": 125,
+          "iou_pct": 32,
+          "n_cands": 16,
+          "rendered_sha256": "47f4bc1487da766b6edb42370e5c7eb0a4a7ea3c73c3d9f93a17420bae7fc8d4"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 40,
+          "union": 125,
+          "iou_pct": 32,
+          "n_cands": 16,
+          "rendered_sha256": "47f4bc1487da766b6edb42370e5c7eb0a4a7ea3c73c3d9f93a17420bae7fc8d4"
+        }
+      ]
+    },
+    {
+      "preset_id": 7,
+      "name": "CAT",
+      "target_bitmap_hex": "00000c301c383c3cfc3ffc3fcc33cc33fc3f7c3efc3ff81ff00f000000000000",
+      "target_sha256": "ce2cf2e10af822e0bbb91cf1ab0622ff0dd21d98df820a92977ed59cee22e7e0",
+      "prog": [
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          0,
+          4,
+          7,
+          108
+        ],
+        [
+          7,
+          4,
+          3,
+          65
+        ],
+        [
+          2,
+          4,
+          8,
+          64
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,7 7x13",
+        "RECT+ 4,7 7x13",
+        "DGL+  4,3 L5t2",
+        "CIRC+ 4,8 r4",
+        "HALT"
+      ],
+      "inter": 52,
+      "union": 151,
+      "iou_pct": 34,
+      "rendered_bitmap_hex": "00000000000018000c0006003b00fd07fc07fc07fc07fc07fc07fc07fc07fc07",
+      "rendered_sha256": "7ee6ad7adffb85ffa89fffd45097f8255973b0cc8fe7385de49b16ae1045013b",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 35,
+          "union": 138,
+          "iou_pct": 25,
+          "n_cands": 16,
+          "rendered_sha256": "d702fe137c58e6d62c6bc53ed0b5706e6f3ad7267e41dc190465f3bdeae3cdd9"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            4,
+            7,
+            108
+          ],
+          "asm": "RECT+ 4,7 7x13",
+          "improved": true,
+          "inter": 46,
+          "union": 145,
+          "iou_pct": 31,
+          "n_cands": 16,
+          "rendered_sha256": "821d37a4e82219de94b390e522576e4b6b3665ba338634460247a8184320b231"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            7,
+            4,
+            3,
+            65
+          ],
+          "asm": "DGL+  4,3 L5t2",
+          "improved": true,
+          "inter": 51,
+          "union": 149,
+          "iou_pct": 34,
+          "n_cands": 15,
+          "rendered_sha256": "3dcaef14651196c5afb800e1c076977d96a9cd3581fa98202ccedf96d602c3df"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            2,
+            4,
+            8,
+            64
+          ],
+          "asm": "CIRC+ 4,8 r4",
+          "improved": true,
+          "inter": 52,
+          "union": 151,
+          "iou_pct": 34,
+          "n_cands": 15,
+          "rendered_sha256": "7ee6ad7adffb85ffa89fffd45097f8255973b0cc8fe7385de49b16ae1045013b"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 52,
+          "union": 151,
+          "iou_pct": 34,
+          "n_cands": 15,
+          "rendered_sha256": "7ee6ad7adffb85ffa89fffd45097f8255973b0cc8fe7385de49b16ae1045013b"
+        }
+      ]
+    },
+    {
+      "preset_id": 8,
+      "name": "TREE",
+      "target_bitmap_hex": "8001c003e007f00fe007f00ff81ffc3ff81ffc3ffe7fc003c003c003c0030000",
+      "target_sha256": "2f485607be6359b2eb6e1f4f2d69d0ecd283c33297b529304355d5b6c6ba2846",
+      "prog": [
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          0,
+          4,
+          8,
+          108
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "TRI+  4,8 H7D",
+        "RECT+ 2,7 7x13",
+        "RECT+ 4,8 7x13",
+        "HALT"
+      ],
+      "inter": 73,
+      "union": 156,
+      "iou_pct": 46,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01fe007c00fc01fc07fc07fc07fc07fc07fc07fc07fc07",
+      "rendered_sha256": "3e5bb9a270ab1d8a6f66c05b55c06abd4c51aaa48c425eee0c0fe54e576bcc3f",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 28,
+          "union": 126,
+          "iou_pct": 22,
+          "n_cands": 16,
+          "rendered_sha256": "f4d3db314c03eeaee467634108f130fea6059346231e48160115b4e5c633a158"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 63,
+          "union": 150,
+          "iou_pct": 42,
+          "n_cands": 16,
+          "rendered_sha256": "be3f5b5d68a99036dafc19bce83e84e82f28dc1f0f43edd2ce417bcb3c966f32"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            0,
+            4,
+            8,
+            108
+          ],
+          "asm": "RECT+ 4,8 7x13",
+          "improved": true,
+          "inter": 73,
+          "union": 156,
+          "iou_pct": 46,
+          "n_cands": 16,
+          "rendered_sha256": "3e5bb9a270ab1d8a6f66c05b55c06abd4c51aaa48c425eee0c0fe54e576bcc3f"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 73,
+          "union": 156,
+          "iou_pct": 46,
+          "n_cands": 16,
+          "rendered_sha256": "3e5bb9a270ab1d8a6f66c05b55c06abd4c51aaa48c425eee0c0fe54e576bcc3f"
+        }
+      ]
+    },
+    {
+      "preset_id": 9,
+      "name": "LETTER A",
+      "target_bitmap_hex": "0000c003e007700e381c381c1c38fc3ffc3f1c381c381c381c381c3800000000",
+      "target_sha256": "bf83e41d4a0e7aeeeb04b56243ac91e8b2693c79933a8da2166d75634c3c74e2",
+      "prog": [
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          0,
+          2,
+          8,
+          73
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "TRI+  4,8 H7D",
+        "RECT+ 2,8 5x10",
+        "HALT"
+      ],
+      "inter": 42,
+      "union": 131,
+      "iou_pct": 32,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01fe007c0038007c007c007c007c007c007c007c007c00",
+      "rendered_sha256": "9ab7c2fe63341873dc93c1a2c76a29d6e905b9367c900d81934c63643cb8d26c",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 23,
+          "union": 111,
+          "iou_pct": 20,
+          "n_cands": 16,
+          "rendered_sha256": "f4d3db314c03eeaee467634108f130fea6059346231e48160115b4e5c633a158"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            2,
+            8,
+            73
+          ],
+          "asm": "RECT+ 2,8 5x10",
+          "improved": true,
+          "inter": 42,
+          "union": 131,
+          "iou_pct": 32,
+          "n_cands": 16,
+          "rendered_sha256": "9ab7c2fe63341873dc93c1a2c76a29d6e905b9367c900d81934c63643cb8d26c"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 42,
+          "union": 131,
+          "iou_pct": 32,
+          "n_cands": 16,
+          "rendered_sha256": "9ab7c2fe63341873dc93c1a2c76a29d6e905b9367c900d81934c63643cb8d26c"
+        }
+      ]
+    },
+    {
+      "preset_id": 10,
+      "name": "INVADER",
+      "target_bitmap_hex": "000010082004f00fd81bfc3ffc3ff42f14286006000000000000000000000000",
+      "target_sha256": "ddb963387bba3ddd47caafeec34ad69341ca0cdead9aff4f91886f5f61788081",
+      "prog": [
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          8,
+          2,
+          8,
+          97
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "TRI+  4,8 H7D",
+        "TRI+  2,8 H7D",
+        "HALT"
+      ],
+      "inter": 29,
+      "union": 85,
+      "iou_pct": 34,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01ff007f003e0014000000000000000000000000000000",
+      "rendered_sha256": "988ef1d01e474d50eaefce676492f5c2b713f44a7c047d48047de2db18b77606",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 27,
+          "union": 81,
+          "iou_pct": 33,
+          "n_cands": 16,
+          "rendered_sha256": "f4d3db314c03eeaee467634108f130fea6059346231e48160115b4e5c633a158"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            2,
+            8,
+            97
+          ],
+          "asm": "TRI+  2,8 H7D",
+          "improved": true,
+          "inter": 29,
+          "union": 85,
+          "iou_pct": 34,
+          "n_cands": 16,
+          "rendered_sha256": "988ef1d01e474d50eaefce676492f5c2b713f44a7c047d48047de2db18b77606"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 29,
+          "union": 85,
+          "iou_pct": 34,
+          "n_cands": 16,
+          "rendered_sha256": "988ef1d01e474d50eaefce676492f5c2b713f44a7c047d48047de2db18b77606"
+        }
+      ]
+    },
+    {
+      "preset_id": 11,
+      "name": "KEY",
+      "target_bitmap_hex": "000000000000f800fc018c018cff8cff8cd9fcd9f80000000000000000000000",
+      "target_sha256": "1de8ce9f0376f36f14587928145f845acae1f31385b60a84d7819b3ba43c64be",
+      "prog": [
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          8,
+          2,
+          8,
+          65
+        ],
+        [
+          7,
+          4,
+          3,
+          97
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 2,7 7x13",
+        "TRI+  2,8 H5D",
+        "DGL+  4,3 L7t2",
+        "HALT"
+      ],
+      "inter": 31,
+      "union": 116,
+      "iou_pct": 26,
+      "rendered_bitmap_hex": "00000000000018007f003f001f00ff01fc01fc01fc01fc01fc01fc01fc01fc01",
+      "rendered_sha256": "58136a64eb56761a24871cbba7f60235674f6550a8616182e9e129ab5df0d05d",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 20,
+          "union": 105,
+          "iou_pct": 19,
+          "n_cands": 16,
+          "rendered_sha256": "d702fe137c58e6d62c6bc53ed0b5706e6f3ad7267e41dc190465f3bdeae3cdd9"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            2,
+            8,
+            65
+          ],
+          "asm": "TRI+  2,8 H5D",
+          "improved": true,
+          "inter": 29,
+          "union": 115,
+          "iou_pct": 25,
+          "n_cands": 16,
+          "rendered_sha256": "a843f08e2f78ba680368c0d5b8433a2bc376508147f4264d965030dcdfb64c38"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            7,
+            4,
+            3,
+            97
+          ],
+          "asm": "DGL+  4,3 L7t2",
+          "improved": true,
+          "inter": 31,
+          "union": 116,
+          "iou_pct": 26,
+          "n_cands": 16,
+          "rendered_sha256": "58136a64eb56761a24871cbba7f60235674f6550a8616182e9e129ab5df0d05d"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 31,
+          "union": 116,
+          "iou_pct": 26,
+          "n_cands": 16,
+          "rendered_sha256": "58136a64eb56761a24871cbba7f60235674f6550a8616182e9e129ab5df0d05d"
+        }
+      ]
+    }
+  ],
+  "custom_sketches": [
+    {
+      "name": "CUSTOM_L",
+      "target_bitmap_hex": "0000000038003800380038003800380038003800f81ff81ff81f000000000000",
+      "target_sha256": "7f51c1ffee5274a6884595168810d625d2c4bbef56f1e331e4265063fbbf7ff9",
+      "prog": [
+        [
+          2,
+          4,
+          8,
+          96
+        ],
+        [
+          0,
+          2,
+          7,
+          108
+        ],
+        [
+          7,
+          4,
+          3,
+          96
+        ],
+        [
+          0,
+          4,
+          7,
+          108
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "CIRC+ 4,8 r6",
+        "RECT+ 2,7 7x13",
+        "DGL+  4,3 L7t1",
+        "RECT+ 4,7 7x13",
+        "HALT"
+      ],
+      "inter": 41,
+      "union": 110,
+      "iou_pct": 37,
+      "rendered_bitmap_hex": "000000000000100008003c007e00ff07fe07fe07fc07fc07fc07fc07fc07fc07",
+      "rendered_sha256": "0676520599d60803ab5bc10f2e9c85db1ba1ce6f49810e750f1e0637410c76d7",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            2,
+            4,
+            8,
+            96
+          ],
+          "asm": "CIRC+ 4,8 r6",
+          "improved": true,
+          "inter": 22,
+          "union": 69,
+          "iou_pct": 31,
+          "n_cands": 15,
+          "rendered_sha256": "affc1022bf958ac6ca517fb37913da281fd3454a01a7a50767e75d1dde17ebbf"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            0,
+            2,
+            7,
+            108
+          ],
+          "asm": "RECT+ 2,7 7x13",
+          "improved": true,
+          "inter": 33,
+          "union": 95,
+          "iou_pct": 34,
+          "n_cands": 16,
+          "rendered_sha256": "ee4cafed51f9159345cb5b2a8a9e5e026f815c4ff6e45394b521cf0925461ba5"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            7,
+            4,
+            3,
+            96
+          ],
+          "asm": "DGL+  4,3 L7t1",
+          "improved": true,
+          "inter": 35,
+          "union": 98,
+          "iou_pct": 35,
+          "n_cands": 16,
+          "rendered_sha256": "94c9c20f4ad22c2b43f54b984ed41ab417ef4805e01f32f927a5d5055964ab16"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            0,
+            4,
+            7,
+            108
+          ],
+          "asm": "RECT+ 4,7 7x13",
+          "improved": true,
+          "inter": 41,
+          "union": 110,
+          "iou_pct": 37,
+          "n_cands": 16,
+          "rendered_sha256": "0676520599d60803ab5bc10f2e9c85db1ba1ce6f49810e750f1e0637410c76d7"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 41,
+          "union": 110,
+          "iou_pct": 37,
+          "n_cands": 16,
+          "rendered_sha256": "0676520599d60803ab5bc10f2e9c85db1ba1ce6f49810e750f1e0637410c76d7"
+        }
+      ]
+    },
+    {
+      "name": "CUSTOM_PLUS",
+      "target_bitmap_hex": "00000000c003c003c003c003fc3ffc3ffc3ffc3fc003c003c003c00300000000",
+      "target_sha256": "cfbdee2da9e5ca52fa2c40426183fd1003674d253159810bd961616038d0ec0f",
+      "prog": [
+        [
+          0,
+          4,
+          8,
+          108
+        ],
+        [
+          8,
+          4,
+          8,
+          97
+        ],
+        [
+          7,
+          4,
+          8,
+          97
+        ],
+        [
+          8,
+          2,
+          8,
+          97
+        ],
+        [
+          9,
+          0,
+          0,
+          0
+        ]
+      ],
+      "asm": [
+        "RECT+ 4,8 7x13",
+        "TRI+  4,8 H7D",
+        "DGL+  4,8 L7t2",
+        "TRI+  2,8 H7D",
+        "HALT"
+      ],
+      "inter": 56,
+      "union": 139,
+      "iou_pct": 40,
+      "rendered_bitmap_hex": "00000000ff07ff03ff01ff007f003e00fc07fc07f607f307f107f007f007f007",
+      "rendered_sha256": "161638011445fa01fa964e752938110e65967f6a063892580e78648c8a8d52e5",
+      "trace": [
+        {
+          "step": 0,
+          "cmd": [
+            0,
+            4,
+            8,
+            108
+          ],
+          "asm": "RECT+ 4,8 7x13",
+          "improved": true,
+          "inter": 30,
+          "union": 106,
+          "iou_pct": 28,
+          "n_cands": 16,
+          "rendered_sha256": "3e9a62bed7b855ae8531e1e53e5b23d2767916b3e3b6c4dbdb682426aaae5079"
+        },
+        {
+          "step": 1,
+          "cmd": [
+            8,
+            4,
+            8,
+            97
+          ],
+          "asm": "TRI+  4,8 H7D",
+          "improved": true,
+          "inter": 51,
+          "union": 130,
+          "iou_pct": 39,
+          "n_cands": 16,
+          "rendered_sha256": "c888a10a62ed4efedc5bea912d8a291be7601af3c084d2b748b9e37ecef9d833"
+        },
+        {
+          "step": 2,
+          "cmd": [
+            7,
+            4,
+            8,
+            97
+          ],
+          "asm": "DGL+  4,8 L7t2",
+          "improved": true,
+          "inter": 54,
+          "union": 135,
+          "iou_pct": 40,
+          "n_cands": 16,
+          "rendered_sha256": "496795253b460ac555aa45055fa5653db8b8d9abb175409c9edd74bc98d6c2a9"
+        },
+        {
+          "step": 3,
+          "cmd": [
+            8,
+            2,
+            8,
+            97
+          ],
+          "asm": "TRI+  2,8 H7D",
+          "improved": true,
+          "inter": 56,
+          "union": 139,
+          "iou_pct": 40,
+          "n_cands": 16,
+          "rendered_sha256": "161638011445fa01fa964e752938110e65967f6a063892580e78648c8a8d52e5"
+        },
+        {
+          "step": 4,
+          "cmd": [
+            9,
+            0,
+            0,
+            0
+          ],
+          "asm": "HALT",
+          "improved": false,
+          "inter": 56,
+          "union": 139,
+          "iou_pct": 40,
+          "n_cands": 16,
+          "rendered_sha256": "161638011445fa01fa964e752938110e65967f6a063892580e78648c8a8d52e5"
+        }
+      ]
+    }
+  ]
+}
