@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Anachronistic Computing — 15 Live Exhibits</title>
-  <meta name="description" content="15 interactive browser exhibits running modern generative models, 3D Gaussian splatting, neural program synthesis, and self-modifying code natively on 1993 SNES SuperFX and 1998 Dreamcast VMU hardware.">
+  <title>Anachronistic Computing — 16 Live Exhibits</title>
+  <meta name="description" content="16 interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI music, neural program synthesis, and self-modifying code natively on 1993 SNES SuperFX and 1998 Dreamcast VMU hardware.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111419'/%3E%3Crect x='2' y='2' width='28' height='28' rx='4.5' fill='none' stroke='%23e2b857' stroke-opacity='0.55' stroke-width='1.5'/%3E%3Crect x='9' y='9' width='14' height='14' rx='1.5' fill='none' stroke='%23e2b857' stroke-width='2'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e2b857'/%3E%3Cpath d='M12 5v4M20 5v4M12 23v4M20 23v4M5 12h4M5 20h4M23 12h4M23 20h4' stroke='%239aa2b1' stroke-width='1.8' stroke-linecap='square'/%3E%3C/svg%3E">
   <script>
     (function () {
@@ -57,11 +57,11 @@
           <p class="eyebrow">CATALOG · 1993–1998 SILICON × 2020s ML</p>
           <h1>Anachronistic Computing</h1>
           <p class="lead">
-            Fifteen interactive browser exhibits running modern neural networks, 3D Gaussian splatting, pixel diffusion, and self-executing AI code generators natively on 1993 SNES SuperFX cartridges and 1998 Dreamcast VMU binaries—pure integer math, no shortcuts.
+            Sixteen interactive browser exhibits running modern neural networks, 3D Gaussian splatting, infinite 3-CPU AI music, pixel diffusion, and self-executing AI code generators natively on 1993 SNES SuperFX cartridges and 1998 Dreamcast VMU binaries—pure integer math, no shortcuts.
           </p>
         </div>
         <div class="era-strip" aria-label="Featured hardware targets">
-          <span class="era-chip"><span class="era-year">1993</span> SNES SuperFX · 12 ROMs</span>
+          <span class="era-chip"><span class="era-year">1993</span> SNES SuperFX · 13 ROMs</span>
           <span class="era-chip"><span class="era-year">1998</span> Dreamcast VMU · 3 Binaries</span>
         </div>
       </div>
@@ -72,14 +72,14 @@
         <div class="section-head">
           <div class="section-head-left">
             <h2 id="exhibits-heading">Exhibits</h2>
-            <p class="section-meta" id="exhibit-count">15 INTERACTIVE EXHIBITS</p>
+            <p class="section-meta" id="exhibit-count">16 INTERACTIVE EXHIBITS</p>
           </div>
           <div class="filter-bar" role="group" aria-label="Filter exhibits by category">
             <button type="button" class="filter-pill is-active" data-filter="all" aria-pressed="true">
-              All <span class="pill-count">(15)</span>
+              All <span class="pill-count">(16)</span>
             </button>
             <button type="button" class="filter-pill" data-filter="snes-visuals" aria-pressed="false">
-              SNES Visuals <span class="pill-count">(4)</span>
+              SNES Visuals &amp; Audio <span class="pill-count">(5)</span>
             </button>
             <button type="button" class="filter-pill" data-filter="snes-codegen" aria-pressed="false">
               SNES Code-Gen <span class="pill-count">(8)</span>
@@ -91,6 +91,38 @@
         </div>
 
         <div class="exhibit-grid" id="exhibit-grid">
+          <!-- 00: SNES AI Music (3-CPU Infinite 4-Track Composer) -->
+          <article class="exhibit-card" data-category="snes-visuals">
+            <div class="card-plaque">
+              <span class="catalog-id">EX. 00 · 1993</span>
+              <div class="plaque-right">
+                <div class="media-toggle" role="group" aria-label="SNES AI Music preview mode">
+                  <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="../snes-ai-music/rom/out/music_grid_bsnes.png" data-media-alt="Four SNES AI Music styles running live in bsnes with dual-bar piano rolls and 3-CPU LEDs">Still</button>
+                  <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="../snes-ai-music/rom/out/music_showcase_bsnes.gif" data-media-alt="Animated SNES AI Music 3-CPU tracker morphing live across styles in bsnes">Live</button>
+                </div>
+                <span class="codename">3-CPU MUSIC</span>
+              </div>
+            </div>
+            <a class="display-stage" href="../snes-ai-music/index.html" aria-label="Launch Infinite 4-Track 3-CPU SNES AI Music exhibit">
+              <span class="corner tl" aria-hidden="true"></span>
+              <span class="corner tr" aria-hidden="true"></span>
+              <span class="corner bl" aria-hidden="true"></span>
+              <span class="corner br" aria-hidden="true"></span>
+              <img class="display-media display-media--pixel" src="../snes-ai-music/rom/out/music_grid_bsnes.png" alt="Four SNES AI Music styles running live in bsnes with dual-bar piano rolls and 3-CPU LEDs" width="1048" height="920">
+            </a>
+            <div class="card-body">
+              <h3 class="card-title">Infinite 4-Track AI Music (3-CPU SNES)</h3>
+              <p class="hw-line">GSU-2 + 65C816 + Sony SPC700 · 128 KB ROM</p>
+              <p class="card-blurb">
+                All three SNES CPUs in parallel: SuperFX composes Bar <code>N+1</code> in <code>0.88s</code>, the 65C816 drives a 60 FPS piano roll from WRAM, and the Sony SPC700 + S-DSP plays 29 BRR instruments with stereo FIR echo across 8 live-morphing styles.
+              </p>
+              <div class="card-actions">
+                <a class="btn btn-primary" href="../snes-ai-music/index.html">Launch Exhibit <span aria-hidden="true">→</span></a>
+                <span class="cat-tag">SNES Audio</span>
+              </div>
+            </div>
+          </article>
+
           <!-- 01: SNES SuperFX 3DGS -->
           <article class="exhibit-card" data-category="snes-visuals">
             <div class="card-plaque">
