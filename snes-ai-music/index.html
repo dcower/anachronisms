@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Infinite 4-Track AI Music on a 1993 SNES</title>
+  <meta name="description" content="A 1993 SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU language model across all three console chips—composing non-repeating 4-track polyphonic music in real time with live style morphing and stereo S-DSP echo." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%2320e8f8' stroke-width='2'/%3E%3Cpath d='M12 22V10l10-2v12' fill='none' stroke='%23f2c14e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='9.5' cy='22' r='2.5' fill='%2334d399'/%3E%3Ccircle cx='19.5' cy='20' r='2.5' fill='%2320e8f8'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="./web/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">FX</span>
+        <span>SNES AI MUSIC</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#studio">Live Studio</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#cartridge">Real Hardware</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link hide-sm" href="../snes-game-mixer/">
+          <span>Game Mixer</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link" href="../hub/">
+          <span>All Demos</span>
+        </a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: Intro + Cohesive Handheld SNES Music Deck + 3-CPU Monitor & 4-Track Mixer -->
+    <section class="hero" id="studio">
+      <div class="container">
+        <div class="hero-stage">
+          <div class="hero-intro">
+            <div class="eyebrow">3-CPU SNES · SuperFX + 65C816 + Sony SPC700 · 8 Styles</div>
+            <h1>Infinite 4-Track AI Music on a 1993 SNES</h1>
+            <p class="hero-sub">
+              Packed into a single <strong>20.2&nbsp;KB</strong> SuperFX ROM bank sits a persistent-state
+              1.58-bit MinGRU composer that never loops. While the Sony SPC700 &amp; S-DSP play Bar&nbsp;<em>N</em>
+              across 8 voices with stereo FIR echo, the 21.47&nbsp;MHz SuperFX composes Bar&nbsp;<em>N</em>+1 in
+              ~0.92&nbsp;seconds and the 65C816 streams the 24-byte bar packet over <code>$2140–$2143</code> before
+              the downbeat—letting you morph live across 8 classic 16-bit worlds straight from <code>music_llm.bin</code>.
+            </p>
+          </div>
+
+          <!-- Primary Cohesive Handheld Deck: 8-Style Morph Bar + Transport + 256x224 Tracker Viewport + SNES Pad -->
+          <div class="handheld">
+            <!-- 8-Style Live Morph Bar -->
+            <div class="style-morph-bar" id="style-morph-bar" role="group" aria-label="8 SNES musical styles"></div>
+
+            <!-- Prominent Play/Pause Transport + Live Morph Indicator -->
+            <div class="transport-bar">
+              <button type="button" class="play-hero-btn" id="btn-play-toggle" aria-pressed="false">
+                <span class="play-hero-icon" id="play-hero-icon" aria-hidden="true">▶</span>
+                <span id="play-hero-label">Play Infinite AI Music</span>
+              </button>
+
+              <div class="morph-status-pill" id="morph-status-pill" aria-live="polite">
+                <span class="morph-dot" aria-hidden="true"></span>
+                <span class="morph-text" id="morph-status-text">OVERWORLD · BAR 001</span>
+              </div>
+            </div>
+
+            <div class="console-unit">
+              <div class="viewport-bezel">
+                <div class="viewport-frame" id="viewport-frame">
+                  <canvas
+                    id="tracker-canvas"
+                    width="256"
+                    height="224"
+                    aria-label="Live 256 by 224 SNES 4-track piano roll tracker, VU meters, and S-DSP oscilloscope"
+                  ></canvas>
+                  <div class="crt-overlay" aria-hidden="true"></div>
+                  <div class="loading-overlay" id="loading-overlay">Loading music_llm.bin…</div>
+                </div>
+              </div>
+
+              <!-- Docked Tactile SNES Controller (Exact Symmetric Geometry) -->
+              <div class="snes-pad" aria-label="SNES controller">
+                <div class="pad-bumpers">
+                  <button type="button" class="bumper-btn" id="pad-l" title="Morph to Previous Style (L)">
+                    <span class="bumper-key">L</span>
+                    <span class="bumper-lbl">Prev Style</span>
+                  </button>
+                  <button type="button" class="bumper-btn" id="pad-r" title="Morph to Next Style (R)">
+                    <span class="bumper-lbl">Next Style</span>
+                    <span class="bumper-key">R</span>
+                  </button>
+                </div>
+
+                <div class="pad-body">
+                  <div class="dpad" role="group" aria-label="D-Pad temperature and tempo controls">
+                    <button type="button" class="dpad-btn dpad-up" id="pad-up" aria-label="Increase temperature" title="More Creative (Up)">▲</button>
+                    <button type="button" class="dpad-btn dpad-left" id="pad-left" aria-label="Decrease tempo" title="Slower BPM (Left)">◀</button>
+                    <div class="dpad-center" aria-hidden="true"></div>
+                    <button type="button" class="dpad-btn dpad-right" id="pad-right" aria-label="Increase tempo" title="Faster BPM (Right)">▶</button>
+                    <button type="button" class="dpad-btn dpad-down" id="pad-down" aria-label="Decrease temperature" title="Purer Harmony (Down)">▼</button>
+                  </div>
+
+                  <div class="pad-center">
+                    <div class="pad-mid-btns">
+                      <button type="button" class="pill-ctrl" id="pad-select" title="Transpose Key (SELECT)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">SELECT</span>
+                      </button>
+                      <button type="button" class="pill-ctrl" id="pad-start" title="Play or Pause (START / Space)">
+                        <span class="pill-bar"></span>
+                        <span class="pill-lbl">START</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="face-diamond" role="group" aria-label="Face buttons">
+                    <button type="button" class="face-btn face-x" id="pad-x" title="Cycle S-DSP Echo Mode (X)">X</button>
+                    <button type="button" class="face-btn face-y" id="pad-y" title="Cycle Track Mute (Y)">Y</button>
+                    <button type="button" class="face-btn face-a" id="pad-a" title="Generate New Motif (A)">A</button>
+                    <button type="button" class="face-btn face-b" id="pad-b" title="Reset Mixer & Tempo Defaults (B)">B</button>
+                  </div>
+                </div>
+
+                <div class="pad-legend">
+                  <span><strong>L/R</strong> Morph</span>
+                  <span><strong>▲▼</strong> Temp</span>
+                  <span><strong>◀▶</strong> BPM</span>
+                  <span><strong>A</strong> Motif</span>
+                  <span><strong>X</strong> Echo</span>
+                  <span><strong>Y</strong> Mute</span>
+                  <span><strong>SEL</strong> Key</span>
+                  <span><strong>STA</strong> Play</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="display-bar">
+              <button type="button" class="toggle-chip" id="btn-crt-toggle" aria-pressed="false">
+                <span class="toggle-dot"></span>
+                <span>Scanlines</span>
+              </button>
+
+              <button type="button" class="action-chip" id="btn-new-motif" title="Start a fresh musical motif (A)">
+                <span>✦ New Motif</span>
+              </button>
+
+              <button type="button" class="action-chip accent" id="btn-export-wav" title="Render and download your generated AI session as a 32 kHz stereo WAV">
+                <span>↓ Export WAV (<span id="wav-bar-count">2</span> bars)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Left Column: Live 3-CPU Concurrency Monitor + Interactive 4-Track Mixer & S-DSP Controls -->
+          <div class="hero-meta">
+            <!-- Live 3-CPU Concurrency Monitor Card -->
+            <div class="panel cpu-monitor-panel" aria-label="Live 3-CPU SNES concurrency monitor">
+              <div class="panel-head">
+                <h2 class="panel-title">Live 3-CPU Concurrency Monitor</h2>
+                <span class="panel-note" id="cpu-headroom-badge">52% Headroom</span>
+              </div>
+
+              <div class="cpu-rows">
+                <!-- CPU 1: SuperFX GSU-2 -->
+                <div class="cpu-row">
+                  <div class="cpu-row-top">
+                    <span class="cpu-name"><span class="cpu-dot gold"></span>CPU 1 · SuperFX GSU-2 <em class="cpu-mhz">21.47 MHz</em></span>
+                    <span class="cpu-status gold" id="cpu1-status">Bar 2 Ready · ~0.92s</span>
+                  </div>
+                  <div class="cpu-bar-track">
+                    <div class="cpu-bar-fill gold" id="cpu1-bar" style="width:100%"></div>
+                  </div>
+                  <div class="cpu-sub" id="cpu1-sub">Composing Bar N+1 (24 tokens · 1.09M ternary MACs) into Cart SRAM</div>
+                </div>
+
+                <!-- CPU 2: Main 65C816 -->
+                <div class="cpu-row">
+                  <div class="cpu-row-top">
+                    <span class="cpu-name"><span class="cpu-dot cyan"></span>CPU 2 · Main 65C816 <em class="cpu-mhz">3.58 MHz</em></span>
+                    <span class="cpu-status cyan" id="cpu2-status">60 FPS · $2140–$43 Synced</span>
+                  </div>
+                  <div class="cpu-bar-track">
+                    <div class="cpu-bar-fill cyan" id="cpu2-bar" style="width:28%"></div>
+                  </div>
+                  <div class="cpu-sub" id="cpu2-sub">Piano-roll HUD + 24-byte bar packet streamer to APU mailbox</div>
+                </div>
+
+                <!-- CPU 3: Sony SPC700 + S-DSP -->
+                <div class="cpu-row">
+                  <div class="cpu-row-top">
+                    <span class="cpu-name"><span class="cpu-dot emerald"></span>CPU 3 · Sony SPC700 + S-DSP <em class="cpu-mhz">32 kHz</em></span>
+                    <span class="cpu-status emerald" id="cpu3-status">8 BRR Voices · Hall Echo</span>
+                  </div>
+                  <div class="voice-leds" id="voice-leds" aria-label="8 Sony S-DSP hardware voice activity indicators">
+                    <span class="v-led" data-voice="0">V0 Lead</span>
+                    <span class="v-led" data-voice="1">V1 Bass</span>
+                    <span class="v-led" data-voice="2">V2 Chd</span>
+                    <span class="v-led" data-voice="3">V3 Chd</span>
+                    <span class="v-led" data-voice="4">V4 Chd</span>
+                    <span class="v-led" data-voice="5">V5 Kck</span>
+                    <span class="v-led" data-voice="6">V6 Snr</span>
+                    <span class="v-led" data-voice="7">V7 Hat</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Mixer & S-DSP Controls Card -->
+            <div class="panel mixer-panel">
+              <div class="panel-head">
+                <h2 class="panel-title">4-Track S-DSP Mixer &amp; Controls</h2>
+                <span class="panel-note" id="mixer-chord-badge">Chord: C · Arp: Pad Hold</span>
+              </div>
+
+              <div class="track-mixer" id="track-mixer" aria-label="4-track mute and solo mixer">
+                <div class="track-row" data-track="lead">
+                  <div class="track-info">
+                    <span class="track-tag lead">LEAD</span>
+                    <span class="track-patch" id="patch-lead">Warm Pulse</span>
+                  </div>
+                  <div class="track-vu-wrap"><div class="track-vu-bar lead" id="vu-lead"></div></div>
+                  <div class="track-btns">
+                    <button type="button" class="ms-btn" data-mute="lead" aria-pressed="false" title="Mute Lead">M</button>
+                    <button type="button" class="ms-btn solo" data-solo="lead" aria-pressed="false" title="Solo Lead">S</button>
+                  </div>
+                </div>
+
+                <div class="track-row" data-track="chords">
+                  <div class="track-info">
+                    <span class="track-tag chords">CHORD</span>
+                    <span class="track-patch" id="patch-chords">Strings</span>
+                  </div>
+                  <div class="track-vu-wrap"><div class="track-vu-bar chords" id="vu-chords"></div></div>
+                  <div class="track-btns">
+                    <button type="button" class="ms-btn" data-mute="chords" aria-pressed="false" title="Mute Chords & Arp">M</button>
+                    <button type="button" class="ms-btn solo" data-solo="chords" aria-pressed="false" title="Solo Chords & Arp">S</button>
+                  </div>
+                </div>
+
+                <div class="track-row" data-track="bass">
+                  <div class="track-info">
+                    <span class="track-tag bass">BASS</span>
+                    <span class="track-patch" id="patch-bass">Tri Bass</span>
+                  </div>
+                  <div class="track-vu-wrap"><div class="track-vu-bar bass" id="vu-bass"></div></div>
+                  <div class="track-btns">
+                    <button type="button" class="ms-btn" data-mute="bass" aria-pressed="false" title="Mute Bass">M</button>
+                    <button type="button" class="ms-btn solo" data-solo="bass" aria-pressed="false" title="Solo Bass">S</button>
+                  </div>
+                </div>
+
+                <div class="track-row" data-track="drums">
+                  <div class="track-info">
+                    <span class="track-tag drums">DRUMS</span>
+                    <span class="track-patch" id="patch-drums">Kick · Snr · Hat</span>
+                  </div>
+                  <div class="track-vu-wrap"><div class="track-vu-bar drums" id="vu-drums"></div></div>
+                  <div class="track-btns">
+                    <button type="button" class="ms-btn" data-mute="drums" aria-pressed="false" title="Mute Drums">M</button>
+                    <button type="button" class="ms-btn solo" data-solo="drums" aria-pressed="false" title="Solo Drums">S</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Creativity / Temperature + S-DSP Echo + Key + Tempo -->
+              <div class="synth-controls-grid">
+                <div class="ctrl-group ctrl-span-2">
+                  <div class="ctrl-lbl"><span>Creativity (Temperature)</span><span class="ctrl-val gold" id="ctrl-temp-val">Balanced · 0.70</span></div>
+                  <div class="segmented seg-full" id="temp-selector" role="group" aria-label="Sampling temperature">
+                    <button type="button" class="seg-btn" data-temp="0">Pure</button>
+                    <button type="button" class="seg-btn active" data-temp="1">Balanced</button>
+                    <button type="button" class="seg-btn" data-temp="2">Creative</button>
+                    <button type="button" class="seg-btn" data-temp="3">Wild</button>
+                  </div>
+                </div>
+
+                <div class="ctrl-group">
+                  <div class="ctrl-lbl"><span>S-DSP FIR Echo</span><span class="ctrl-val cyan" id="ctrl-echo-val">Hall</span></div>
+                  <div class="segmented seg-full" id="echo-selector" role="group" aria-label="S-DSP Echo Mode">
+                    <button type="button" class="seg-btn" data-echo="off">Off</button>
+                    <button type="button" class="seg-btn active" data-echo="hall">Hall</button>
+                    <button type="button" class="seg-btn" data-echo="cathedral">Cath</button>
+                  </div>
+                </div>
+
+                <div class="ctrl-group">
+                  <label class="ctrl-lbl" for="key-select"><span>Key Transpose</span><span class="ctrl-val emerald" id="ctrl-key-val">Orig</span></label>
+                  <select class="slot-select" id="key-select" aria-label="Key transposition"></select>
+                </div>
+
+                <div class="ctrl-group ctrl-span-2">
+                  <div class="ctrl-lbl">
+                    <span>Tempo Override</span>
+                    <span class="ctrl-tempo-right">
+                      <strong class="ctrl-val" id="ctrl-bpm-val">124 BPM (Auto)</strong>
+                      <button type="button" class="mini-reset-btn" id="btn-bpm-auto" title="Follow each style's native tempo">Auto</button>
+                    </span>
+                  </div>
+                  <input type="range" class="studio-range" id="tempo-slider" min="80" max="160" step="2" value="124" aria-label="Tempo BPM override" />
+                </div>
+              </div>
+            </div>
+
+            <p class="key-hints">
+              <kbd>Space</kbd> Play/Pause · <kbd>1–8</kbd> Live Style Morph · <kbd>↑↓</kbd> Temp ·
+              <kbd>A</kbd> New Motif · <kbd>X</kbd> Echo · <kbd>Y</kbd> Mute · <kbd>K</kbd> Key
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How Does a 1993 SNES Compose Infinite Polyphonic Music? [ Visual Pipeline | Inside the Assembly ] -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Under the Hood</div>
+          <h2>How can a 1993 SNES compose forever without stalling?</h2>
+          <p class="section-desc">
+            A single Super Nintendo cartridge actually houses <strong>three independent processors</strong>. By splitting
+            neural composition, visual HUD streaming, and 8-voice hardware synthesis across all three chips—and holding
+            the model's entire 128-byte musical memory <code>h[2][64]</code> in Cart SRAM without ever resetting between
+            bars—Bar&nbsp;<em>N</em>+1 always finishes composing well before Bar&nbsp;<em>N</em> ends.
+          </p>
+        </div>
+
+        <div class="arch-tabs-bar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture view">
+            <button type="button" class="arch-tab active" id="tab-arch-visual" data-arch-tab="visual" role="tab" aria-selected="true" aria-controls="arch-panel-visual">
+              Visual Pipeline
+            </button>
+            <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
+              Inside the Assembly
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Visual Pipeline -->
+        <div class="arch-tab-panel is-active" id="arch-panel-visual" role="tabpanel" aria-labelledby="tab-arch-visual">
+          <!-- 3-CPU Responsibilities Grid -->
+          <div class="tri-cpu-grid" aria-label="Three SNES processors working concurrently">
+            <div class="sfx-vs-card sfx-vs-highlight">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag gold">CPU 1 · SuperFX GSU-2</span>
+                <span class="sfx-vs-clock">21.47 MHz · Cart Chip</span>
+              </div>
+              <p>
+                Owns Bank <code>$41</code> (20.2&nbsp;KB of 1.58-bit ternary weights, LUTs, and pitch tables) with zero
+                bank crossings. Runs the 2-layer <code>D=64</code> MinGRU with slot-sliced output rows to compose one
+                24-token 4-track bar in <strong>~0.92&nbsp;s</strong>.
+              </p>
+            </div>
+
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag cyan">CPU 2 · Ricoh 65C816</span>
+                <span class="sfx-vs-clock">3.58 MHz · Main CPU</span>
+              </div>
+              <p>
+                Polls SuperFX completion in parallel while rendering the 60&nbsp;FPS Mode&nbsp;1 piano-roll tracker
+                and reading gamepad morphs. Streams each 24-byte bar packet to the audio subsystem across
+                <code>$2140–$2143</code> in under 0.4&nbsp;ms.
+              </p>
+            </div>
+
+            <div class="sfx-vs-card">
+              <div class="sfx-vs-head">
+                <span class="sfx-vs-tag emerald">CPU 3 · Sony SPC700 + S-DSP</span>
+                <span class="sfx-vs-clock">32 kHz · 8 BRR Voices</span>
+              </div>
+              <p>
+                Runs completely autonomously out of 64&nbsp;KB Audio RAM. Timer&nbsp;0 clocks 250&nbsp;Hz eighth notes
+                for Lead, Bass, 3-voice stereo Chords/Arps, and Drums through hardware BRR decoding and an 8-tap stereo
+                FIR feedback echo.
+              </p>
+            </div>
+          </div>
+
+          <!-- 1. Interactive 3-CPU Concurrency Timeline -->
+          <div class="panel timeline-panel">
+            <div class="pipeline-header">
+              <div>
+                <h3 class="panel-title">3-CPU Real-Time Concurrency Timeline</h3>
+                <p class="pipeline-sub">
+                  Even at 140&nbsp;BPM (<code>Boss</code>, 1.71&nbsp;s/bar), SuperFX composition (~0.92&nbsp;s) finishes
+                  with 46% to 63% real-time headroom—eliminating stalls while the 65C816 runs out of WRAM and the SPC700
+                  runs out of ARAM.
+                </p>
+              </div>
+              <div class="segmented" id="timeline-style-pills" role="group" aria-label="Select tempo for concurrency timeline"></div>
+            </div>
+
+            <div class="canvas-stage">
+              <canvas id="cpu-timeline-canvas" width="900" height="190" aria-label="Animated 3-CPU parallel timing diagram"></canvas>
+            </div>
+            <div class="timeline-stats" id="timeline-stats"></div>
+          </div>
+
+          <!-- 2. Live Persistent Hidden State h[2][64] + 3. Interactive 16-Chord & 8-Arp Harmony Explorer -->
+          <div class="insights-grid">
+            <div class="panel hstate-panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Live Persistent Hidden State <code>h[2][64]</code></h3>
+                <button type="button" class="mini-action-btn" id="btn-hstate-morph">Step Style Morph →</button>
+              </div>
+              <p class="panel-desc">
+                All recurrent musical memory—contour, harmonic tension, rhythmic cadence, and phrase position—lives inside
+                these <strong>128 signed bytes</strong>. Because <code>h[2][64]</code> is never cleared between bars,
+                switching styles mid-song glides smoothly into the new key and groove.
+              </p>
+              <div class="canvas-stage compact">
+                <canvas id="hstate-canvas" width="520" height="122" aria-label="Live 2 by 64 MinGRU hidden state heatmap"></canvas>
+              </div>
+              <div class="hstate-meta" id="hstate-meta">Waiting for Bar 1…</div>
+            </div>
+
+            <div class="panel harmony-panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Interactive 16-Chord &amp; 8-Arp Harmony Explorer</h3>
+                <button type="button" class="mini-action-btn emerald" id="btn-harmony-play">▶ Audition</button>
+              </div>
+              <p class="panel-desc">
+                Click any chord and arpeggio pattern to hear Voices&nbsp;2–4 through the S-DSP synthesizer and inspect the
+                exact 8-step key-on bitmask and 14-bit <code>VxPITCH</code> register values.
+              </p>
+              <div class="harm-chip-row" id="harmony-chord-grid" aria-label="16 hardware chords"></div>
+              <div class="harm-chip-row arp-row" id="harmony-arp-grid" aria-label="8 S-DSP arpeggio patterns"></div>
+              <div class="canvas-stage compact">
+                <canvas id="harmony-canvas" width="520" height="124" aria-label="8-step 3-voice chord and arpeggio bitmask grid"></canvas>
+              </div>
+              <div class="harmony-readout" id="harmony-readout"></div>
+            </div>
+          </div>
+
+          <!-- 3-CPU Hardware Architecture Diagram -->
+          <div class="arch-card">
+            <svg class="arch-svg" viewBox="0 -4 980 284" role="img" aria-label="3-CPU SNES AI Music architecture connecting SuperFX GSU-2, 65C816, and Sony SPC700 S-DSP">
+              <defs>
+                <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--gold)" />
+                </marker>
+                <marker id="arr-em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--emerald)" />
+                </marker>
+                <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="var(--cyan)" />
+                </marker>
+              </defs>
+
+              <!-- Cartridge Enclosure -->
+              <rect x="14" y="16" width="380" height="254" rx="12" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke-soft)" stroke-dasharray="5 5" />
+              <text x="30" y="34" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="10.2" letter-spacing="0.8">SUPERFX CARTRIDGE (BANK $41 + 64 KB SRAM)</text>
+
+              <!-- CPU 1: SuperFX GSU-2 -->
+              <rect x="28" y="48" width="168" height="206" rx="8" fill="var(--svg-card)" stroke="var(--svg-gold-stroke-strong)" stroke-width="1.4" />
+              <text x="42" y="70" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">CPU 1 · SUPERFX</text>
+              <text x="42" y="86" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.5">GSU-2 · 21.47 MHz</text>
+              <line x1="42" y1="97" x2="182" y2="97" stroke="var(--svg-border-soft)" />
+              <text x="42" y="116" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.5">• 20.2 KB Bank $41</text>
+              <text x="42" y="133" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.5">• 2-Layer 1.58b MinGRU</text>
+              <text x="42" y="150" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.5">• Slot-Sliced LM_HEAD</text>
+              <text x="42" y="167" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.5">• 4-Temp Top-8 LFSR</text>
+              <text x="42" y="184" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.5">• ~0.92 s / bar</text>
+              <text x="42" y="212" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="8.9">Zero bank crossings</text>
+              <text x="42" y="226" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="8.9">1.092M MACs / bar</text>
+
+              <!-- Cart SRAM -->
+              <rect x="216" y="48" width="164" height="206" rx="8" fill="var(--svg-panel)" stroke="var(--svg-emerald-stroke)" stroke-width="1.3" />
+              <text x="230" y="70" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="10.8" font-weight="700">CART SRAM ($70)</text>
+              <text x="230" y="86" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.3">Shared Double Buffer</text>
+              <line x1="230" y1="97" x2="366" y2="97" stroke="var(--svg-border-soft)" />
+              <rect x="230" y="108" width="136" height="36" rx="4" fill="var(--svg-bg)" stroke="var(--svg-cyan-stroke-soft)" />
+              <text x="238" y="123" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.1">$0100 Bar N+1 (24 B)</text>
+              <text x="238" y="136" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.3">Chord/Arp/Drum/Bs/Ld</text>
+              <rect x="230" y="154" width="136" height="38" rx="4" fill="var(--svg-bg)" stroke="var(--svg-gold-stroke)" />
+              <text x="238" y="170" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.1">$0200 h[2][64] (128 B)</text>
+              <text x="238" y="183" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.3">Never reset between bars</text>
+              <rect x="230" y="202" width="136" height="34" rx="4" fill="var(--svg-bg)" stroke="var(--svg-indigo-stroke-soft)" />
+              <text x="238" y="217" fill="var(--indigo)" font-family="ui-monospace, monospace" font-size="9.1">$0000 Style / Temp</text>
+              <text x="238" y="230" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.3">Live morph params</text>
+
+              <!-- CPU 2: Ricoh 5A22 65C816 -->
+              <rect x="434" y="48" width="222" height="206" rx="10" fill="var(--svg-panel)" stroke="var(--svg-cyan-stroke-soft)" stroke-width="1.4" />
+              <text x="450" y="72" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">CPU 2 · RICOH 65C816</text>
+              <text x="450" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">3.58 MHz · Console Main</text>
+              <line x1="450" y1="99" x2="640" y2="99" stroke="var(--svg-border-soft)" />
+              <text x="450" y="120" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.8">• Runs from 128 KB WRAM</text>
+              <text x="450" y="138" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.8">• 60 FPS Mode 1 Piano Roll</text>
+              <text x="450" y="156" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.8">• Reads SNES Joypad Morph</text>
+              <text x="450" y="174" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.8">• Streams 24 B Bar via IPC</text>
+              <text x="450" y="192" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.8">• Drives PPU BG1/BG2/OBJ</text>
+              <text x="450" y="226" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="9.0">Never blocks SuperFX or DSP</text>
+
+              <!-- CPU 3: Sony SPC700 + S-DSP -->
+              <rect x="706" y="48" width="258" height="206" rx="10" fill="var(--svg-panel)" stroke="var(--svg-emerald-stroke)" stroke-width="1.4" />
+              <text x="722" y="72" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="11" font-weight="700">CPU 3 · SONY SPC700 + S-DSP</text>
+              <text x="722" y="88" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="9.6">32 kHz Stereo · 64 KB ARAM</text>
+              <line x1="722" y1="99" x2="948" y2="99" stroke="var(--svg-border-soft)" />
+              <text x="722" y="120" fill="var(--svg-text)" font-family="ui-monospace, monospace" font-size="9.7">• 250 Hz Timer 0 Sequencer</text>
+              <text x="722" y="138" fill="var(--gold)" font-family="ui-monospace, monospace" font-size="9.7">• V0 Lead + V1 Bass (BRR)</text>
+              <text x="722" y="156" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="9.7">• V2–V4 Stereo Chords / Arp</text>
+              <text x="722" y="174" fill="var(--coral)" font-family="ui-monospace, monospace" font-size="9.7">• V5–V7 Kick / Snare / Hat</text>
+              <text x="722" y="192" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="9.7">• 8-Tap Stereo FIR Echo</text>
+              <text x="722" y="226" fill="var(--svg-text-dim)" font-family="ui-monospace, monospace" font-size="9.0">Double-buffered Bar N / Bar N+1</text>
+
+              <!-- Connectors -->
+              <path d="M196 150 L212 150" stroke="var(--gold)" stroke-width="1.8" marker-end="url(#arr-gold)" marker-start="url(#arr-gold)" />
+              <path d="M380 126 L430 126" stroke="var(--cyan)" stroke-width="1.8" marker-end="url(#arr-cyan)" />
+              <text x="405" y="118" text-anchor="middle" fill="var(--cyan)" font-family="ui-monospace, monospace" font-size="8.6">24 B</text>
+              <path d="M656 150 L702 150" stroke="var(--emerald)" stroke-width="1.8" marker-end="url(#arr-em)" />
+              <text x="679" y="139" text-anchor="middle" fill="var(--emerald)" font-family="ui-monospace, monospace" font-size="8.5">$2140</text>
+              <text x="679" y="164" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.2">IPC</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- TAB 2: Inside the Assembly -->
+        <div class="arch-tab-panel" id="arch-panel-assembly" role="tabpanel" aria-labelledby="tab-arch-assembly" hidden>
+          <div id="code-tour-root"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Hardware Captures, Rendered Audio Clips & Bootable Cartridge -->
+    <section class="section" id="cartridge">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Real Cartridge</div>
+          <h2>Running on <code>bsnes</code> &amp; Rendered 32&nbsp;kHz Stereo Clips</h2>
+          <p class="section-desc">
+            Every style below is generated straight from the unmodified 20.2&nbsp;KB single-bank model
+            <code>music_llm.bin</code> and packaged into the bootable SuperFX + SPC700 ROM
+            <code>snes_ai_music.sfc</code>—zero host inference, zero pre-composed MIDI loops.
+          </p>
+        </div>
+
+        <!-- Direct Playable 32 kHz Stereo Previews -->
+        <div class="audio-clips-grid" aria-label="Rendered 32 kHz stereo SNES preview audio clips">
+          <div class="audio-clip-card">
+            <div class="audio-clip-head">
+              <span class="audio-clip-title">Overworld (124 BPM · C Major)</span>
+              <span class="audio-clip-meta">Warm Pulse + Strings</span>
+            </div>
+            <audio controls preload="none" src="./ml/out/preview_overworld.wav"></audio>
+          </div>
+          <div class="audio-clip-card">
+            <div class="audio-clip-head">
+              <span class="audio-clip-title">Boss Battle (140 BPM · A Min / Phryg)</span>
+              <span class="audio-clip-meta">Crunch Saw + Double Kick</span>
+            </div>
+            <audio controls preload="none" src="./ml/out/preview_boss.wav"></audio>
+          </div>
+          <div class="audio-clip-card">
+            <div class="audio-clip-head">
+              <span class="audio-clip-title">Water Temple (96 BPM · D Dorian)</span>
+              <span class="audio-clip-meta">Airy Flute + Lush FIR Echo</span>
+            </div>
+            <audio controls preload="none" src="./ml/out/preview_water.wav"></audio>
+          </div>
+        </div>
+
+        <!-- Hardware Captures + Full 8-Style Piano-Roll Showcase -->
+        <div class="hardware-grid">
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img
+                src="./rom/out/music_showcase_bsnes.gif"
+                alt="Live bsnes capture showing the 256 by 224 SNES AI Music 4-track tracker and live style morphing"
+                loading="lazy"
+                onerror="this.closest('.capture-frame').classList.add('is-fallback'); this.remove();"
+              />
+              <div class="capture-fallback">
+                <span><code>rom/out/music_showcase_bsnes.gif</code></span>
+                <small>Captured directly from <code>snes_ai_music.sfc</code> on cycle-accurate <code>bsnes</code></small>
+              </div>
+            </div>
+            <figcaption class="capture-cap">
+              Live hardware cycle on <code>bsnes</code>: SuperFX composing Bar&nbsp;<em>N</em>+1 while the 65C816 draws the Mode&nbsp;1 piano roll and the SPC700 plays Bar&nbsp;<em>N</em>.
+            </figcaption>
+          </figure>
+
+          <figure class="capture-card" style="margin:0">
+            <div class="capture-frame">
+              <img
+                src="./rom/out/music_grid_bsnes.png"
+                alt="Multi-style bsnes screenshots across Overworld, Boss, Water, Starlight, Dungeon, and Cyber"
+                loading="lazy"
+                onerror="this.closest('.capture-frame').classList.add('is-fallback'); this.remove();"
+              />
+              <div class="capture-fallback">
+                <span><code>rom/out/music_grid_bsnes.png</code></span>
+                <small>Multi-style tracker grid captured on <code>bsnes</code></small>
+              </div>
+            </div>
+            <figcaption class="capture-cap">
+              Live hardware HUD across multiple styles on <code>snes_ai_music.sfc</code> with per-style 15-bit BGR555 themes and S-DSP voice meters.
+            </figcaption>
+          </figure>
+        </div>
+
+        <figure class="capture-card showcase-wide" style="margin:0 0 18px">
+          <div class="capture-frame wide-roll">
+            <img
+              src="./ml/out/piano_roll_showcase.png"
+              alt="Full 8-style piano roll showcase plus 12-bar continuous live style morph from Overworld to Boss to Water"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="capture-cap">
+            All 8 SNES musical worlds (8 bars each) plus a continuous 12-bar live style morph (<code>Overworld → Boss → Water</code>) with persistent hidden state—zero state resets across style boundaries.
+          </figcaption>
+        </figure>
+
+        <div class="rom-hero">
+          <div class="rom-hero-info">
+            <h3><code>snes_ai_music.sfc</code> — Bootable SuperFX + SPC700 Cartridge</h3>
+            <p>
+              Runs in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, or on original
+              SNES hardware via FXPAK Pro. Press <code>L</code>/<code>R</code> to morph styles live, <code>Up</code>/<code>Down</code>
+              for temperature, <code>X</code> for echo, <code>Y</code> to mute tracks, and <code>A</code> for a fresh motif.
+            </p>
+          </div>
+          <a class="btn-primary" href="./rom/out/snes_ai_music.sfc" download="snes_ai_music.sfc">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 12.5h11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download ROM (.sfc)</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="mono">SUPER FX2 + SPC700 // AI MUSIC</div>
+        <div class="footer-links">
+          <a href="./ml/SPEC.md">Binary Spec</a>
+          <a href="../snes-game-mixer/">Game Mixer →</a>
+          <a href="../snes-ai-turtle/">AI Turtle →</a>
+          <a href="../hub/">All Demos</a>
+        </div>
+      </div>
+      <p class="footer-disclaimer">
+        Independent, non-commercial hobbyist research project. Not affiliated with, endorsed by, or sponsored by
+        Nintendo Co., Ltd. or Sony Group Corporation. Super Nintendo Entertainment System, SNES, and SuperFX are
+        trademarks or registered trademarks of Nintendo Co., Ltd.; SPC700 and S-DSP are associated with Sony hardware.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function syncLabel(theme) {
+        if (!btn) return;
+        btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      }
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try { localStorage.setItem('anach-theme', theme); } catch (e) {}
+        }
+        syncLabel(theme);
+        window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme: theme } }));
+      }
+      syncLabel(document.documentElement.dataset.theme || 'dark');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+          applyTheme(current === 'dark' ? 'light' : 'dark', true);
+        });
+      }
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          var stored = null;
+          try { stored = localStorage.getItem('anach-theme'); } catch (err) {}
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'dark' : 'light', false);
+          }
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>

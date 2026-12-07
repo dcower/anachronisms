@@ -1,0 +1,461 @@
+/**
+ * Interactive Visual Pipeline Explainer for SNES AI Music:
+ *   1. 3-CPU Concurrency Timeline (SuperFX ~0.92s vs Bar Duration 1.71s–2.50s)
+ *   2. Live Persistent Hidden State h[2][64] Heatmap (128-byte musical memory)
+ *   3. Interactive 16-Chord & 8-Arp Harmony Explorer (live S-DSP Web Audio audition)
+ */
+
+import {
+  CHORD_NAMES,
+  ARP_NAMES,
+  ARP_FEELS,
+  STYLE_INFO,
+  MIDI_BASE,
+  midiToName,
+  initSession,
+  generateBar,
+  cloneHiddenState,
+} from "./music_engine.js";
+
+const SUPERFX_BAR_SEC = 0.921;
+
+function getThemeColors() {
+  const isLight = document.documentElement.dataset.theme === "light";
+  return {
+    isLight,
+    bg: isLight ? "#f4f6fb" : "#0b0f18",
+    surface: isLight ? "#ffffff" : "#131926",
+    grid: isLight ? "rgba(15,23,42,0.09)" : "rgba(255,255,255,0.07)",
+    text: isLight ? "#0f172a" : "#eef1f6",
+    muted: isLight ? "#475569" : "#98a2b3",
+    dim: isLight ? "#64748b" : "#6b768b",
+    gold: isLight ? "#b45309" : "#f2c14e",
+    cyan: isLight ? "#0369a1" : "#20e8f8",
+    emerald: isLight ? "#0f766e" : "#34d399",
+    indigo: isLight ? "#4f46e5" : "#8b80f9",
+    coral: isLight ? "#be123c" : "#fb7185",
+  };
+}
+
+export function createMusicExplainer(model, synth) {
+  // 1. 3-CPU Concurrency Timeline
+  const tlCanvas = document.getElementById("cpu-timeline-canvas");
+  const tlPills = document.getElementById("timeline-style-pills");
+  const tlStats = document.getElementById("timeline-stats");
+  let tlStyleId = 0; // default Overworld
+  let tlPhase = 0;
+
+  const TIMELINE_STYLES = [0, 1, 2, 6]; // Overworld 124, Boss 140, Water 96, Cyber 132
+
+  if (tlPills) {
+    tlPills.innerHTML = TIMELINE_STYLES.map((sid, idx) => {
+      const sp = model.styleMeta[sid];
+      return `<button type="button" class="seg-btn${idx === 0 ? " active" : ""}" data-tl-style="${sid}">${sp.name} (${sp.bpm})</button>`;
+    }).join("");
+    tlPills.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tl-style]");
+      if (!btn) return;
+      tlStyleId = Number(btn.dataset.tlStyle);
+      tlPills.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      updateTimelineStats();
+    });
+  }
+
+  function updateTimelineStats() {
+    if (!tlStats) return;
+    const sp = model.styleMeta[tlStyleId];
+    const barDur = 240.0 / sp.bpm;
+    const headroom = Math.max(0, ((barDur - SUPERFX_BAR_SEC) / barDur) * 100);
+    tlStats.innerHTML = `
+      <span>Bar Duration: <strong>${barDur.toFixed(2)}s</strong> (${sp.bpm} BPM)</span>
+      <span>SuperFX Compose: <strong class="gold">~0.92s</strong></span>
+      <span>Real-Time Headroom: <strong class="emerald">${headroom.toFixed(0)}%</strong></span>
+    `;
+  }
+  updateTimelineStats();
+
+  function drawTimeline(dtSec) {
+    if (!tlCanvas) return;
+    const ctx = tlCanvas.getContext("2d");
+    const w = tlCanvas.width;
+    const h = tlCanvas.height;
+    const pal = getThemeColors();
+    const sp = model.styleMeta[tlStyleId];
+    const barDur = 240.0 / sp.bpm;
+
+    tlPhase = (tlPhase + dtSec / (barDur * 3)) % 1;
+
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const padL = 138;
+    const padR = 16;
+    const padT = 26;
+    const plotW = w - padL - padR;
+    const barW = plotW / 3;
+    const laneH = 38;
+    const laneGap = 12;
+
+    // Header bar markers
+    ctx.font = "600 10px ui-monospace, Menlo, monospace";
+    for (let b = 0; b < 3; b++) {
+      const bx = padL + b * barW;
+      ctx.strokeStyle = pal.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(bx, padT - 4);
+      ctx.lineTo(bx, h - 10);
+      ctx.stroke();
+
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(`BAR N+${b} (${(b * barDur).toFixed(2)}s)`, bx + 6, 16);
+    }
+
+    const lanes = [
+      { label: "SuperFX GSU-2", sub: "21.47 MHz · AI", color: pal.gold },
+      { label: "Main 65C816", sub: "3.58 MHz · HUD/IPC", color: pal.cyan },
+      { label: "SPC700 + S-DSP", sub: "32 kHz · 8 Voices", color: pal.emerald },
+    ];
+
+    const sfxFrac = Math.min(0.95, SUPERFX_BAR_SEC / barDur);
+
+    lanes.forEach((ln, idx) => {
+      const ly = padT + idx * (laneH + laneGap);
+      // Lane label
+      ctx.fillStyle = ln.color;
+      ctx.font = "700 11px ui-monospace, Menlo, monospace";
+      ctx.fillText(ln.label, 10, ly + 16);
+      ctx.fillStyle = pal.dim;
+      ctx.font = "500 9.5px ui-monospace, Menlo, monospace";
+      ctx.fillText(ln.sub, 10, ly + 30);
+
+      // Lane track background
+      ctx.fillStyle = pal.surface;
+      ctx.strokeStyle = pal.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(padL, ly, plotW, laneH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let b = 0; b < 3; b++) {
+        const bx = padL + b * barW;
+        if (idx === 0) {
+          // SuperFX composing Bar N+b+1
+          const cw = barW * sfxFrac - 4;
+          ctx.fillStyle = pal.isLight ? "rgba(180,83,9,0.16)" : "rgba(242,193,78,0.22)";
+          ctx.strokeStyle = pal.gold;
+          ctx.beginPath();
+          ctx.roundRect(bx + 2, ly + 4, cw, laneH - 8, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = pal.text;
+          ctx.font = "600 9.5px ui-monospace, Menlo, monospace";
+          ctx.fillText(`Compose Bar N+${b + 1}`, bx + 8, ly + 17);
+          ctx.fillStyle = pal.gold;
+          ctx.font = "500 9px ui-monospace, Menlo, monospace";
+          ctx.fillText(`~0.92s · 1.09M MACs`, bx + 8, ly + 29);
+
+          // Idle headroom region
+          const idleX = bx + cw + 6;
+          const idleW = barW - cw - 10;
+          if (idleW > 36) {
+            ctx.fillStyle = pal.dim;
+            ctx.font = "500 9px ui-monospace, Menlo, monospace";
+            ctx.fillText(`Idle (${Math.round((1 - sfxFrac) * 100)}%)`, idleX + 4, ly + 23);
+          }
+        } else if (idx === 1) {
+          // 65C816 steady 60 FPS HUD bar + IPC spike right after SuperFX finishes
+          ctx.fillStyle = pal.isLight ? "rgba(3,105,161,0.10)" : "rgba(32,232,248,0.12)";
+          ctx.fillRect(bx + 2, ly + 11, barW - 4, laneH - 22);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "500 9px ui-monospace, Menlo, monospace";
+          ctx.fillText("60 FPS Piano Roll", bx + 8, ly + 22);
+
+          // IPC transfer pulse
+          const ipcX = bx + barW * sfxFrac;
+          ctx.fillStyle = pal.cyan;
+          ctx.beginPath();
+          ctx.roundRect(ipcX, ly + 4, 24, laneH - 8, 4);
+          ctx.fill();
+          ctx.fillStyle = pal.isLight ? "#ffffff" : "#081018";
+          ctx.font = "700 8.5px ui-monospace, Menlo, monospace";
+          ctx.fillText("IPC", ipcX + 4, ly + 22);
+        } else {
+          // SPC700 continuous audio playback
+          ctx.fillStyle = pal.isLight ? "rgba(15,118,110,0.14)" : "rgba(52,211,153,0.19)";
+          ctx.strokeStyle = pal.emerald;
+          ctx.beginPath();
+          ctx.roundRect(bx + 2, ly + 4, barW - 4, laneH - 8, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = pal.text;
+          ctx.font = "600 9.5px ui-monospace, Menlo, monospace";
+          ctx.fillText(`Play Bar N+${b} (8 BRR + Echo)`, bx + 8, ly + 22);
+        }
+      }
+    });
+
+    // Live playhead cursor
+    const px = padL + tlPhase * plotW;
+    ctx.strokeStyle = pal.coral;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, padT - 6);
+    ctx.lineTo(px, h - 8);
+    ctx.stroke();
+  }
+
+  // 2. Live Persistent Hidden State h[2][64] Heatmap
+  const hCanvas = document.getElementById("hstate-canvas");
+  const hMeta = document.getElementById("hstate-meta");
+  const hMorphBtn = document.getElementById("btn-hstate-morph");
+
+  let currentH = [new Int8Array(64), new Int8Array(64)];
+  let prevH = [new Int8Array(64), new Int8Array(64)];
+  let hLabel = "Waiting for Bar 1…";
+  let hStyleId = 0;
+
+  function drawHiddenState() {
+    if (!hCanvas) return;
+    const ctx = hCanvas.getContext("2d");
+    const w = hCanvas.width;
+    const h = hCanvas.height;
+    const pal = getThemeColors();
+
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const padL = 62;
+    const padR = 14;
+    const cellW = (w - padL - padR) / 64;
+    const rowH = 32;
+    const rowY = [24, 72];
+
+    ctx.font = "600 9.5px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = pal.muted;
+    ctx.fillText("64 dims/layer (blue = −127 · neutral = 0 · gold/teal = +127)", padL, 14);
+
+    let sumAbs = 0;
+    let sumDelta = 0;
+    for (let l = 0; l < 2; l++) {
+      ctx.fillStyle = l === 0 ? pal.cyan : pal.gold;
+      ctx.font = "700 10.5px ui-monospace, Menlo, monospace";
+      ctx.fillText(`Layer ${l}`, 10, rowY[l] + 15);
+      ctx.fillStyle = pal.dim;
+      ctx.font = "500 9px ui-monospace, Menlo, monospace";
+      ctx.fillText("64 B", 10, rowY[l] + 27);
+
+      for (let i = 0; i < 64; i++) {
+        const v = currentH[l][i];
+        const dv = Math.abs(v - prevH[l][i]);
+        sumAbs += Math.abs(v);
+        sumDelta += dv;
+
+        const norm = v / 127;
+        let fill;
+        if (norm >= 0) {
+          const a = Math.min(1, 0.14 + norm * 0.86);
+          fill = l === 0
+            ? `rgba(242, 193, 78, ${a.toFixed(2)})`
+            : `rgba(52, 211, 153, ${a.toFixed(2)})`;
+        } else {
+          const a = Math.min(1, 0.14 + (-norm) * 0.86);
+          fill = l === 0
+            ? `rgba(32, 168, 248, ${a.toFixed(2)})`
+            : `rgba(139, 128, 249, ${a.toFixed(2)})`;
+        }
+        const x = padL + i * cellW;
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, rowY[l], Math.max(1, cellW - 1), rowH);
+
+        // Delta spark bar along bottom of cell
+        if (dv > 8) {
+          ctx.fillStyle = pal.coral;
+          ctx.fillRect(x, rowY[l] + rowH + 2, Math.max(1, cellW - 1), 3);
+        }
+      }
+    }
+
+    const avgMag = (sumAbs / 128).toFixed(1);
+    const avgDelta = (sumDelta / 128).toFixed(1);
+    if (hMeta) {
+      hMeta.textContent = `${hLabel} · mean |h| = ${avgMag} · Δ/bar = ${avgDelta}`;
+    }
+  }
+
+  function updateHiddenState(hArr, label, styleId) {
+    prevH = cloneHiddenState(currentH);
+    currentH = cloneHiddenState(hArr);
+    hLabel = label;
+    hStyleId = styleId;
+    drawHiddenState();
+  }
+
+  // Interactive standalone morph preview button inside explainer
+  if (hMorphBtn) {
+    const morphSeq = [0, 1, 2, 3, 6, 7];
+    let morphIdx = 0;
+    let demoSess = initSession(42);
+    hMorphBtn.addEventListener("click", () => {
+      const sid = morphSeq[morphIdx % morphSeq.length];
+      const barIdx = morphIdx;
+      const res = generateBar(model, sid, barIdx & 3, 1, demoSess.h, demoSess.rng);
+      demoSess.rng = res.rng;
+      morphIdx++;
+      updateHiddenState(demoSess.h, `Morph Step #${morphIdx} · ${STYLE_INFO[sid].name}`, sid);
+    });
+  }
+
+  // 3. Interactive 16-Chord & 8-Arp Harmony Explorer
+  const chordGrid = document.getElementById("harmony-chord-grid");
+  const arpGrid = document.getElementById("harmony-arp-grid");
+  const harmCanvas = document.getElementById("harmony-canvas");
+  const harmReadout = document.getElementById("harmony-readout");
+  const harmPlayBtn = document.getElementById("btn-harmony-play");
+
+  let selChord = 5; // Am
+  let selArp = 1;   // Arp Up
+  let selStyleForPreview = 3; // Starlight harp/bell by default
+
+  function renderHarmonyMatrix() {
+    if (!harmCanvas) return;
+    const ctx = harmCanvas.getContext("2d");
+    const w = harmCanvas.width;
+    const h = harmCanvas.height;
+    const pal = getThemeColors();
+
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const notes = model.chordNotes[selChord];
+    const pat = model.arpPatterns[selArp];
+    const padL = 96;
+    const padR = 10;
+    const padT = 22;
+    const colW = (w - padL - padR) / 8;
+    const rowH = 26;
+    const rows = [
+      { label: `V4 5th (${midiToName(notes[2])})`, bit: 0x04, midi: notes[2], color: pal.cyan },
+      { label: `V3 3rd (${midiToName(notes[1])})`, bit: 0x02, midi: notes[1], color: pal.emerald },
+      { label: `V2 Root (${midiToName(notes[0])})`, bit: 0x01, midi: notes[0], color: pal.gold },
+    ];
+
+    // Step numbers
+    ctx.font = "600 9.5px ui-monospace, Menlo, monospace";
+    for (let s = 0; s < 8; s++) {
+      ctx.fillStyle = s % 2 === 0 ? pal.text : pal.dim;
+      ctx.fillText(`Step ${s + 1}`, padL + s * colW + 4, 14);
+    }
+
+    rows.forEach((r, ri) => {
+      const y = padT + ri * (rowH + 6);
+      ctx.fillStyle = pal.muted;
+      ctx.font = "600 9.5px ui-monospace, Menlo, monospace";
+      ctx.fillText(r.label, 6, y + 16);
+
+      for (let s = 0; s < 8; s++) {
+        const x = padL + s * colW + 2;
+        const cmd = pat[s];
+        const isHold = cmd === 0x10;
+        const isOct = ri === 2 && (cmd & 0x08) !== 0 && (cmd & 0x01) !== 0;
+        const active = !isHold && (cmd & r.bit) !== 0;
+
+        ctx.fillStyle = pal.surface;
+        ctx.strokeStyle = pal.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(x, y, colW - 4, rowH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        if (active) {
+          ctx.fillStyle = r.color;
+          ctx.beginPath();
+          ctx.roundRect(x + 2, y + 2, colW - 8, rowH - 4, 4);
+          ctx.fill();
+          ctx.fillStyle = pal.isLight ? "#ffffff" : "#090d14";
+          ctx.font = "700 9px ui-monospace, Menlo, monospace";
+          const txt = isOct ? "+8va" : "KON";
+          ctx.fillText(txt, x + 7, y + 16);
+        } else if (isHold) {
+          ctx.fillStyle = pal.isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.08)";
+          ctx.fillRect(x + 3, y + 10, colW - 10, 6);
+        }
+      }
+    });
+
+    if (harmReadout) {
+      const pitches = notes.map((m) => {
+        const p = model.sdspPitch[Math.max(0, Math.min(47, m - MIDI_BASE))];
+        return `${midiToName(m)} (0x${p.toString(16).toUpperCase().padStart(4, "0")})`;
+      });
+      harmReadout.innerHTML = `
+        <strong>${CHORD_NAMES[selChord]}</strong> · <span>${ARP_NAMES[selArp]}</span> — ${ARP_FEELS[selArp]}
+        <span class="harm-pitch-list">VxPITCH: ${pitches.join(" · ")}</span>
+      `;
+    }
+  }
+
+  function triggerHarmonyPreview() {
+    renderHarmonyMatrix();
+    synth.previewChordArp(selChord, selArp, selStyleForPreview);
+  }
+
+  if (chordGrid) {
+    chordGrid.innerHTML = CHORD_NAMES.map(
+      (name, i) => `<button type="button" class="harm-chip${i === selChord ? " active" : ""}" data-chord-id="${i}">${name}</button>`
+    ).join("");
+    chordGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-chord-id]");
+      if (!btn) return;
+      selChord = Number(btn.dataset.chordId);
+      chordGrid.querySelectorAll(".harm-chip").forEach((b) => b.classList.toggle("active", b === btn));
+      triggerHarmonyPreview();
+    });
+  }
+
+  if (arpGrid) {
+    arpGrid.innerHTML = ARP_NAMES.map(
+      (name, i) => `<button type="button" class="harm-chip${i === selArp ? " active" : ""}" data-arp-id="${i}">${name}</button>`
+    ).join("");
+    arpGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-arp-id]");
+      if (!btn) return;
+      selArp = Number(btn.dataset.arpId);
+      arpGrid.querySelectorAll(".harm-chip").forEach((b) => b.classList.toggle("active", b === btn));
+      triggerHarmonyPreview();
+    });
+  }
+
+  if (harmPlayBtn) {
+    harmPlayBtn.addEventListener("click", () => {
+      triggerHarmonyPreview();
+    });
+  }
+
+  renderHarmonyMatrix();
+
+  window.addEventListener("anach-theme-change", () => {
+    drawTimeline(0);
+    drawHiddenState();
+    renderHarmonyMatrix();
+  });
+
+  return {
+    tick(dtSec) {
+      drawTimeline(dtSec);
+    },
+    setActiveStyle(styleId) {
+      selStyleForPreview = styleId;
+    },
+    updateHiddenState,
+    redraw() {
+      drawTimeline(0);
+      drawHiddenState();
+      renderHarmonyMatrix();
+    },
+  };
+}
