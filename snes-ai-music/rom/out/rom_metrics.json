@@ -1,0 +1,227 @@
+{
+  "audit": {
+    "title": "SUPERFX AI MUSIC",
+    "rom_bytes": 131072,
+    "rom_kb": 128,
+    "sram_kb": 64,
+    "checksum": "0x5653",
+    "complement": "0xA9AC",
+    "wram_engine_bytes": 3127,
+    "spc700_driver_bytes": 1713,
+    "brr_instruments_bytes": 5976,
+    "icache_blocks_bytes": {
+      "GsuBlock0": 65,
+      "GsuBlock1": 192,
+      "GsuBlock2": 319,
+      "GsuBlock3": 258,
+      "GsuBlock4": 87,
+      "GsuBlock5": 271
+    },
+    "gsu2_opcodes": {
+      "CACHE": 22,
+      "FMULT": 1,
+      "GETB": 10,
+      "LOOP": 6,
+      "STOP": 1918
+    }
+  },
+  "boot_8bar_streaming": {
+    "bsnes": {
+      "bars_verified": 8,
+      "tokens_matched": 192,
+      "state_crcs_matched": 8,
+      "underruns": 0,
+      "gsu_bar_vblanks": 53,
+      "gsu_bar_sec": 0.882,
+      "gsu_min_vbl": 53,
+      "gsu_max_vbl": 54,
+      "bar_duration_vblanks": 116,
+      "bar_duration_sec": 1.93,
+      "headroom_pct": 54.3,
+      "audio": {
+        "sample_rate_hz": 48000.0,
+        "duration_sec": 16.967,
+        "rms_left": 0.2602,
+        "rms_right": 0.2642,
+        "stereo_diff_rms": 0.0212,
+        "peak": 0.8402,
+        "dc_left": -0.00207,
+        "dc_right": -0.00211,
+        "non_silent_ratio": 1.0,
+        "mean_zcr_hz": 501.2
+      }
+    },
+    "snes9x": {
+      "bars_verified": 8,
+      "tokens_matched": 192,
+      "state_crcs_matched": 8,
+      "underruns": 0,
+      "gsu_bar_vblanks": 65,
+      "gsu_bar_sec": 1.082,
+      "gsu_min_vbl": 65,
+      "gsu_max_vbl": 65,
+      "bar_duration_vblanks": 116,
+      "bar_duration_sec": 1.93,
+      "headroom_pct": 44.0,
+      "audio": {
+        "sample_rate_hz": 32040.0,
+        "duration_sec": 16.986,
+        "rms_left": 0.2582,
+        "rms_right": 0.2622,
+        "stereo_diff_rms": 0.0211,
+        "peak": 0.8392,
+        "dc_left": -0.00199,
+        "dc_right": -0.00203,
+        "non_silent_ratio": 0.9872,
+        "mean_zcr_hz": 489.8
+      }
+    }
+  },
+  "temp_unit_tests_passed": [
+    "PURE",
+    "BALANCED",
+    "CREATIVE",
+    "WILD"
+  ],
+  "styles_bsnes": {
+    "OVERWORLD": {
+      "bars_verified": 3,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 115,
+      "bar_sec": 1.914,
+      "headroom_pct": 53.9,
+      "underruns": 0
+    },
+    "BOSS": {
+      "bars_verified": 8,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 103,
+      "bar_sec": 1.714,
+      "headroom_pct": 48.5,
+      "underruns": 0,
+      "audio": {
+        "sample_rate_hz": 48000.0,
+        "duration_sec": 16.633,
+        "rms_left": 0.2696,
+        "rms_right": 0.2756,
+        "stereo_diff_rms": 0.0236,
+        "peak": 0.8392,
+        "dc_left": 0.00199,
+        "dc_right": 0.00182,
+        "non_silent_ratio": 0.9935,
+        "mean_zcr_hz": 689.9
+      }
+    },
+    "WATER": {
+      "bars_verified": 8,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 150,
+      "bar_sec": 2.496,
+      "headroom_pct": 64.7,
+      "underruns": 0,
+      "audio": {
+        "sample_rate_hz": 48000.0,
+        "duration_sec": 21.617,
+        "rms_left": 0.2886,
+        "rms_right": 0.2896,
+        "stereo_diff_rms": 0.0279,
+        "peak": 1.0,
+        "dc_left": -0.00041,
+        "dc_right": -0.00032,
+        "non_silent_ratio": 0.9951,
+        "mean_zcr_hz": 322.3
+      }
+    },
+    "STARLIGHT": {
+      "bars_verified": 3,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 138,
+      "bar_sec": 2.296,
+      "headroom_pct": 61.6,
+      "underruns": 0
+    },
+    "DUNGEON": {
+      "bars_verified": 3,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 133,
+      "bar_sec": 2.213,
+      "headroom_pct": 60.2,
+      "underruns": 0
+    },
+    "FOREST": {
+      "bars_verified": 3,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 123,
+      "bar_sec": 2.047,
+      "headroom_pct": 56.9,
+      "underruns": 0
+    },
+    "CYBER": {
+      "bars_verified": 3,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 110,
+      "bar_sec": 1.83,
+      "headroom_pct": 51.8,
+      "underruns": 0
+    },
+    "VICTORY": {
+      "bars_verified": 3,
+      "gsu_vbl": 53,
+      "gsu_sec": 0.882,
+      "bar_vbl": 111,
+      "bar_sec": 1.847,
+      "headroom_pct": 52.3,
+      "underruns": 0
+    }
+  },
+  "live_morph_12bar_bsnes": {
+    "styles": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2
+    ],
+    "bars_verified": 12,
+    "tokens_matched": 288,
+    "state_crcs_matched": 12,
+    "underruns": 0,
+    "audio": {
+      "sample_rate_hz": 48000.0,
+      "duration_sec": 24.617,
+      "rms_left": 0.2902,
+      "rms_right": 0.2945,
+      "stereo_diff_rms": 0.0266,
+      "peak": 1.0,
+      "dc_left": -0.0004,
+      "dc_right": -0.00045,
+      "non_silent_ratio": 1.0,
+      "mean_zcr_hz": 553.5
+    }
+  },
+  "controls_verified": {
+    "L_R_style_morph": true,
+    "UP_DOWN_temp": true,
+    "SELECT_key_transpose": true,
+    "Y_track_mute": true,
+    "X_sdsp_echo": true,
+    "START_pause_resume": true,
+    "A_new_seed_motif": true,
+    "paused_rms": 0.0024,
+    "resumed_rms": 0.2705
+  }
+}
