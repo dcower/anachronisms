@@ -201,6 +201,33 @@ code,
   background: var(--bg-panel-hover);
 }
 
+.pill-v2 {
+  border-color: rgba(232, 121, 249, 0.45);
+  background: rgba(232, 121, 249, 0.15);
+  color: #e879f9;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.pill-v2:hover {
+  border-color: #e879f9;
+  background: rgba(232, 121, 249, 0.22);
+  color: var(--text);
+}
+
+:root[data-theme="light"] .pill-v2 {
+  border-color: rgba(162, 28, 175, 0.35);
+  background: rgba(162, 28, 175, 0.08);
+  color: #a21caf;
+}
+
+:root[data-theme="light"] .pill-v2:hover {
+  border-color: #a21caf;
+  background: rgba(162, 28, 175, 0.15);
+  color: #111827;
+}
+
 .theme-toggle {
   display: inline-flex;
   align-items: center;
