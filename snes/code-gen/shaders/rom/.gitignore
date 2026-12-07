@@ -2,6 +2,6 @@ out/*.tmp
 out/*.sym
 out/*.ppm
 out/*.bin
-out/hud_font.bin
 out/verify_*
 __pycache__/
+!out/hud_font.bin

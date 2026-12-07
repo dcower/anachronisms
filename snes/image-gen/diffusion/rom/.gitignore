@@ -2,3 +2,4 @@ out/*.tmp
 out/*.ppm
 out/*.bin
 out/*.sym
+!out/hud_font.bin

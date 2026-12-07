@@ -1,37 +1,61 @@
-# Anachronistic Computing Lab
+# Anachronistic Computing
 
-Modern 2020s ML and neural rendering algorithms engineered to run natively on iconic 1990s retro hardware — with **zero floating-point cheats**, strict memory/ROM/cache budgets, real bootable `.sfc` / `.vms` binaries, and **bit-exact emulator verification**.
+**Live Gallery:** [dcower.com/anachronisms](https://dcower.com/anachronisms/)
 
-| **1993 SNES + SuperFX (GSU-2): 3D Gaussian Splatting** | **1998 Dreamcast VMU: 512-Byte State-Space LM (`r/VMU`)** |
-| :---: | :---: |
-| ![SNES SuperFX 3D Gaussian Splatting Showcase](snes-superfx-3dgs/rom/out/gifs/snes_3dgs_showcase.gif) | ![Dreamcast VMU 512-Byte SSM Live Demo](vmu-ssm-512b/rom/out/gifs/rvmu_demo.gif) |
-| **4 switchable 2020s relics + icons (`VISION PRO`, `ICED BOBA`, `MARIO`, `LINK`) rendered live @ 6.8–8.0 FPS (`13–15 FPS` `X` Point Cloud) on real `bsnes` (`0.000000` MAE!)** | **2024 3-layer MinGRU + BitNet b1.58 + INT4 SSM hallucinating live 2020s Reddit titles (`r/ASKRED`, `r/AITA`, `r/ELI5`, `r/DADJOK`) inside `469 / 512 B` of VMU WRAM!** |
+Sixteen interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI music, pixel diffusion, and self-executing code synthesizers natively on 1993 Super Nintendo (SNES + SuperFX GSU-2) cartridges and 1998 Sega Dreamcast VMU binaries—all using pure integer arithmetic, real hardware captures, and bootable `.sfc` / `.vms` ROMs.
 
----
+## Exhibits
 
-## Projects
+### 1993 SNES SuperFX — Visuals & Audio (Ex. 01–05)
 
-### 1. [`snes-superfx-3dgs/`](snes-superfx-3dgs/README.md) — `SUPER FX² // 2026 RELICS` (2023 3D Gaussian Splatting on a 1993 SNES)
-Real differentiable 3D Gaussian Splatting trained in PyTorch (Apple Silicon MPS) with Smooth-STE Bayer-Dither-Aware QAT and running natively in hand-written **65C816 + SuperFX GSU-2 assembly** (`21.47 MHz`, hardware `FMULT`/`MULT`/`HIB`/`PLOT`, strictly `<=512 B` I-cache across all 3 blocks: `207 B / 328 B / 454 B`, `256 KB` LoROM, `64 KB` SRAM, Mode 3 256-color BG1 + 4bpp 1993 CES HUD BG2).
+| Ex. | Exhibit | Live Demo | Hardware Target | Summary |
+| :--- | :--- | :--- | :--- | :--- |
+| **01** | [Infinite 4-Track AI Music](snes/music-gen/) | [Launch](https://dcower.com/anachronisms/snes/music-gen/) | GSU-2 + 65C816 + Sony SPC700 · 128 KB ROM | All three SNES CPUs in parallel: SuperFX composes Bar `N+1` in `0.88s`, the 65C816 renders a 60 FPS piano roll, and the SPC700 + S-DSP plays 29 BRR instruments with stereo FIR echo across 8 morphing styles. |
+| **02** | [3D Gaussian Splatting + 6 VFX](snes/gaussian-splats/) | [Launch](https://dcower.com/anachronisms/snes/gaussian-splats/) | GSU-2 21.47 MHz · 256 KB ROM · Mode 3 | Fixed-point 3D Gaussian splats rendered on the SuperFX chip with depth bucketing, Bayer-dithered `PLOT` calls, and 6 live effects (`Relight`, `Twist`, `Wobble`, `Shatter`, `Slice`, `Morph`). |
+| **03** | [Turbo Persian Cat GAN](snes/image-gen/turbo/) | [Launch](https://dcower.com/anachronisms/snes/image-gen/turbo/) | GSU-2 21.47 MHz · 256 KB ROM · 1.28s Preview | Depthwise-separable neural image generator tuned for 1-cycle `UMULT` throughput, snapping a `16×16` preview in `1.28s` before sharpening to `64×64` in `5.2s`. |
+| **04** | [HQ Persian Cat GAN](snes/image-gen/hq/) | [Launch](https://dcower.com/anachronisms/snes/image-gen/hq/) | GSU-2 21.47 MHz · 32-Slice Window · Mode 3 | Full-channel `64×64` generator that fits inside 64 KB of cart SRAM by streaming 32 overlapping horizontal slices directly down the Mode 3 framebuffer in `16.3s`. |
+| **05** | [Multi-Step Pixel Diffusion](snes/image-gen/diffusion/) | [Launch](https://dcower.com/anachronisms/snes/image-gen/diffusion/) | GSU-2 21.47 MHz · 64×64 Rectified Flow U-Net | Iterative Rectified Flow pixel diffusion running directly on the SuperFX chip, denoising pure RGB static step by step in SRAM into `64×64` Persian cats. |
 
-| `01: VISION PRO` (`1,016` splats) | `02: ICED BOBA` (`764` splats) | `03: MARIO` (`1,532` splats) | `04: LINK` (`1,496` splats) |
-| :---: | :---: | :---: | :---: |
-| ![Vision Pro 360 SNES](snes-superfx-3dgs/rom/out/gifs/vision_pro.gif) | ![Iced Boba 360 SNES](snes-superfx-3dgs/rom/out/gifs/iced_boba.gif) | ![Mario 360 SNES](snes-superfx-3dgs/rom/out/gifs/mario.gif) | ![Link 360 SNES](snes-superfx-3dgs/rom/out/gifs/link.gif) |
+### 1993 SNES SuperFX — Code-Gen (Ex. 06–13)
 
-- **Bit-exact dual-emulator verification (`bsnes` + `snes9x`)**: **`0.000000` MAE (`20,480 / 20,480` exact RGB888)** across all 4 specimens (`snes_3dgs.sfc` unified cartridge + 4 standalone `.sfc` builds).
-- **Interactive hardware controls**: Auto-turntable spin, D-pad 3D orbit, `L/R` zoom, **`X` live Splat-Center Point Cloud (`13–15 FPS`) toggle**, `SELECT` switch specimens.
-- Explore: [`snes-superfx-3dgs/README.md`](snes-superfx-3dgs/README.md) · [`ml/`](snes-superfx-3dgs/ml/README.md) · [`rom/`](snes-superfx-3dgs/rom/README.md)
+| Ex. | Exhibit | Live Demo | Hardware Target | Summary |
+| :--- | :--- | :--- | :--- | :--- |
+| **06** | [AI Game + Art Mixer](snes/code-gen/game-mixer/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/game-mixer/) | GSU-2 + 65C816 · 128 KB ROM · 60 FPS | Blends 2 or 3 classic arcade genres plus a twist across 1,008 combinations (656 held-out), generating custom `16×16` 4bpp sprites and playable 60 FPS bytecode live. |
+| **07** | [AI Conceptual Fusion Vector Artist](snes/code-gen/turtle/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/turtle/) | GSU-2 · 128 KB ROM · 56-Opcode Turtle VM | Synthesizes 56-opcode turtle bytecode with `MIRROR_X` symmetry across 1,280 Subject/Element/Form/Accent combinations and sketches stroke by stroke. |
+| **08** | [Draw Anything → Residual Vector Synth](snes/code-gen/sketch/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/sketch/) | GSU-2 · 128 KB ROM · Live 16×16 Sketchpad | Compares a user-painted `16×16` canvas against its current reconstruction and emits compact `ADD`/`SUB` vector opcodes iteratively on-chip. |
+| **09** | [Execution-Verified Mini-ARC Solver](snes/code-gen/arc/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/arc/) | GSU-2 · 128 KB ROM · Best-of-12 Search | Samples up to 12 candidate grid programs per puzzle, executes each against demonstration pairs on-chip, and includes an interactive `6×6` puzzle editor. |
+| **10** | [AI Star-Fox 3D Mesh Coder](snes/code-gen/3d-cad/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/3d-cad/) | GSU-2 · 128 KB ROM · 52-Opcode 3D CSG | Generates compact 52-opcode 3D CSG programs and compiles vertex and face lists straight into Cart SRAM for a `15–20 FPS` flat-shaded and wireframe viewer. |
+| **11** | [Zero-VM Self-Modifying Raw SuperFX JIT](snes/code-gen/machine-code/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/machine-code/) | GSU-2 · 128 KB ROM · `$70:0130` SRAM JIT | Emits native GSU-2 machine instructions directly into Cart SRAM, flushes the instruction cache, and jumps straight into the generated routine at `15–20 FPS`. |
+| **12** | [Stack-VM AI Demoscene Shader Coder](snes/code-gen/shaders/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/shaders/) | GSU-2 · 128 KB ROM · Mode 3 Shaders | Emits stack-VM fragment shaders—plasma fields, polar tunnels, moiré waves, and interference patterns—and evaluates them across 256-color Mode 3 palettes. |
+| **13** | [AI 60 FPS Micro-Game Coder](snes/code-gen/arcade/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/arcade/) | GSU-2 + 65C816 · 128 KB ROM · 6 Genres | Synthesizes fresh arcade rulesets across 6 classic genres on hardware and boots them at 60 FPS alongside an interactive rules inspector. |
 
----
+### 1998 Sega Dreamcast VMU (Ex. 14–16)
 
-### 2. [`vmu-ssm-512b/`](vmu-ssm-512b/README.md) — `r/VMU` (2024 State-Space Language Model in 512 Bytes of 1998 Dreamcast VMU RAM)
-A real **2024 3-layer MinGRU + Dual-Tile ReLU FFN** (`VSSM v3.4`, `147,968` params: 1.58-bit ternary layers + INT4 LUT embeddings + INT4 sign-magnitude `lm_head`, `V=448` whole-word BPE) trained on `137,444` real human Reddit titles from HuggingFace and running natively in hand-written **Sanyo LC8670 ("Potato") 8-bit machine code** (`waterbear v0.12.0`).
+| Ex. | Exhibit | Live Demo | Hardware Target | Summary |
+| :--- | :--- | :--- | :--- | :--- |
+| **14** | [r/VMU — 512-Byte Language Model](vmu/smol-language-model/) | [Launch](https://dcower.com/anachronisms/vmu/smol-language-model/) | LC8670 600 kHz · 469 / 512 B RAM · `vmu_ssm.vms` | Boots the 59 KB `vmu_ssm.vms` binary on an emulated Sanyo LC8670 CPU, running a 3-layer 1.58-bit MinGRU on a `48×32` olive LCD with a live 512-byte RAM map. |
+| **15** | [CAT512 — 512-Byte Persian Cat Generator](vmu/image-gen/) | [Launch](https://dcower.com/anachronisms/vmu/image-gen/) | LC8670 600 kHz · 466 / 512 B RAM · `vmu_cats.vms` | Autoregressive visual token generator booting `vmu_cats.vms` to stream `48×32` 1-bit Atkinson-dithered Persian cat portraits inside 466 bytes of RAM. |
+| **16** | [VMU CODE — Shader + Piezo Bytebeat Synth](vmu/code-gen/) | [Launch](https://dcower.com/anachronisms/vmu/code-gen/) | LC8670 600 kHz · 486 / 512 B RAM · `vmu_bytecode.vms` | Streams 9–16 byte stack-VM programs into VMU RAM and executes them as `48×32` Bayer-dithered shaders paired with live 1-bit Timer-1 piezo bytebeat audio. |
 
-<p align="center">
-  <img src="vmu-ssm-512b/rom/out/gifs/rvmu_4subs.gif" alt="r/VMU 2x2 Synchronized Animated Dreamcast VMU Subreddit Grid" />
-</p>
+## Hardware Summary
 
-- **Strict hardware compliance**: **`469 / 512 B` WRAM** (`192 B` persistent 3-layer hidden state across Bank 1 & Bank 0 `$C0..$FF`, `0 B` `VTRBF`, `10 B` stack), **`59,392 B` (116 VMU blocks <= 64 KB single-bank `LDC`)**, valid VMS game header + 32×32 Snoo/Upvote icon + CRC-16 (`0x6F7B`), live Timer-1 piezo buzzer clicks & Upvote chirp.
-- **Bit-exact & hillclimbed (`EXPERIMENTS.md`)**: **10/10 golden cases (143/143 SSM steps)** 100% bit-exact vs `ref_infer.py`; **`1.9126` exact integer BPC** (`-0.2078 BPC` vs v2 baseline, only `+0.0032 BPC` quantization gap vs PyTorch QAT, **`94.8% / 95.2%`** known English words!).
-- **Interactive hardware controls**: `A` new post, `B` switch subreddit (`r/ASKRED`, `r/AITA`, `r/ELI5`, `r/DADJOK`, `r/ALL`), `Up` Upvote (`^` flash + 2-tone piezo chirp!), `Down` temperature, `Left/Right` seed, `MODE` Snoo boot splash.
-- Explore: [`vmu-ssm-512b/README.md`](vmu-ssm-512b/README.md) · [`EXPERIMENTS.md`](vmu-ssm-512b/EXPERIMENTS.md) · [`ml/`](vmu-ssm-512b/ml/README.md) · [`rom/`](vmu-ssm-512b/rom/README.md)
+| Platform & Track | Clock & CPU | Memory & Cache | Display & Audio |
+| :--- | :--- | :--- | :--- |
+| **1993 SNES SuperFX · Visuals & Audio** | `21.47 MHz` 16-bit GSU-2 · `3.58 MHz` 65C816 · `1.024 MHz` Sony SPC700 | `64 KB` Cart SRAM · `512 B` GSU I-Cache · `64 KB` Audio RAM | `256×224` Mode 3 (256 colors) · 8-channel BRR S-DSP stereo |
+| **1993 SNES SuperFX · Code-Gen** | `21.47 MHz` 16-bit GSU-2 · `3.58 MHz` 65C816 | `64 KB` Cart SRAM · `128 KB` LoROM · `512 B` GSU I-Cache | Mode 1 / Mode 3 · `15–60 FPS` |
+| **1998 Dreamcast VMU** | `~600 kHz` 8-bit Sanyo LC8670 | `512 B` Work RAM · `<= 64 KB` single-bank Flash | `48×32` 1-bit monochrome LCD · Timer-1 piezo buzzer |
+
+## Running Locally & Building
+
+Each exhibit folder is self-contained with its own `ml/` training/export scripts, `rom/` assembly & verification tools, and `web/` browser demo:
+
+```bash
+# Serve the full gallery + all 16 interactive browser exhibits locally
+uv run python -m http.server 8000
+# Open http://localhost:8000/
+
+# Verify shared Dreamcast VMU frontend primitives are in sync
+uv run shared/sync.py --check
+```
+
+For per-exhibit ROM assembly (`rom/build.py` / `rom/build_rom.py`), emulator media capture, and model training pipelines, see the `README.md` inside each exhibit directory.

@@ -7,3 +7,4 @@ out/*.sym
 !out/jit_grid_bsnes.png
 __pycache__/
 *.pyc
+!out/hud_font.bin

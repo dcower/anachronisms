@@ -18,19 +18,19 @@ REPO_ROOT = SHARED_DIR.parent
 # Single-source-of-truth mapping: shared/<src> -> [project-relative destination paths]
 SYNC_TARGETS: dict[str, list[str]] = {
     "vmu/lc8670.js": [
-        "vmu-ssm-512b/web/lc8670.js",
-        "vmu-persian-cats/web/lc8670.js",
-        "vmu-ai-bytecode/web/lc8670.js",
+        "vmu/smol-language-model/web/lc8670.js",
+        "vmu/image-gen/web/lc8670.js",
+        "vmu/code-gen/web/lc8670.js",
     ],
     "vmu/audio.js": [
-        "vmu-ssm-512b/web/audio.js",
-        "vmu-persian-cats/web/audio.js",
-        "vmu-ai-bytecode/web/audio.js",
+        "vmu/smol-language-model/web/audio.js",
+        "vmu/image-gen/web/audio.js",
+        "vmu/code-gen/web/audio.js",
     ],
     "theme.js": [
-        "vmu-ssm-512b/web/theme.js",
-        "vmu-persian-cats/web/theme.js",
-        "vmu-ai-bytecode/web/theme.js",
+        "vmu/smol-language-model/web/theme.js",
+        "vmu/image-gen/web/theme.js",
+        "vmu/code-gen/web/theme.js",
     ],
 }
 
