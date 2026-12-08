@@ -898,6 +898,59 @@ a:hover {
   letter-spacing: -0.01em;
 }
 
+
+.vmu-transcript {
+  width: 100%;
+  max-width: 310px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 9px 11px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.vmu-transcript-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.vmu-transcript-body {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 2.8em;
+  max-height: 7.5em;
+  overflow-y: auto;
+}
+
+.vmu-transcript-body.is-empty {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.vmu-transcript-body.is-streaming::after {
+  content: '▍';
+  color: var(--accent);
+  margin-left: 1px;
+  animation: vmu-cur-blink 0.9s steps(2, start) infinite;
+}
+
+@keyframes vmu-cur-blink {
+  to { opacity: 0; }
+}
+
 .kbd-legend {
   width: 100%;
   max-width: 310px;

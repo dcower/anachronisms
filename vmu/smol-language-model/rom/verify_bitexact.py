@@ -181,7 +181,7 @@ class RefSSM:
         return [i8(self.data[e_off + i]) for i in range(self.D)]
 
     def generate(
-        self, seed: int, temp_mul: int = 2, start_tok: int = 4, max_steps: int = 48, max_chars: int = 48
+        self, seed: int, temp_mul: int = 2, start_tok: int = 4, max_steps: int = 48, max_chars: int = 192
     ) -> Dict[str, object]:
         rng = seed & 0xFFFF
         if rng == 0:
@@ -437,7 +437,7 @@ def verify_model(
         emu.state.ldc_count = 0
         emu.state.buzz_count = 0
         emu.set_buttons(BTN_A)
-        assert emu.run(120_000_000) == 2, f"Generation timed out for seed=0x{seed:04X}"
+        assert emu.run(200_000_000) == 2, f"Generation timed out for seed=0x{seed:04X}"
         emu.set_buttons(0)
 
         h_emu = read_full_h(emu, ref.L, ref.D)

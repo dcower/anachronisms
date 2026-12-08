@@ -137,14 +137,14 @@ class VMULiveApp {
     this.booted = false;
     this.lastFrameTime = 0;
     this.cycleCarry = 0;
-    this._lastGenStep = -1;
-    this.liveHeadlineTokens = [];
-    this.liveHeadlineText = '';
-    this.liveSubName = 'r/ASKRED';
+    this.lastGenStep = 0;
+    this.transcriptText = '';
 
     // DOM references
     this.lcdCanvas = document.getElementById('vmu-lcd-canvas');
     this.lcdCtx = this.lcdCanvas.getContext('2d');
+    this.transcriptTextEl = document.getElementById('vmu-transcript-text');
+    this.transcriptMetaEl = document.getElementById('vmu-transcript-meta');
     this.iconEls = {
       file: document.getElementById('icon-file'),
       game: document.getElementById('icon-game'),
@@ -179,9 +179,7 @@ class VMULiveApp {
     this._initLcdCanvas();
     this._bindControls();
     this._renderSampleSeeds();
-    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'), {
-      getLiveHeadline: () => this.getLiveHeadline(),
-    });
+    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'));
     this.codeTour = createVmuCodeTour(document.getElementById('code-tour-root'));
     this._bindArchTabs();
     renderArchitectureDiagram(document.getElementById('arch-diagram-wrap'));
@@ -335,6 +333,8 @@ class VMULiveApp {
     this.audio.unlock();
     this.heldButtons = 0;
     this.pendingTap = 0;
+    this.lastGenStep = 0;
+    this.transcriptText = '';
     this.emu.loadRom(this.romBytes);
     this.emu.run(500_000);
     this.audio.processEvents(this.emu.drainBuzzEvents(), this.speedMode);
@@ -349,6 +349,8 @@ class VMULiveApp {
     this.audio.unlock();
     this.heldButtons = 0;
     this.pendingTap = 0;
+    this.lastGenStep = 0;
+    this.transcriptText = '';
 
     this.emu.loadRom(this.romBytes);
     this.emu.run(500_000);
@@ -559,6 +561,7 @@ class VMULiveApp {
             const stepBudget = Math.min(chunk, budget - ran);
             const cBefore = this.emu.cycles;
             this.emu.run(stepBudget);
+            this._syncTranscript();
             ran += this.emu.cycles - cBefore;
             if (performance.now() - tStart >= prof.maxWallMs) break;
           }
@@ -593,11 +596,64 @@ class VMULiveApp {
     requestAnimationFrame((t) => this._tick(t));
   }
 
+  _syncTranscript() {
+    const romStatus = this.emu.ram[0x68];
+    const genStep = this.emu.ram[0x63];
+    if (romStatus === 0) {
+      this.transcriptText = '';
+      this.lastGenStep = 0;
+      return;
+    }
+    if (genStep < this.lastGenStep) {
+      this.transcriptText = '';
+      this.lastGenStep = 0;
+    }
+    if (genStep > this.lastGenStep) {
+      this.lastGenStep = genStep;
+      const curTok = this.emu.ram[0x62] | (this.emu.ram[0xA4] << 8);
+      if (curTok !== 1 && this.transcriptText.length < 192) {
+        const piece = this.emu.vocab[curTok];
+        if (piece) {
+          const clean = piece.replace(/\\n/g, ' ').replace(/\n/g, ' ');
+          this.transcriptText = (this.transcriptText + clean).slice(0, 192);
+        }
+      }
+    }
+  }
+
   _renderFrame() {
+    this._syncTranscript();
     this._renderLcd();
     this._renderIcons();
     this._renderStateStrip();
+    this._renderTranscript();
     this.xray.render(this.emu);
+  }
+
+  _renderTranscript() {
+    if (!this.transcriptTextEl) return;
+    const romStatus = this.emu.ram[0x68];
+    const streaming = romStatus === 1 && !this.emu.halted;
+    const text = this.transcriptText;
+
+    if (romStatus === 0 && !text) {
+      this.transcriptTextEl.textContent = 'Press A to generate a post…';
+      this.transcriptTextEl.classList.add('is-empty');
+      this.transcriptTextEl.classList.remove('is-streaming');
+      if (this.transcriptMetaEl) this.transcriptMetaEl.textContent = '0 chars';
+      return;
+    }
+
+    this.transcriptTextEl.classList.remove('is-empty');
+    this.transcriptTextEl.classList.toggle('is-streaming', streaming);
+    if (this.transcriptTextEl.textContent !== text) {
+      this.transcriptTextEl.textContent = text;
+      this.transcriptTextEl.scrollTop = this.transcriptTextEl.scrollHeight;
+    }
+    if (this.transcriptMetaEl) {
+      const scrolled = text.length > 48 ? ' · scrolled' : '';
+      this.transcriptMetaEl.textContent = `${text.length} chars${scrolled}`;
+    }
   }
 
   _renderLcd() {
@@ -642,44 +698,8 @@ class VMULiveApp {
     this.iconEls.flash?.classList.toggle('is-lit', icons.flash);
   }
 
-  getLiveHeadline() {
-    const clean = (this.liveHeadlineText || '').replace(/\s+/g, ' ').trim();
-    if (clean.length > 0) {
-      return { text: clean, sub: this.liveSubName || 'r/ASKRED', isLive: true };
-    }
-    const subName = this.liveSubName || 'r/ASKRED';
-    const match = SAMPLE_SEEDS.find((s) => s.sub === subName) || SAMPLE_SEEDS[0];
-    return {
-      text: match.preview.replace(/\s*\/\s*/g, ' ').replace(/\s+/g, ' ').trim(),
-      sub: match.sub,
-      isLive: false,
-    };
-  }
-
   _renderStateStrip() {
     const app = this.emu.readAppState();
-    this.liveSubName = app.subName || 'r/ASKRED';
-    if (app.romStatus === 0) {
-      this._lastGenStep = -1;
-    } else if (app.genStep < this._lastGenStep) {
-      this.liveHeadlineTokens = [];
-      this.liveHeadlineText = '';
-      this._lastGenStep = -1;
-    }
-    if ((app.romStatus === 1 || app.romStatus === 2) && app.genStep > this._lastGenStep) {
-      this._lastGenStep = app.genStep;
-      const tok = app.curTok;
-      if (tok !== undefined && tok >= 2 && tok < this.emu.vocab.length) {
-        if (tok === 2) {
-          this.liveHeadlineTokens.push(' ');
-        } else if (tok === 3) {
-          this.liveHeadlineTokens.push(' ');
-        } else if (tok >= 8) {
-          this.liveHeadlineTokens.push(this.emu.vocab[tok] || '');
-        }
-        this.liveHeadlineText = this.liveHeadlineTokens.join('');
-      }
-    }
     if (this.stateStripEls.sub) this.stateStripEls.sub.textContent = app.subName;
     if (this.stateStripEls.seed) {
       this.stateStripEls.seed.textContent = `0x${app.seed.toString(16).toUpperCase().padStart(4, '0')}`;

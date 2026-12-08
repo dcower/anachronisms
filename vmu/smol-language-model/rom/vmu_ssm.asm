@@ -361,7 +361,6 @@ poll_buttons:
 .do_gen:
     callf run_generation
     mov #$02, ROM_STATUS
-    callf draw_status_bar
     jmpf main_idle_loop
 
 ; =============================================================================
@@ -667,7 +666,6 @@ run_generation:
 
     mov #$00, UPV_FLASH
     callf draw_subreddit_header
-    callf draw_status_bar
 
     ld SEED_L
     st RNG_L
@@ -730,7 +728,7 @@ run_generation:
     callf render_token
 
     ld CHAR_COUNT
-    be #48, .gen_done
+    be #192, .gen_done
     ld GEN_STEP
     be #48, .gen_done
     jmpf .gen_loop
@@ -2226,7 +2224,7 @@ render_token:
 
 .tok_char_loop:
     ld CHAR_COUNT
-    be #48, .tok_done
+    be #192, .tok_done
     ld CUR_PTR_L
     st TRL
     ld CUR_PTR_H
@@ -2241,12 +2239,16 @@ render_token:
     bne #12, .col_ok
     mov #$00, CUR_COL
     ld CUR_ROW
-    be #$05, .col_ok
+    be #$04, .wrap_scroll
     inc CUR_ROW
+    br .col_ok
+.wrap_scroll:
+    callf scroll_lcd_up_row
 .col_ok:
-    ld CUR_ROW
-    be #$05, .skip_offscreen
-
+    ld CUR_PTR_L
+    st TRL
+    ld CUR_PTR_H
+    st TRH
     ld ROW_IDX
     ldc
     st TMP16_L
@@ -2260,7 +2262,6 @@ render_token:
     callf piezo_blip
 .no_space_blip:
     inc CUR_COL
-.skip_offscreen:
     inc CHAR_COUNT
     br .tok_next
 
@@ -2268,8 +2269,11 @@ render_token:
     inc CHAR_COUNT
     mov #$00, CUR_COL
     ld CUR_ROW
-    be #$05, .tok_next
+    be #$04, .nl_scroll
     inc CUR_ROW
+    br .tok_next
+.nl_scroll:
+    callf scroll_lcd_up_row
 
 .tok_next:
     inc ROW_IDX
@@ -2352,7 +2356,7 @@ draw_ascii_char:
     st DRAW_NIB
 
     ld GLYPH_TMP
-    be #31, .draw_done
+    be #32, .draw_done
 
     ld GLYPH_TMP
     mov #$00, DRAW_XBNK
@@ -2436,33 +2440,80 @@ clear_lcd:
     ret
 
 ; =============================================================================
-; DRAW BOTTOM 1-PIXEL STATUS BAR (Row 31 in XRAM Bank 1: $1F6..$1FB)
+; AUTO-SCROLL BODY ROWS 1..4 UP BY 1 TEXT ROW (6 SCANLINES: y=8..31) & CLEAR ROW 4
 ; =============================================================================
-draw_status_bar:
+scroll_lcd_up_row:
+    mov #8, GLYPH_TMP               ; dst_y = 8..25
+.scr_y_loop:
+    ld GLYPH_TMP
+    callf .y_to_xram
+    st DRAW_XADDR                   ; dst_addr
+    ld B
+    st DRAW_XBNK                    ; dst_bnk
+
+    ld GLYPH_TMP
+    add #6                          ; src_y = dst_y + 6 (14..31)
+    callf .y_to_xram
+    st DRAW_NIB                     ; src_addr
+    ld B
+    st DRAW_ODD                     ; src_bnk
+
+    mov #$00, GLYPH_ROW             ; col_byte = 0..5
+.scr_col_loop:
+    ld DRAW_ODD
+    st XBNK
+    ld DRAW_NIB
+    add GLYPH_ROW
+    st B0_R2
+    ld @R2
+    st TMP16_L
+
+    ld DRAW_XBNK
+    st XBNK
+    ld DRAW_XADDR
+    add GLYPH_ROW
+    st B0_R2
+    ld TMP16_L
+    st @R2
+
+    inc GLYPH_ROW
+    ld GLYPH_ROW
+    bne #$06, .scr_col_loop
+
+    inc GLYPH_TMP
+    ld GLYPH_TMP
+    bne #26, .scr_y_loop
+
+    ; Clear Row 4 (y = 26..31 -> XRAM Bank 1 $D0..$FB)
     mov #$01, XBNK
-    mov #$00, $1F7
-    mov #$00, $1F8
-    mov #$00, $1F9
-    ld SEED_H
-    st $1FA
-    ld SEED_L
-    st $1FB
-    ld TEMP_MUL
-    be #$00, .sb_t0
-    be #$04, .sb_t4
-    be #$02, .sb_t2
-    mov #$F0, $1F6
-    br .sb_done
-.sb_t0:
-    mov #$80, $1F6
-    br .sb_done
-.sb_t4:
-    mov #$C0, $1F6
-    br .sb_done
-.sb_t2:
-    mov #$E0, $1F6
-.sb_done:
+    mov #$D0, B0_R2
+.scr_clr_r4:
+    mov #$00, @R2
+    inc B0_R2
+    ld B0_R2
+    bne #$FC, .scr_clr_r4
     mov #$00, XBNK
+    ret
+
+.y_to_xram:
+    mov #$00, B
+    bn ACC, 4, .ytx_top
+    mov #$01, B
+.ytx_top:
+    and #$0F
+    st TMP16_H
+    and #$0E
+    rol
+    rol
+    rol
+    st TMP16_L
+    bn TMP16_H, 0, .ytx_even
+    ld TMP16_L
+    add #$06
+    st TMP16_L
+.ytx_even:
+    ld TMP16_L
+    add #$80
     ret
 
 ; =============================================================================

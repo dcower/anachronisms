@@ -47,7 +47,7 @@ def test_rvmu_v3_interactive_controls():
 
     def press_and_verify_post(btn: int, exp_seed: int, exp_temp: int, exp_sub: int):
         emu.set_buttons(btn)
-        assert emu.run(120_000_000) == 2
+        assert emu.run(200_000_000) == 2
         emu.set_buttons(0)
         emu.run(500)
         assert emu.read_ram(0, 0x68) == 2
