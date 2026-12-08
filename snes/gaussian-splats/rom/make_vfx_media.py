@@ -76,12 +76,12 @@ def main() -> None:
 
     # 6 showcase beats: (mode, label, scene_idx, start_off, dur_ntsc, step, vbl_est, grid_pick_frac)
     beats = [
-        (1, "RELIGHT", 2, 10, 400, 4, 10.0, 0.30),   # Mario dramatic orbiting 3D spotlight
-        (2, "TWIST",   2,  5, 340, 4, 10.0, 0.38),   # Mario 3D tornado helix
-        (3, "WOBBLE",  1,  5, 290, 4,  9.0, 0.35),   # Iced Boba 3D jelly wave + breathing
-        (4, "SHATTER", 0,  0, 380, 4,  8.5, 0.45),   # Vision Pro explode & magnetically reassemble!
-        (5, "SLICE",   2,  0, 320, 4,  8.0, 0.35),   # Mario hologram MRI white+gold laser sweep
-        (6, "MORPH",   0, -24, 340, 4, 9.0, 0.28),   # Vision Pro -> dual-palette crossfade -> Iced Boba morph!
+        (1, "RELIGHT", 2, 10, 260, 1, 6.7, 0.30),   # Mario dramatic orbiting 3D spotlight
+        (2, "TWIST",   2,  5, 260, 1, 7.2, 0.38),   # Mario 3D tornado helix
+        (3, "WOBBLE",  1,  5, 260, 1, 7.1, 0.35),   # Iced Boba 3D jelly wave + breathing
+        (4, "SHATTER", 0,  0, 240, 1, 5.2, 0.45),   # Vision Pro explode & magnetically reassemble!
+        (5, "SLICE",   2,  0, 200, 1, 3.7, 0.35),   # Mario hologram MRI white+gold laser sweep
+        (6, "MORPH",   0, -24, 260, 1, 6.0, 0.28),  # Vision Pro -> dual-palette crossfade -> Iced Boba morph!
     ]
 
     segments: list[tuple[list[np.ndarray], list[int]]] = []

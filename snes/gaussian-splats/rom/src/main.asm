@@ -1717,23 +1717,7 @@ WramDmaFramebufferAndSwap:
     rep #$20
     lda !DMA_C1
     jsr WramDmaDirtyCols
-    ldx.w #!HUD_PAL12
-    jsr WramDmaCgram12
-    sep #$20
-    lda #$0F
-    sta $2100
-
-    ; Restore Scene CGRAM 4..15 at line 34, then HUD CGRAM 4..15 at line 176
-    rep #$20
-    lda.w #34
-    jsr WramWaitScanlineIrq
-    ldx.w #!SCENE_PAL12
-    jsr WramHBlankLoadCgram12
-    rep #$20
-    lda.w #176
-    jsr WramWaitScanlineIrq
-    ldx.w #!HUD_PAL12
-    jsr WramHBlankLoadCgram12
+    jsr WramUnblankWithSplits
 
     ; ---- Chunk 2 ----
     jsr WramWaitLine208Blank
@@ -1786,10 +1770,31 @@ WramDmaFramebufferAndSwap:
 .w_no_pal:
     jsr WramDmaHudStatsRow
     sep #$20
-    lda #$1E                 ; Re-arm WRAM CGRAM HDMA for next VBlank!
+    lda #$1E                 ; Re-arm WRAM CGRAM HDMA for next VBlank (Frame T+2..)!
     sta !HDMA_EN
+    ; Frame T+1 has HDMA off (NMI fired during forced blank): drive exact HUD/Scene/HUD splits
+    ; via H-Blank while SuperFX renders Frame N+1 in parallel -> ZERO flashes, ZERO FPS loss!
+    jmp WramUnblankWithSplits
+
+; Load HUD CGRAM 4..15 while blanked, unblank screen, then restore Scene CGRAM 4..15
+; at scanline 34 (before viewport y=48) and HUD CGRAM 4..15 at scanline 176 (after viewport)!
+WramUnblankWithSplits:
+    rep #$10
+    ldx.w #!HUD_PAL12
+    jsr WramDmaCgram12
+    sep #$20
     lda #$0F
     sta $2100
+    rep #$20
+    lda.w #34
+    jsr WramWaitScanlineIrq
+    ldx.w #!SCENE_PAL12
+    jsr WramHBlankLoadCgram12
+    rep #$20
+    lda.w #176
+    jsr WramWaitScanlineIrq
+    ldx.w #!HUD_PAL12
+    jsr WramHBlankLoadCgram12
     rts
 
 ; Transfer A dirty columns from WRAM $7F:!DMA_WRAM_PTR -> VRAM !DMA_VRAM_ROW

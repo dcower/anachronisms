@@ -5,8 +5,8 @@
     "sram_kb": 64,
     "map_mode": "0x20",
     "cart_type": "0x15",
-    "checksum": "0x8562",
-    "complement": "0x7A9D",
+    "checksum": "0x8559",
+    "complement": "0x7AA6",
     "checksum_valid": true,
     "gsu2_opcodes": {
       "CACHE (0x02)": 21,
@@ -94,7 +94,7 @@
     "scene0_point_cloud": {
       "render_mode": 1,
       "non_bg_px": 2080,
-      "measured_fps_snes9x": 23.56
+      "measured_fps_snes9x": 20.65
     },
     "scene1_front_bsnes": {
       "mae_rgb888": 0.0,
@@ -168,10 +168,10 @@
     },
     "scene2_orbit": {
       "yaw": 48,
-      "pitch": 16,
-      "mae_rgb888": 0.031396484375,
+      "pitch": 14,
+      "mae_rgb888": 0.030354817708333332,
       "max_abs_diff": 2,
-      "exact_rgb888_px": 18930,
+      "exact_rgb888_px": 18981,
       "exact_rgb555_px": 20480,
       "total_px": 20480,
       "exact_rgb555_pct": 100.0
@@ -353,28 +353,28 @@
       "matched_phase": 192
     },
     "vfx_5_slice_snes9x": {
-      "mae_rgb888": 0.036181640625,
+      "mae_rgb888": 0.028727213541666668,
       "max_abs_diff": 2,
-      "exact_rgb888_px": 18923,
+      "exact_rgb888_px": 19173,
       "exact_rgb555_px": 20480,
       "total_px": 20480,
       "exact_rgb555_pct": 100.0,
       "active_pal_mode": "scene_2",
-      "matched_phase": 244,
+      "matched_phase": 224,
       "vblanks": 551,
-      "gsu_frames": 131,
-      "last_frame_vbl": 5,
+      "gsu_frames": 126,
+      "last_frame_vbl": 4,
       "yaw": 0,
       "pitch": 0,
       "scene": 2,
-      "visible_splats": 1435,
+      "visible_splats": 1199,
       "cam_dist": 20480,
       "auto_orbit": 0,
       "render_mode": 0,
       "vfx_mode": 5,
-      "vfx_phase": 244,
-      "measured_fps": 14.29,
-      "vblanks_per_frame": 4.21
+      "vfx_phase": 224,
+      "measured_fps": 13.74,
+      "vblanks_per_frame": 4.37
     },
     "vfx_5_slice_bsnes": {
       "mae_rgb888": 0.0,
@@ -384,7 +384,7 @@
       "total_px": 20480,
       "exact_rgb555_pct": 100.0,
       "active_pal_mode": "scene_2",
-      "matched_phase": 216
+      "matched_phase": 200
     },
     "vfx_6_morph_a_snes9x": {
       "mae_rgb888": 0.04083658854166667,
