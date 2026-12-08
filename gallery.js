@@ -147,11 +147,7 @@
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 
-    if (countEl) {
-      countEl.textContent = visible === totalCount
-        ? 'Interactive browser exhibits'
-        : 'Showing ' + visible + (visible === 1 ? ' exhibit' : ' exhibits') + ' in category';
-    }
+    
   }
 
   filterBtns.forEach(function (btn) {

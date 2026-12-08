@@ -65,11 +65,6 @@
             <h1>Anachronistic Computing</h1>
             <p class="lead">Modern ML on hardware from a distant era. 100% artisanal AI slop.</p>
           </div>
-          <div class="era-strip" aria-label="Featured hardware targets">
-            <span class="era-chip"><span class="era-year">1991</span> Intel 80386</span>
-            <span class="era-chip"><span class="era-year">1993</span> SNES SuperFX</span>
-            <span class="era-chip"><span class="era-year">1998</span> Dreamcast VMU</span>
-          </div>
         </div>
         <canvas id="signal-divider" class="signal-divider" aria-hidden="true"></canvas>
       </div>
@@ -80,7 +75,6 @@
         <div class="section-head">
           <div class="section-head-left">
             <h2 id="exhibits-heading" class="section-title">Exhibits</h2>
-            <p class="section-meta" id="exhibit-count">Interactive browser exhibits</p>
           </div>
           <div class="filter-bar" role="group" aria-label="Filter exhibits by category">
             <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">
@@ -105,13 +99,12 @@
           <!-- 01: SNES AI Symphony v2 (5-Track + Live Vocal BRR Synth) -->
           <article class="exhibit-card" data-category="snes-visuals">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 01 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="SNES AI Symphony v2 preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/music-gen/v2/rom/out/music_grid_bsnes.png" data-media-alt="Four SNES AI Symphony v2 styles running live in bsnes with 5-track piano rolls, 16-bar song arc, and live vocal BRR patch">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/music-gen/v2/rom/out/music_showcase_bsnes.gif" data-media-alt="Animated SNES AI Symphony v2 3-CPU tracker morphing live across styles and 16-bar song arcs in bsnes">Live</button>
                 </div>
-                <span class="codename">SYMPHONY V2</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/music-gen/v2/" aria-label="Launch Infinite 5-Track AI Symphony v2 exhibit">
@@ -128,8 +121,7 @@
                 All three SNES CPUs in parallel: a 21.5 KB SuperFX composer plans 16-bar macro song arcs and forges a fresh <code>72-byte</code> vocal formant BRR patch every bar alongside a <code>36.8 KB</code> multi-cycle SNES soundfont with 16th-note vibrato and stereo echo.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/music-gen/v2/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Audio</span>
+                <a class="btn btn-primary" href="./snes/music-gen/v2/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -137,13 +129,12 @@
           <!-- 02: SNES AI Music v1 (Classic 4-Track Composer) -->
           <article class="exhibit-card" data-category="snes-visuals">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 02 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="SNES AI Music v1 preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/music-gen/v1/rom/out/music_grid_bsnes.png" data-media-alt="Four SNES AI Music v1 styles running live in bsnes with dual-bar piano rolls and 3-CPU LEDs">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/music-gen/v1/rom/out/music_showcase_bsnes.gif" data-media-alt="Animated SNES AI Music v1 3-CPU tracker morphing live across styles in bsnes">Live</button>
                 </div>
-                <span class="codename">3-CPU MUSIC V1</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/music-gen/v1/" aria-label="Launch Infinite 4-Track AI Music v1 exhibit">
@@ -160,8 +151,7 @@
                 The original 3-CPU chiptune release: SuperFX composes Bar <code>N+1</code> in <code>0.88s</code>, the 65C816 drives a 60 FPS piano roll from WRAM, and the Sony SPC700 + S-DSP plays 29 BRR instruments with stereo FIR echo across 8 live-morphing styles.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/music-gen/v1/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Audio</span>
+                <a class="btn btn-primary" href="./snes/music-gen/v1/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -169,13 +159,12 @@
           <!-- 01: SNES SuperFX 3DGS -->
           <article class="exhibit-card" data-category="snes-visuals">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 03 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="SuperFX 3DGS preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/gaussian-splats/rom/out/vfx_grid_bsnes.png" data-media-alt="Six SNES SuperFX 3DGS real-time VFX modes side by side">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/gaussian-splats/rom/out/vfx_showcase_bsnes.gif" data-media-alt="Animated SNES SuperFX 3D Gaussian Splatting turntable with live VFX">Live</button>
                 </div>
-                <span class="codename">3DGS + VFX</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/gaussian-splats/" aria-label="Launch 3D Gaussian Splatting + 6 Real-Time VFX exhibit">
@@ -192,8 +181,7 @@
                 Fixed-point 3D Gaussian splats rendered on the <em>Star Fox</em> cartridge chip with depth bucketing, Bayer-dithered <code>PLOT</code> calls, and 6 live shader effects: <code>Relight</code>, <code>Twist</code>, <code>Wobble</code>, <code>Shatter</code>, <code>Slice</code>, and dual-palette <code>Morph</code>.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/gaussian-splats/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Visuals</span>
+                <a class="btn btn-primary" href="./snes/gaussian-splats/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -201,13 +189,12 @@
           <!-- 02: Turbo Persian Cat GAN -->
           <article class="exhibit-card" data-category="snes-visuals">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 04 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="Turbo Persian Cat GAN preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/image-gen/turbo/rom/out/persian_fast_showcase_bsnes.png" data-media-alt="Four Turbo Persian Cat GAN coats rendered on SNES SuperFX">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/image-gen/turbo/rom/out/persian_fast_bsnes.gif" data-media-alt="Animated 5.2 second Turbo Persian Cat GAN generation on SNES SuperFX">Live</button>
                 </div>
-                <span class="codename">TURBO CAT</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/image-gen/turbo/" aria-label="Launch Turbo Persian Cat GAN exhibit">
@@ -224,8 +211,7 @@
                 Depthwise-separable neural image generator tuned for 1-cycle <code>UMULT</code> throughput—snapping a <code>16×16</code> preview onto the screen in <code>1.28s</code> before sharpening to a full 256-color <code>64×64</code> Persian cat in <code>5.2s</code>.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/image-gen/turbo/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Visuals</span>
+                <a class="btn btn-primary" href="./snes/image-gen/turbo/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -233,13 +219,12 @@
           <!-- 03: HQ Persian Cat GAN -->
           <article class="exhibit-card" data-category="snes-visuals">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 05 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="HQ Persian Cat GAN preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/image-gen/hq/rom/out/persian_showcase_bsnes.png" data-media-alt="Four HQ Persian Cat GAN coats generated on SNES SuperFX">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/image-gen/hq/rom/out/persian_stream_bsnes.gif" data-media-alt="Animated 32-slice streaming Persian cat portrait on SNES SuperFX">Live</button>
                 </div>
-                <span class="codename">HQ CAT GAN</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/image-gen/hq/" aria-label="Launch HQ Persian Cat GAN exhibit">
@@ -256,8 +241,7 @@
                 Full-channel <code>64×64</code> single-pass generator that fits inside 64 KB of cart SRAM by streaming 32 overlapping horizontal slices straight down the Mode 3 framebuffer in <code>16.3s</code> across selectable coat styles.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/image-gen/hq/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Visuals</span>
+                <a class="btn btn-primary" href="./snes/image-gen/hq/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -265,13 +249,12 @@
           <!-- 04: Real Multi-Step Pixel Diffusion -->
           <article class="exhibit-card" data-category="snes-visuals">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 06 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="Pixel Diffusion preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/image-gen/diffusion/rom/out/persian_diff_showcase_bsnes.png" data-media-alt="Four SNES pixel diffusion cat outputs side by side">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/image-gen/diffusion/rom/out/persian_diff_bsnes.gif" data-media-alt="Animated multi-step pixel diffusion denoising from static to Persian cat on SNES">Live</button>
                 </div>
-                <span class="codename">DIFFUSION</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/image-gen/diffusion/" aria-label="Launch Real Multi-Step Pixel Diffusion exhibit">
@@ -288,8 +271,7 @@
                 Iterative Rectified Flow pixel diffusion running directly on the SuperFX chip—starting from pure RGB TV static and denoising step by step in SRAM until a <code>64×64</code> Persian cat resolves on screen.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/image-gen/diffusion/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Visuals</span>
+                <a class="btn btn-primary" href="./snes/image-gen/diffusion/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -297,13 +279,12 @@
           <!-- 05: AI Game + Art Mixer -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 07 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="AI Game Mixer preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/game-mixer/rom/out/mixer_grid_bsnes.png" data-media-alt="Six unseen OOD multi-genre SNES game mashups side by side">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/game-mixer/rom/out/mixer_showcase_bsnes.gif" data-media-alt="Animated SNES AI Game Mixer running unseen 60 FPS multi-genre mashups">Live</button>
                 </div>
-                <span class="codename">GAME MIXER</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/game-mixer/" aria-label="Launch AI Game + Art Mixer exhibit">
@@ -320,8 +301,7 @@
                 Blend 2 or 3 classic arcade genres plus a twist across 1,008 combinations—including 656 strictly held-out <code>[OOD]</code> mashups. The 1.58-bit MinGRU forges custom <code>16×16</code> 4bpp sprites and playable 60 FPS bytecode live.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/game-mixer/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/game-mixer/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -329,13 +309,12 @@
           <!-- 06: AI Conceptual Fusion Vector Artist -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 08 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="AI Turtle Vector Artist preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/turtle/rom/out/turtle_grid_bsnes.png" data-media-alt="Six unseen OOD conceptual fusion vector artworks generated on SNES">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/turtle/rom/out/turtle_showcase_bsnes.gif" data-media-alt="Animated SNES AI Turtle sketching conceptual fusion vector art live">Live</button>
                 </div>
-                <span class="codename">AI TURTLE</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/turtle/" aria-label="Launch AI Conceptual Fusion Vector Artist exhibit">
@@ -352,8 +331,7 @@
                 Type prompts like <code>"icy cat"</code> or dial Subject, Element, Form, and Accent across 1,280 combinations (384 unseen <code>[OOD]</code> pairs). Emits 56-opcode turtle bytecode with <code>MIRROR_X</code> symmetry and sketches stroke by stroke.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/turtle/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/turtle/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -361,13 +339,12 @@
           <!-- 07: Draw Anything -> Residual Vector Synthesizer -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 09 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="AI Sketch preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/sketch/rom/out/sketch_grid_bsnes.png" data-media-alt="Six unseen icon reconstructions by SNES AI Sketch">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/sketch/rom/out/sketch_showcase_bsnes.gif" data-media-alt="Animated SNES AI Sketch reconstructing a drawing step by step with vector bytecode">Live</button>
                 </div>
-                <span class="codename">AI SKETCH</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/sketch/" aria-label="Launch Draw Anything Residual Vector Synthesizer exhibit">
@@ -384,8 +361,7 @@
                 Paint directly on an interactive <code>16×16</code> sketchpad and watch the SuperFX chip compare your target against its current canvas, writing compact <code>ADD</code>/<code>SUB</code> vector opcodes iteratively to reach 85.2% IoU on unseen icons.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/sketch/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/sketch/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -393,13 +369,12 @@
           <!-- 08: Execution-Verified Mini-ARC Solver -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 10 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="ARC Solver preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/arc/rom/out/arc_grid_bsnes.png" data-media-alt="Six unseen Mini-ARC puzzles solved on SNES SuperFX">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/arc/rom/out/arc_showcase_bsnes.gif" data-media-alt="Animated SNES Mini-ARC solver running Best-of-12 execution-verified search">Live</button>
                 </div>
-                <span class="codename">ARC SOLVER</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/arc/" aria-label="Launch Execution-Verified Mini-ARC Solver exhibit">
@@ -416,8 +391,7 @@
                 Test-time compute on 1993 silicon: samples up to 12 candidate grid programs per puzzle, executes each against the demonstration pairs on-chip, and lifts unseen accuracy from <code>45.7%</code> to <code>73.7%</code>—with a live <code>6×6</code> editor.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/arc/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/arc/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -425,13 +399,12 @@
           <!-- 09: AI Star-Fox 3D Mesh Coder -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 11 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="AI 3D Mesh Coder preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/3d-cad/rom/out/mesh3d_grid_bsnes.png" data-media-alt="Six AI-coded 3D starships and meshes orbiting on SNES SuperFX">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/3d-cad/rom/out/mesh3d_showcase_bsnes.gif" data-media-alt="Animated SNES SuperFX flat-shaded 3D mesh compiled from AI CSG bytecode">Live</button>
                 </div>
-                <span class="codename">3D MESH</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/3d-cad/" aria-label="Launch AI Star-Fox 3D Mesh Coder exhibit">
@@ -448,8 +421,7 @@
                 Generates compact 52-opcode 3D CSG programs—never storing pre-built meshes—then compiles vertex and face lists straight into Cart SRAM for a live <code>15–20 FPS</code> flat-shaded and wireframe orbit viewer.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/3d-cad/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/3d-cad/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -457,13 +429,12 @@
           <!-- 10: Zero-VM Self-Modifying Raw SuperFX JIT -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 12 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="Self-Modifying Raw JIT preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/machine-code/rom/out/jit_grid_bsnes.png" data-media-alt="Six raw GSU-2 JIT visual routines running on SNES SuperFX">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/machine-code/rom/out/jit_showcase_bsnes.gif" data-media-alt="Animated SNES SuperFX executing AI-written raw GSU-2 machine code from Cart SRAM">Live</button>
                 </div>
-                <span class="codename">RAW JIT</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/machine-code/" aria-label="Launch Zero-VM Self-Modifying Raw SuperFX JIT exhibit">
@@ -480,8 +451,7 @@
                 No interpreter, no bytecode VM. The neural model writes native GSU-2 machine instructions directly into Cart SRAM at <code>$70:0130</code>, flushes the cache, and jumps straight into its own generated silicon at <code>15–20 FPS</code>.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/machine-code/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/machine-code/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -489,13 +459,12 @@
           <!-- 11: Stack-VM AI Demoscene Shader Coder -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 13 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="AI Demoscene preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/shaders/rom/out/demoscene_grid_bsnes.png" data-media-alt="Six AI-coded Mode 3 SNES demoscene shaders side by side">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/shaders/rom/out/demoscene_showcase_bsnes.gif" data-media-alt="Animated Mode 3 plasma and tunnel shaders written by SNES AI Demoscene">Live</button>
                 </div>
-                <span class="codename">DEMOSCENE</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/shaders/" aria-label="Launch Stack-VM AI Demoscene Shader Coder exhibit">
@@ -512,8 +481,7 @@
                 Generates compact stack-VM fragment shaders—plasma fields, polar tunnels, moiré waves, and interference patterns—then evaluates the live bytecode across 256-color Mode 3 palettes right on the SuperFX chip.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/shaders/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/shaders/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -521,13 +489,12 @@
           <!-- 12: AI 60 FPS Micro-Game Coder -->
           <article class="exhibit-card" data-category="snes-codegen">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 14 · 1993</span>
+              <span class="catalog-id">1993 · SNES</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="AI Micro-Game Coder preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./snes/code-gen/arcade/rom/out/arcade_grid_bsnes.png" data-media-alt="Six playable SNES AI Arcade micro-game genres side by side">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./snes/code-gen/arcade/rom/out/arcade_showcase_bsnes.gif" data-media-alt="Animated 60 FPS playable micro-game written on SNES SuperFX">Live</button>
                 </div>
-                <span class="codename">AI ARCADE</span>
               </div>
             </div>
             <a class="display-stage" href="./snes/code-gen/arcade/" aria-label="Launch AI 60 FPS Micro-Game Coder exhibit">
@@ -544,8 +511,7 @@
                 Synthesizes fresh arcade rulesets across 6 classic genres on hardware and boots them immediately at 60 FPS, paired with an interactive RPG Rules Inspector showing every generated mechanic, collision rule, and win condition.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./snes/code-gen/arcade/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">SNES Code-Gen</span>
+                <a class="btn btn-primary" href="./snes/code-gen/arcade/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -553,13 +519,12 @@
           <!-- 13: r/VMU 512-Byte Language Model -->
           <article class="exhibit-card" data-category="vmu">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 15 · 1998</span>
+              <span class="catalog-id">1998 · VMU</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="r/VMU preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./vmu/smol-language-model/rom/out/screenshots/vmu_rvmu_askred_1998.png" data-media-alt="Dreamcast VMU olive LCD displaying an r/ASKRED headline generated in 512 bytes of RAM">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./vmu/smol-language-model/rom/out/gifs/rvmu_demo.gif" data-media-alt="Animated Dreamcast VMU LCD generating Reddit headlines in 512 bytes of RAM">Live</button>
                 </div>
-                <span class="codename">r/VMU</span>
               </div>
             </div>
             <a class="display-stage display-stage--vmu" href="./vmu/smol-language-model/" aria-label="Launch r/VMU 512-Byte Language Model exhibit">
@@ -576,8 +541,7 @@
                 Live Sanyo LC8670 CPU booting the actual 59 KB <code>vmu_ssm.vms</code> binary in your browser. A 3-layer 1.58-bit MinGRU hallucinates subreddit headlines on the <code>48×32</code> olive LCD with a real-time 512-byte RAM X-Ray.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./vmu/smol-language-model/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">Dreamcast VMU</span>
+                <a class="btn btn-primary" href="./vmu/smol-language-model/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -585,13 +549,12 @@
           <!-- 14: CAT512 512-Byte Persian Cat Generator -->
           <article class="exhibit-card" data-category="vmu">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 16 · 1998</span>
+              <span class="catalog-id">1998 · VMU</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="CAT512 preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./vmu/image-gen/rom/out/screenshots/vmu_cats_showcase.png" data-media-alt="Four 1-bit Atkinson-dithered Persian cat coats on Dreamcast VMU LCD">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./vmu/image-gen/rom/out/gifs/vmu_cats_demo.gif" data-media-alt="Animated Dreamcast VMU LCD drawing a 1-bit Atkinson-dithered Persian cat">Live</button>
                 </div>
-                <span class="codename">CAT512</span>
               </div>
             </div>
             <a class="display-stage display-stage--vmu" href="./vmu/image-gen/" aria-label="Launch CAT512 512-Byte Persian Cat Generator exhibit">
@@ -608,8 +571,7 @@
                 Autoregressive visual token generator booting <code>vmu_cats.vms</code> on the emulated 8-bit VMU CPU—streaming <code>48×32</code> 1-bit Atkinson-dithered Persian cat portraits tile by tile inside 466 bytes of RAM.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./vmu/image-gen/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">Dreamcast VMU</span>
+                <a class="btn btn-primary" href="./vmu/image-gen/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -617,13 +579,12 @@
           <!-- 15: VMU CODE Bytecode Shader + Piezo Bytebeat Synth -->
           <article class="exhibit-card" data-category="vmu">
             <div class="card-plaque">
-              <span class="catalog-id">EX. 17 · 1998</span>
+              <span class="catalog-id">1998 · VMU</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="VMU CODE preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./vmu/code-gen/rom/out/screenshots/vmu_bytecode_4vibe_grid.png" data-media-alt="Four AI-written Dreamcast VMU bytecode shaders: plasma, radar, waves, and matrix">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./vmu/code-gen/rom/out/gifs/vmu_bytecode_demo.gif" data-media-alt="Animated Dreamcast VMU running AI-written bytecode shaders and piezo bytebeat audio">Live</button>
                 </div>
-                <span class="codename">VMU CODE</span>
               </div>
             </div>
             <a class="display-stage display-stage--vmu" href="./vmu/code-gen/" aria-label="Launch VMU CODE Bytecode Shader and Piezo Bytebeat Synthesizer exhibit">
@@ -640,8 +601,7 @@
                 Streams fresh 9–16 byte stack-VM programs straight into VMU RAM and executes them immediately as animated <code>48×32</code> Bayer-dithered shaders alongside live 1-bit Web Audio Timer-1 piezo bytebeat chiptunes.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./vmu/code-gen/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">Dreamcast VMU</span>
+                <a class="btn btn-primary" href="./vmu/code-gen/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
@@ -649,13 +609,12 @@
           <!-- PERSIAN386: Pure-Integer Image Generation on a 1991 Intel 80386 -->
           <article class="exhibit-card" data-category="i386">
             <div class="card-plaque">
-              <span class="catalog-id">386 · 1991</span>
+              <span class="catalog-id">1991 · 386</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="PERSIAN386 preview mode">
                   <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./386/image-gen/out/v27_c_coats.png" data-media-alt="Five Persian cat coat styles generated with pure integer math for a 1991 Intel 80386">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./386/image-gen/out/dosbox_vga.png" data-media-alt="PERSIAN.EXE running in DOSBox VGA Mode 13h on an emulated 386 with 8 MB RAM">VGA</button>
                 </div>
-                <span class="codename">PERSIAN386</span>
               </div>
             </div>
             <a class="display-stage" href="./386/image-gen/" aria-label="Launch PERSIAN386 Pure-Integer Image Generation exhibit">
@@ -672,8 +631,7 @@
                 27 pure-integer models across 4 paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN) built for a 1991 Intel 80386 under MS-DOS with 8 MB RAM and VGA Mode 13h, running live in a <code>97 KB</code> WebAssembly demo.
               </p>
               <div class="card-actions">
-                <a class="btn btn-primary" href="./386/image-gen/">Launch Exhibit <span aria-hidden="true">→</span></a>
-                <span class="cat-badge">Intel 386</span>
+                <a class="btn btn-primary" href="./386/image-gen/">Open <span aria-hidden="true">→</span></a>
               </div>
             </div>
           </article>
