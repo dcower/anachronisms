@@ -617,6 +617,7 @@ class VMUCatApp {
     this._renderIcons();
     this._renderStateStrip();
     this.xray.render(this.emu);
+    this.explainer?.updateLiveCatPixels(this.lcdPixels);
   }
 
   _renderLcd() {

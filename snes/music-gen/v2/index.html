@@ -631,6 +631,41 @@
               <text x="679" y="166" text-anchor="middle" fill="var(--svg-text-muted)" font-family="ui-monospace, monospace" font-size="8.1">IPC</text>
             </svg>
           </div>
+
+          <!-- Interactive 30-Slot Masked-Vocab Bar Map -->
+          <div class="slotmap-card" id="slotmap-card" aria-label="30-slot masked vocabulary bar map">
+            <div class="slotmap-head">
+              <div>
+                <span class="explainer-kicker">30-Slot Grammar &middot; Masked LM_HEAD</span>
+                <h3>30-Slot Masked-Vocab Bar Map</h3>
+                <p class="slotmap-sub">
+                  Each bar is generated as 30 structured slots (<code>0&ndash;29</code>) across a 96-token vocabulary.
+                  At every slot, the SuperFX masks <code>LM_HEAD</code> to only the valid slice <code>[lo..hi]</code>—cutting
+                  output projection work by <strong>84.2%</strong> (<code>456</code> vs <code>2,880</code> rows) and preventing
+                  syntax or harmony errors by construction.
+                </p>
+              </div>
+              <div class="slotmap-bar-badge mono" id="slotmap-bar-badge">Bar 001 &middot; Synced Live</div>
+            </div>
+
+            <div class="slotmap-legend" aria-label="Musical role color legend">
+              <span class="sm-leg"><i class="sm-dot is-chord"></i>Chords 0&ndash;15</span>
+              <span class="sm-leg"><i class="sm-dot is-arp"></i>Arp 16&ndash;23</span>
+              <span class="sm-leg"><i class="sm-dot is-dyn"></i>Dyn 24&ndash;27</span>
+              <span class="sm-leg"><i class="sm-dot is-vowel"></i>AI BRR Vowel 28&ndash;35</span>
+              <span class="sm-leg"><i class="sm-dot is-choir"></i>Choir Role 36&ndash;39</span>
+              <span class="sm-leg"><i class="sm-dot is-drum"></i>Drums 40&ndash;47</span>
+              <span class="sm-leg"><i class="sm-dot is-bass"></i>Bass 48&ndash;63</span>
+              <span class="sm-leg"><i class="sm-dot is-lead"></i>Lead 64&ndash;91</span>
+              <span class="sm-leg"><i class="sm-dot is-expr"></i>16th Expr 92&ndash;95</span>
+            </div>
+
+            <div class="slotmap-grid" id="slotmap-grid" role="grid" aria-label="30 musical token slots for the active bar"></div>
+
+            <div class="slotmap-detail" id="slotmap-detail" aria-live="polite">
+              Hover or click any of the 30 slots to inspect its chosen token and restricted <code>LM_HEAD</code> slice.
+            </div>
+          </div>
         </div>
 
         <!-- TAB 2: Inside the Assembly -->

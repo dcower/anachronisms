@@ -799,8 +799,9 @@ function blendInt8(hPrev, hCand, z) {
   return Math.max(-127, Math.min(127, Math.round(num / 255)));
 }
 
-export function initVisualExplainer(container) {
+export function initVisualExplainer(container, opts = {}) {
   if (!container) return null;
+  const getLiveHeadline = typeof opts.getLiveHeadline === 'function' ? opts.getLiveHeadline : null;
 
   // ── Shared state for E2E Pipeline (01) ──────────────────────────────────
   let engine = null;
@@ -1094,6 +1095,72 @@ export function initVisualExplainer(container) {
         <div class="vexp-gate-math" id="vexp-gate-math"></div>
       </article>
     </div>
+
+    <!-- Lab 05: 448-Token ROM BPE Tokenizer Playground -->
+    <article class="vexp-card bpe-card" id="bpe-playground" aria-label="Interactive 448-token ROM BPE tokenizer playground">
+      <div class="vexp-head-compact">
+        <div class="vexp-title-row">
+          <span class="explainer-num">05</span>
+          <div>
+            <h3>448-Token ROM BPE Tokenizer</h3>
+            <p class="vexp-sub">
+              Every token ID lives in a fixed 8-byte Flash slot at <code>off_vocab</code> (3,584 bytes total):
+              8 control/subreddit tags, 44 single ASCII fallbacks, and 396 whole-word &amp; subword BPE merges.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bpe-controls">
+        <div class="bpe-input-wrap">
+          <label for="bpe-input" class="bpe-sr-only">Phrase to tokenize</label>
+          <input type="text" id="bpe-input" class="bpe-input"
+                 value="<AITA> AITA FOR TELLING MY FRIEND'S DAD?"
+                 placeholder="Type any phrase to tokenize…"
+                 autocomplete="off" spellcheck="false" />
+          <button type="button" class="vexp-mini-btn bpe-live-btn" id="bpe-load-live">
+            Load Live Headline
+          </button>
+        </div>
+        <div class="bpe-presets" role="group" aria-label="Example phrases">
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<ASKRED> WHAT IS YOUR FAVORITE SOUND?">r/ASKRED</button>
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<AITA> AITA FOR BEING UPSET MY SON?">r/AITA</button>
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<ELI5> HOW DID THE ROMANS GET ICE?">r/ELI5</button>
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<DADJOK> WHAT DO YOU CALL A DOG?">r/DADJOK</button>
+        </div>
+      </div>
+
+      <div class="bpe-metrics" id="bpe-metrics">
+        <div class="bpe-stat"><span>Tokens</span><strong id="bpe-stat-toks">—</strong></div>
+        <div class="bpe-stat"><span>Raw Chars</span><strong id="bpe-stat-chars">—</strong></div>
+        <div class="bpe-stat"><span>Compression</span><strong id="bpe-stat-ratio">—</strong></div>
+        <div class="bpe-stat"><span>BPE / Char / Ctrl</span><strong id="bpe-stat-split">—</strong></div>
+      </div>
+
+      <div class="bpe-legend">
+        <span class="bpe-leg-item"><i class="bpe-dot is-ctrl"></i>Control / Subreddit (0–7)</span>
+        <span class="bpe-leg-item"><i class="bpe-dot is-bpe"></i>Whole-Word / BPE Merge (52–447)</span>
+        <span class="bpe-leg-item"><i class="bpe-dot is-char"></i>Single Char Fallback (8–51)</span>
+      </div>
+
+      <div class="bpe-chips-box" id="bpe-chips" aria-live="polite">
+        <span class="bpe-loading">Waiting for ROM vocab…</span>
+      </div>
+
+      <div class="bpe-vocab-section">
+        <div class="bpe-vocab-bar">
+          <div class="bpe-filter-group" role="group" aria-label="Filter ROM vocabulary">
+            <button type="button" class="bpe-filter-btn is-active" data-bpe-filter="all">All (448)</button>
+            <button type="button" class="bpe-filter-btn" data-bpe-filter="ctrl">Control 0–7</button>
+            <button type="button" class="bpe-filter-btn" data-bpe-filter="char">Chars 8–51</button>
+            <button type="button" class="bpe-filter-btn" data-bpe-filter="bpe">BPE Words 52–447</button>
+          </div>
+          <input type="search" id="bpe-vocab-search" class="bpe-search"
+                 placeholder="Search vocab or #id…" aria-label="Search 448-token ROM vocabulary" />
+        </div>
+        <div class="bpe-vocab-grid" id="bpe-vocab-grid"></div>
+      </div>
+    </article>
   `;
 
   // ── E2E Element References ──────────────────────────────────────────────
@@ -1747,6 +1814,286 @@ export function initVisualExplainer(container) {
   renderTernary();
   renderGate();
 
+  // ── Lab 05: 448-Token ROM BPE Tokenizer Playground ──────────────────────
+  const BPE_SPECIALS = [
+    { id: 0, label: '<ANY>',    raw: '<ANY>' },
+    { id: 1, label: '<EOS>',    raw: '<EOS>' },
+    { id: 2, label: '\\n',      raw: '\n' },
+    { id: 3, label: '␣',        raw: ' ' },
+    { id: 4, label: '<ASKRED>', raw: '<ASKRED>' },
+    { id: 5, label: '<AITA>',   raw: '<AITA>' },
+    { id: 6, label: '<ELI5>',   raw: '<ELI5>' },
+    { id: 7, label: '<DADJOK>', raw: '<DADJOK>' },
+  ];
+  const BPE_SUB_TAG_MAP = {
+    'r/ASKRED': '<ASKRED>',
+    'r/AITA': '<AITA>',
+    'r/ELI5': '<ELI5>',
+    'r/DADJOK': '<DADJOK>',
+    'r/ALL': '<ANY>',
+  };
+
+  const bpeInputEl = container.querySelector('#bpe-input');
+  const bpeLiveBtn = container.querySelector('#bpe-load-live');
+  const bpePresetBtns = container.querySelectorAll('[data-bpe-preset]');
+  const bpeStatToks = container.querySelector('#bpe-stat-toks');
+  const bpeStatChars = container.querySelector('#bpe-stat-chars');
+  const bpeStatRatio = container.querySelector('#bpe-stat-ratio');
+  const bpeStatSplit = container.querySelector('#bpe-stat-split');
+  const bpeChipsEl = container.querySelector('#bpe-chips');
+  const bpeFilterBtns = container.querySelectorAll('[data-bpe-filter]');
+  const bpeSearchEl = container.querySelector('#bpe-vocab-search');
+  const bpeVocabGrid = container.querySelector('#bpe-vocab-grid');
+
+  let bpeVocab = [];          // [{ id, raw, display, kind }]
+  let bpeMergeSorted = [];    // BPE merges (52..447) sorted longest-first
+  let bpeCharMap = new Map(); // single ASCII char -> id (8..51, plus ' ' -> 3, '\n' -> 2)
+  let bpeFilter = 'all';
+  let bpeSearch = '';
+  let bpeSelectedId = -1;
+
+  function formatTokDisplay(raw, id) {
+    if (id <= 7) return BPE_SPECIALS[id].label;
+    return raw.replace(/ /g, '␣').replace(/\n/g, '\\n');
+  }
+
+  function loadBpeVocabFromRom(romBytes, weightsMeta) {
+    const base = weightsMeta.base || 0x1800;
+    const u16 = (off) => romBytes[base + off] | (romBytes[base + off + 1] << 8);
+    const V = weightsMeta.V || u16(8);
+    const offVocab = weightsMeta.offVocab || u16(10);
+    const tokBytes = weightsMeta.tokBytes || romBytes[base + 0x19] || 8;
+
+    bpeVocab = [];
+    bpeCharMap = new Map([[' ', 3], ['\n', 2]]);
+    const merges = [];
+
+    for (let v = 0; v < V; v++) {
+      let raw = '';
+      let kind = 'bpe';
+      if (v <= 7) {
+        raw = BPE_SPECIALS[v].raw;
+        kind = 'ctrl';
+      } else {
+        const start = base + offVocab + v * tokBytes;
+        for (let i = 0; i < tokBytes; i++) {
+          const c = romBytes[start + i];
+          if (c === 0) break;
+          raw += String.fromCharCode(c);
+        }
+        kind = v <= 51 ? 'char' : 'bpe';
+        if (v <= 51 && raw.length === 1) {
+          bpeCharMap.set(raw, v);
+        } else if (v >= 52 && raw.length > 0) {
+          merges.push({ id: v, raw });
+        }
+      }
+      bpeVocab.push({
+        id: v,
+        raw,
+        display: formatTokDisplay(raw, v),
+        kind,
+      });
+    }
+
+    merges.sort((a, b) => b.raw.length - a.raw.length || a.id - b.id);
+    bpeMergeSorted = merges;
+    renderBpePlayground();
+    renderBpeVocabTable();
+  }
+
+  function tokenizeBpe(inputText) {
+    if (!bpeVocab.length) return [];
+    const upper = (inputText || '').toUpperCase();
+    const out = [];
+    let i = 0;
+    while (i < upper.length) {
+      // 1. Check explicit control tags like <ASKRED>, <AITA>, <ELI5>, <DADJOK>, <ANY>, <EOS>
+      let matchedCtrl = null;
+      if (upper[i] === '<') {
+        for (const sp of BPE_SPECIALS) {
+          if (sp.raw.startsWith('<') && upper.startsWith(sp.raw, i)) {
+            matchedCtrl = sp;
+            break;
+          }
+        }
+      }
+      if (matchedCtrl) {
+        out.push({ id: matchedCtrl.id, display: matchedCtrl.label, raw: matchedCtrl.raw, kind: 'ctrl' });
+        i += matchedCtrl.raw.length;
+        // Skip single separator space immediately after a subreddit control tag
+        if (upper[i] === ' ') i += 1;
+        continue;
+      }
+
+      // 2. Longest-match against ROM BPE merges (52..447)
+      let matchedMerge = null;
+      for (let m = 0; m < bpeMergeSorted.length; m++) {
+        const entry = bpeMergeSorted[m];
+        if (upper.startsWith(entry.raw, i)) {
+          matchedMerge = entry;
+          break;
+        }
+      }
+      if (matchedMerge) {
+        out.push({
+          id: matchedMerge.id,
+          display: formatTokDisplay(matchedMerge.raw, matchedMerge.id),
+          raw: matchedMerge.raw,
+          kind: 'bpe',
+        });
+        i += matchedMerge.raw.length;
+        continue;
+      }
+
+      // 3. Single ASCII char fallback (8..51, plus space=3 and newline=2)
+      const ch = upper[i];
+      if (bpeCharMap.has(ch)) {
+        const cid = bpeCharMap.get(ch);
+        out.push({
+          id: cid,
+          display: formatTokDisplay(ch, cid),
+          raw: ch,
+          kind: cid <= 7 ? 'ctrl' : 'char',
+        });
+        i += 1;
+        continue;
+      }
+
+      // 4. Character outside the 448-token ASCII alphabet
+      out.push({ id: -1, display: ch, raw: ch, kind: 'oov' });
+      i += 1;
+    }
+    return out;
+  }
+
+  function renderBpePlayground() {
+    if (!bpeChipsEl || !bpeVocab.length) return;
+    const rawText = bpeInputEl ? bpeInputEl.value : '';
+    const tokens = tokenizeBpe(rawText);
+    const nonCtrlChars = rawText.replace(/<(ASKRED|AITA|ELI5|DADJOK|ANY|EOS)>\s*/gi, '').length;
+    const nonCtrlToks = tokens.filter((t) => t.kind !== 'ctrl' && t.kind !== 'oov').length;
+    const bpeHits = tokens.filter((t) => t.kind === 'bpe').length;
+    const charHits = tokens.filter((t) => t.kind === 'char').length;
+    const ctrlHits = tokens.filter((t) => t.kind === 'ctrl').length;
+    const ratio = nonCtrlToks > 0 ? (nonCtrlChars / nonCtrlToks).toFixed(2) : '0.00';
+
+    if (bpeStatToks) bpeStatToks.textContent = String(tokens.length);
+    if (bpeStatChars) bpeStatChars.textContent = String(nonCtrlChars);
+    if (bpeStatRatio) bpeStatRatio.textContent = `${ratio}×`;
+    if (bpeStatSplit) bpeStatSplit.textContent = `${bpeHits} / ${charHits} / ${ctrlHits}`;
+
+    if (!tokens.length) {
+      bpeChipsEl.innerHTML = '<span class="bpe-loading">Type a phrase above to see how the VMU encodes it.</span>';
+      return;
+    }
+
+    bpeChipsEl.innerHTML = tokens.map((t) => {
+      const idStr = t.id >= 0 ? `#${t.id}` : 'OOV';
+      const activeCls = t.id >= 0 && t.id === bpeSelectedId ? ' is-selected' : '';
+      return `
+        <button type="button" class="bpe-tok-chip is-${t.kind}${activeCls}" data-tok-id="${t.id}"
+                title="${t.id >= 0 ? `Token #${t.id} (${t.kind.toUpperCase()})` : 'Not in 448-token ROM alphabet'}">
+          <span class="bpe-tok-str">${escHtml(t.display)}</span>
+          <span class="bpe-tok-id">${idStr}</span>
+        </button>
+      `;
+    }).join('');
+
+    bpeChipsEl.querySelectorAll('[data-tok-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-tok-id'));
+        if (id < 0) return;
+        bpeSelectedId = id;
+        bpeFilter = 'all';
+        bpeSearch = '';
+        if (bpeSearchEl) bpeSearchEl.value = '';
+        bpeFilterBtns.forEach((fb) => fb.classList.toggle('is-active', fb.dataset.bpeFilter === 'all'));
+        renderBpePlayground();
+        renderBpeVocabTable();
+        const target = bpeVocabGrid?.querySelector(`[data-vocab-id="${id}"]`);
+        if (target) target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    });
+  }
+
+  function renderBpeVocabTable() {
+    if (!bpeVocabGrid || !bpeVocab.length) return;
+    const q = bpeSearch.trim().toUpperCase();
+    const filtered = bpeVocab.filter((item) => {
+      if (bpeFilter !== 'all' && item.kind !== bpeFilter) return false;
+      if (!q) return true;
+      return (
+        String(item.id).includes(q.replace(/^#/, '')) ||
+        item.raw.toUpperCase().includes(q) ||
+        item.display.toUpperCase().includes(q)
+      );
+    });
+
+    if (!filtered.length) {
+      bpeVocabGrid.innerHTML = '<div class="bpe-empty">No ROM tokens match that filter.</div>';
+      return;
+    }
+
+    bpeVocabGrid.innerHTML = filtered.map((item) => `
+      <button type="button" class="bpe-vocab-cell is-${item.kind}${item.id === bpeSelectedId ? ' is-selected' : ''}"
+              data-vocab-id="${item.id}" title="Click to append token #${item.id} to input">
+        <span class="bpe-vid">${item.id}</span>
+        <span class="bpe-vstr">${escHtml(item.display)}</span>
+      </button>
+    `).join('');
+
+    bpeVocabGrid.querySelectorAll('[data-vocab-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-vocab-id'));
+        const entry = bpeVocab[id];
+        if (!entry || !bpeInputEl) return;
+        bpeSelectedId = id;
+        bpeInputEl.value = (bpeInputEl.value || '') + (id <= 7 && id !== 3 ? `${entry.raw} ` : entry.raw);
+        renderBpePlayground();
+        renderBpeVocabTable();
+      });
+    });
+  }
+
+  bpeInputEl?.addEventListener('input', () => {
+    bpeSelectedId = -1;
+    renderBpePlayground();
+  });
+
+  bpeLiveBtn?.addEventListener('click', () => {
+    if (!bpeInputEl) return;
+    const live = getLiveHeadline ? getLiveHeadline() : null;
+    if (live && live.text) {
+      const prefix = BPE_SUB_TAG_MAP[live.sub] || '<ASKRED>';
+      bpeInputEl.value = `${prefix} ${live.text}`;
+      bpeSelectedId = -1;
+      renderBpePlayground();
+    }
+  });
+
+  bpePresetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!bpeInputEl) return;
+      bpeInputEl.value = btn.getAttribute('data-bpe-preset') || '';
+      bpeSelectedId = -1;
+      renderBpePlayground();
+    });
+  });
+
+  bpeFilterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      bpeFilter = btn.dataset.bpeFilter || 'all';
+      bpeFilterBtns.forEach((fb) => fb.classList.toggle('is-active', fb === btn));
+      renderBpeVocabTable();
+    });
+  });
+
+  bpeSearchEl?.addEventListener('input', () => {
+    bpeSearch = bpeSearchEl.value || '';
+    renderBpeVocabTable();
+  });
+
   return {
     /**
      * Once `vmu_ssm.vms` finishes loading, boot the real integer E2E pipeline
@@ -1754,6 +2101,15 @@ export function initVisualExplainer(container) {
      */
     attachRom(romBytes, weightsMeta) {
       if (!romBytes || !weightsMeta) return;
+
+      // 0. Populate 448-Token ROM BPE Tokenizer Playground from real ROM bytes
+      try {
+        loadBpeVocabFromRom(romBytes, weightsMeta);
+      } catch (err) {
+        if (bpeChipsEl) {
+          bpeChipsEl.innerHTML = `<span class="bpe-loading">Could not parse vocab (${escHtml(err.message)}).</span>`;
+        }
+      }
 
       // 1. Initialize live End-to-End Token Pipeline on real ROM weights
       try {

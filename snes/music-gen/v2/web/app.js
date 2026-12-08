@@ -333,6 +333,7 @@ async function boot() {
       `Bar ${String(activeBar.barIndex + 1).padStart(3, "0")} · ${STYLE_INFO[activeStyleId].name} (${activeBar.sectionShort})`,
       activeStyleId
     );
+    explainer.setActiveBar(activeBar);
     codeTour.setActiveBar(activeBar);
     drawAiBrrCard(activeBar);
     syncUiState();
@@ -414,6 +415,7 @@ async function boot() {
         `Morphed → ${STYLE_INFO[activeStyleId].name} (Bar ${activeBar.barIndex + 1})`,
         activeStyleId
       );
+      explainer.setActiveBar(activeBar);
       codeTour.setActiveBar(activeBar);
       drawAiBrrCard(activeBar);
       syncUiState();
@@ -439,6 +441,7 @@ async function boot() {
         `Section → ${activeBar.sectionName} (Bar ${activeBar.barIndex + 1})`,
         activeStyleId
       );
+      explainer.setActiveBar(activeBar);
       codeTour.setActiveBar(activeBar);
       drawAiBrrCard(activeBar);
       syncUiState();
@@ -530,6 +533,7 @@ async function boot() {
           `Bar ${String(activeBar.barIndex + 1).padStart(3, "0")} · ${STYLE_INFO[activeStyleId].name} (${activeBar.sectionShort})`,
           activeStyleId
         );
+        explainer.setActiveBar(activeBar);
         codeTour.setActiveBar(activeBar);
         drawAiBrrCard(activeBar);
         syncUiState();

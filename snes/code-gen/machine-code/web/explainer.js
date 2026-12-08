@@ -14,6 +14,7 @@ import {
   VM_PIXELS,
   VIBE_NAMES,
   VIBE_META,
+  JIT_OPS,
   OP_NAMES,
   M_OUT,
   HALT_TOK,
@@ -387,6 +388,157 @@ export function createVisualExplainer({ onSelectVibe, onProbeChange } = {}) {
   dom.stepNext?.addEventListener("click", () => { setPlaying(false); selectStep(st.activeStep + 1); });
   dom.stepPlay?.addEventListener("click", () => setPlaying(!st.playing));
 
+  // ── 40-Token -> Raw SuperFX GSU-2 Silicon Macro Table ───────────────────
+  const macroFiltersEl = document.getElementById("jit-macro-filters");
+  const macroGridEl = document.getElementById("jit-macro-grid");
+  const macroDetailEl = document.getElementById("jit-macro-detail");
+  const macroUsedSummaryEl = document.getElementById("jit-macro-used-summary");
+
+  let macroFilter = "all";
+  let selectedMacroId = 35; // SIN (5-byte ROM LUT macro) as engaging default
+
+  function macroGroupOf(op) {
+    if (op.cat === "load" || op.cat === "temp") return "move";
+    if (op.cat === "lut" || op.cat === "trig") return "lut";
+    if (op.cat === "alu" || op.cat === "shift") return "alu";
+    return "halt";
+  }
+
+  function macroGroupLabel(op) {
+    if (op.cat === "load") return "Move · Input";
+    if (op.cat === "temp") return "Move · Scratch";
+    if (op.cat === "lut") return "ROM LUT · Polar";
+    if (op.cat === "trig") return "ROM LUT · Trig";
+    if (op.cat === "shift") return "ALU · Shift/Mul";
+    if (op.cat === "halt") return "Control · Halt";
+    return "ALU";
+  }
+
+  function getActiveUsageCounts() {
+    const counts = new Uint16Array(JIT_OPS.length);
+    for (let i = 0; i < st.prog.length; i++) {
+      const id = st.prog[i];
+      if (id >= 0 && id < counts.length) counts[id]++;
+    }
+    return counts;
+  }
+
+  function renderMacroDetail(usageCounts) {
+    if (!macroDetailEl) return;
+    const op = JIT_OPS[selectedMacroId] || JIT_OPS[0];
+    const hexBytes = op.bytes.length
+      ? op.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ")
+      : "(Appends 87 B epilogue)";
+    const usedCnt = usageCounts[op.id] || 0;
+    const byteLenText = op.bytes.length ? `${op.bytes.length} byte${op.bytes.length === 1 ? "" : "s"}` : "0 body bytes";
+    const writesReg = op.id === 8 ? "R7 (Temp A)"
+      : op.id === 9 ? "R8 (Temp B)"
+      : op.id === 39 ? "None (hand-off to epilogue)"
+      : (op.cat === "lut" || op.cat === "trig") ? "R0 (acc) + R14 (ROM addr)"
+      : "R0 (accumulator)";
+
+    macroDetailEl.innerHTML = `
+      <div class="jmd-head">
+        <div>
+          <span class="jmd-id mono">#${String(op.id).padStart(2, "0")}</span>
+          <strong class="jmd-name mono">${escHtml(op.name)}</strong>
+        </div>
+        <span class="jmd-cat mono">${escHtml(macroGroupLabel(op))}</span>
+      </div>
+      <div class="jmd-row">
+        <span class="jmd-k">Raw GSU-2 Bytes (${escHtml(byteLenText)})</span>
+        <code class="jmd-bytes">${escHtml(hexBytes)}</code>
+      </div>
+      <div class="jmd-row">
+        <span class="jmd-k">SuperFX GSU-2 Mnemonics</span>
+        <code class="jmd-asm">${escHtml(op.gsuAsm)}</code>
+      </div>
+      <div class="jmd-row">
+        <span class="jmd-k">Register Effect</span>
+        <p class="jmd-desc">${escHtml(op.desc)}<br/><span class="mono" style="font-size:0.72rem;opacity:0.85;">Writes: ${escHtml(writesReg)}</span></p>
+      </div>
+      <div class="jmd-row">
+        <span class="jmd-k">Active Shader Status</span>
+        <div class="jmd-usage mono${usedCnt > 0 ? " is-used" : ""}">
+          ${usedCnt > 0 ? `Emitted ${usedCnt}× in current live shader` : "Not emitted in current live shader"}
+        </div>
+      </div>
+      <div class="jmd-safety">
+        <div class="jmd-k">Safety-by-Construction Invariants</div>
+        <div class="jmd-inv-list">
+          <span>0 branches (R15 untouched)</span>
+          <span>0 Cart SRAM writes</span>
+          <span>Loop &amp; LUT regs (R1&ndash;R6, R9&ndash;R13) protected</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMacroTable() {
+    if (!macroGridEl) return;
+    const usageCounts = getActiveUsageCounts();
+    let uniqueUsed = 0;
+    for (let i = 0; i < usageCounts.length; i++) {
+      if (usageCounts[i] > 0) uniqueUsed++;
+    }
+    if (macroUsedSummaryEl) {
+      macroUsedSummaryEl.textContent = `${uniqueUsed} / 40 tokens used in active shader`;
+    }
+
+    const items = JIT_OPS.filter((op) => {
+      if (macroFilter === "all") return true;
+      if (macroFilter === "used") return usageCounts[op.id] > 0;
+      return macroGroupOf(op) === macroFilter;
+    });
+
+    if (!items.length) {
+      macroGridEl.innerHTML = `<div class="jit-macro-empty mono">No tokens match this filter.</div>`;
+      renderMacroDetail(usageCounts);
+      return;
+    }
+
+    macroGridEl.innerHTML = items.map((op) => {
+      const cnt = usageCounts[op.id];
+      const grp = macroGroupOf(op);
+      const isSel = op.id === selectedMacroId;
+      const hexPreview = op.bytes.length
+        ? op.bytes.map((b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ")
+        : "EPILOGUE";
+      return `
+        <button type="button" class="jit-mcell is-${grp}${cnt > 0 ? " is-used" : ""}${isSel ? " is-selected" : ""}"
+                data-macro-id="${op.id}">
+          <div class="jit-mcell-top">
+            <span class="jit-mid">#${String(op.id).padStart(2, "0")}</span>
+            <span class="jit-mname">${escHtml(op.name)}</span>
+            ${cnt > 0 ? `<span class="jit-mcnt">&times;${cnt}</span>` : `<span class="jit-mlen">${op.bytes.length}B</span>`}
+          </div>
+          <div class="jit-mhex">${escHtml(hexPreview)}</div>
+        </button>
+      `;
+    }).join("");
+
+    renderMacroDetail(usageCounts);
+  }
+
+  macroFiltersEl?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-macro-filter]");
+    if (!btn) return;
+    macroFilter = btn.dataset.macroFilter || "all";
+    macroFiltersEl.querySelectorAll("[data-macro-filter]").forEach((b) => {
+      b.classList.toggle("is-active", b === btn);
+    });
+    renderMacroTable();
+  });
+
+  macroGridEl?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-macro-id]");
+    if (!btn) return;
+    selectedMacroId = Number(btn.dataset.macroId);
+    renderMacroTable();
+  });
+
+  renderMacroTable();
+
   dom.fieldFrame?.addEventListener("pointerdown", (e) => {
     st.draggingProbe = true;
     dom.fieldFrame.setPointerCapture?.(e.pointerId);
@@ -419,6 +571,7 @@ export function createVisualExplainer({ onSelectVibe, onProbeChange } = {}) {
       renderStage0Prompt();
       renderStage2Sram();
       renderTokenStrip();
+      renderMacroTable();
       if (st.visible) {
         renderStage3Shader();
         renderStepperVisual();

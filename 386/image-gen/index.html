@@ -862,6 +862,104 @@
     .mx-bar-fill { height: 100%; border-radius: 1px; }
     .mx-bar-val { text-align: right; color: var(--ink); font-weight: 600; }
     .mx-bar-note { color: var(--ink-3); font-size: 0.64rem; text-align: right; white-space: nowrap; }
+
+    /* v27 VQGAN Codebook & 8-Round MaskGIT Unmasking Explainer */
+    .mg-card { margin-top: 1.15rem; padding: 1.05rem 1.15rem; }
+    .mg-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: flex-start; gap: 0.75rem; margin-bottom: 0.85rem;
+    }
+    .mg-head h3 { margin: 0.1rem 0 0.25rem; font-size: 1.15rem; }
+    .mg-sub { margin: 0; font-size: 0.84rem; color: var(--ink-2); max-width: 68ch; line-height: 1.48; }
+    .mg-layout {
+      display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 1.1rem; align-items: start;
+    }
+    .mg-controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+    .mg-controls input[type="range"] { flex: 1 1 130px; min-width: 100px; accent-color: var(--accent); }
+    .mg-round-pills { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.6rem; }
+    .mg-rpill {
+      appearance: none; font-family: var(--mono); font-size: 0.68rem;
+      padding: 0.22rem 0.45rem; border-radius: 4px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--bg-subtle); color: var(--ink-2);
+    }
+    .mg-rpill.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    [data-theme="dark"] .mg-rpill.is-active { color: #121211; }
+    .mg-grid {
+      display: grid; grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 2px; padding: 5px; border-radius: 4px;
+      background: var(--bg-inset, var(--bg-subtle));
+      border: 1px solid var(--border-strong, var(--border));
+      aspect-ratio: 1 / 1; max-width: 420px; width: 100%;
+    }
+    .mg-cell {
+      appearance: none; border: 1px solid transparent; border-radius: 2px;
+      padding: 0; margin: 0; cursor: pointer; font-family: var(--mono);
+      font-size: 0.52rem; line-height: 1; display: flex; align-items: center;
+      justify-content: center; transition: transform 0.08s ease;
+    }
+    .mg-cell.is-mask {
+      background: var(--bg-card, var(--surface));
+      border-color: var(--border); color: var(--text-dim, var(--ink-muted));
+    }
+    .mg-cell.is-new { box-shadow: inset 0 0 0 1.5px var(--text); }
+    .mg-cell.is-focus { outline: 2px solid var(--accent); outline-offset: -1px; z-index: 2; }
+    .mg-inspect {
+      margin-top: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 4px;
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 0.73rem; color: var(--text);
+      display: flex; flex-wrap: wrap; gap: 0.4rem 1rem;
+    }
+    .mg-inspect span { color: var(--text-dim, var(--ink-muted)); }
+    .mg-stats-row {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.45rem; margin-bottom: 0.75rem;
+    }
+    .mg-stat {
+      padding: 0.48rem 0.6rem; border-radius: 4px;
+      background: var(--bg-subtle); border: 1px solid var(--border);
+    }
+    .mg-stat-k { font-family: var(--mono); font-size: 0.64rem; text-transform: uppercase; color: var(--text-dim); }
+    .mg-stat-v { font-family: var(--mono); font-size: 0.9rem; font-weight: 500; color: var(--text); margin-top: 0.1rem; }
+    .mg-bars-box {
+      padding: 0.65rem 0.75rem; border-radius: 4px;
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      margin-bottom: 0.75rem;
+    }
+    .mg-bars-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-family: var(--mono); font-size: 0.72rem; margin-bottom: 0.5rem;
+    }
+    .mg-bars {
+      display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 0.35rem; align-items: end; height: 84px;
+    }
+    .mg-bar-col { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; height: 100%; justify-content: flex-end; }
+    .mg-bar-num { font-family: var(--mono); font-size: 0.64rem; color: var(--text-dim); }
+    .mg-bar-fill { width: 100%; border-radius: 2px 2px 0 0; opacity: 0.35; transition: opacity 0.12s ease; min-height: 4px; }
+    .mg-bar-col.is-done .mg-bar-fill { opacity: 0.85; }
+    .mg-bar-col.is-cur .mg-bar-fill { opacity: 1; outline: 1.5px solid var(--text); }
+    .mg-bar-lbl { font-family: var(--mono); font-size: 0.64rem; color: var(--ink-2); }
+    .mg-spec-box {
+      padding: 0.7rem 0.8rem; border-radius: 4px;
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      font-size: 0.8rem; line-height: 1.5; color: var(--ink-2);
+    }
+    .mg-spec-box strong { color: var(--text); }
+    .mg-spec-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem 0.75rem; margin-top: 0.55rem; font-family: var(--mono); font-size: 0.71rem;
+    }
+    .mg-spec-item { padding-top: 0.35rem; border-top: 1px solid var(--border); }
+    .mg-spec-item b { display: block; color: var(--text); font-weight: 500; }
+    @media (max-width: 820px) { .mg-layout { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 480px) {
+      .mg-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .mg-cell { font-size: 0.42rem; }
+    }
   </style>
   <link rel="stylesheet" href="../../shared/editorial.css" />
 </head>
@@ -1300,6 +1398,80 @@
           </div>
         </div>
         <div class="prim-body" id="prim-body"></div>
+      </article>
+
+      <!-- v27 VQGAN Codebook & 8-Round Cosine MaskGIT Unmasking Explainer -->
+      <article class="card mg-card" id="maskgit-explainer" aria-label="v27 512-code VQGAN and 8-round MaskGIT unmasking explainer">
+        <div class="mg-head">
+          <div>
+            <div class="act-kicker" style="margin-bottom:0.15rem;">v27 &middot; Discrete Token Generation</div>
+            <h3>512-Code VQGAN &amp; 8-Round Cosine MaskGIT Unmasking</h3>
+            <p class="mg-sub">
+              Instead of denoising pixels step-by-step, <code>v27</code> compresses each <code>128&times;128</code> cat into a
+              <code>16&times;16 = 256</code> token grid from a <code>K=512</code> EMA codebook (<code>f=8</code>). A 10-layer INT8
+              bidirectional Transformer unmasks all 256 positions in 8 parallel cosine rounds, then a <code>564 KB</code> strip-tiled
+              VQGAN decoder reconstructs the full RGB frame inside 8 MB DOS RAM.
+            </p>
+          </div>
+          <button type="button" class="p-btn" id="mg-jump-v27">Run v27 in 386 Bench &uarr;</button>
+        </div>
+
+        <div class="mg-layout">
+          <div>
+            <div class="mg-controls">
+              <button type="button" class="p-btn" id="mg-play-btn">Play</button>
+              <label for="mg-round-slider" class="mono" style="font-size:0.74rem;">Round</label>
+              <input type="range" id="mg-round-slider" min="0" max="8" value="4" />
+              <span class="mono" id="mg-round-readout" style="font-size:0.76rem;min-width:68px;text-align:right;">4 / 8</span>
+            </div>
+            <div class="mg-round-pills" id="mg-round-pills" role="group" aria-label="MaskGIT round selector"></div>
+            <div class="mg-grid" id="mg-grid" role="grid" aria-label="16 by 16 discrete VQGAN spatial token grid"></div>
+            <div class="mg-inspect" id="mg-inspect">
+              Hover or tap any of the 256 spatial cells to inspect its <code>8&times;8</code> pixel patch and codebook ID.
+            </div>
+          </div>
+
+          <div>
+            <div class="mg-stats-row">
+              <div class="mg-stat">
+                <div class="mg-stat-k">Locked Tokens</div>
+                <div class="mg-stat-v" id="mg-stat-locked">75 / 256</div>
+              </div>
+              <div class="mg-stat">
+                <div class="mg-stat-k">Still [MASK]</div>
+                <div class="mg-stat-v" id="mg-stat-masked">181</div>
+              </div>
+              <div class="mg-stat">
+                <div class="mg-stat-k">CFG Scale</div>
+                <div class="mg-stat-v" id="mg-stat-cfg">1.40&times;</div>
+              </div>
+            </div>
+
+            <div class="mg-bars-box">
+              <div class="mg-bars-head">
+                <strong>v27 Cosine Unmask Schedule</strong>
+                <span id="mg-bar-note" style="color:var(--text-dim);">+31 unlocked in R4</span>
+              </div>
+              <div class="mg-bars" id="mg-bars"></div>
+            </div>
+
+            <div class="mg-spec-box">
+              <strong>Why K=512 EMA VQGAN fits on a 386</strong>
+              <p style="margin:0.35rem 0 0;">
+                With <code>512/512</code> active EMA codes (32-dim Q11 embeddings = <code>32 KB</code>), every token represents an
+                <code>8&times;8</code> pixel patch. Rather than materializing full <code>128&times;128&times;32</code> feature maps,
+                <code>persian_v6.h</code> streams the <code>564 KB</code> <code>f=8</code> decoder in horizontal strips
+                (<code>128&rarr;64&rarr;32&rarr;32</code> RMSResBlocks), capping peak runtime RAM at <code>6.4 MB</code>.
+              </p>
+              <div class="mg-spec-grid">
+                <div class="mg-spec-item"><span>Codebook</span><b>K=512 (512/512 active)</b></div>
+                <div class="mg-spec-item"><span>Spatial Grid</span><b>16&times;16 = 256 tokens (f=8)</b></div>
+                <div class="mg-spec-item"><span>Transformer</span><b>10L &middot; d=192 &middot; 3H &middot; INT8</b></div>
+                <div class="mg-spec-item"><span>VQGAN Decoder</span><b>564 KB strip-tiled RGB</b></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </article>
 
       <details class="arch-details" id="arch-details">
@@ -2993,6 +3165,237 @@
 
       document.querySelectorAll('#disp-mode-btns .hw-btn').forEach(x => x.classList.toggle('active', x.dataset.disp === dispMode));
       document.querySelectorAll('#coat-pills .hw-btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
+
+      /* v27 512-Code VQGAN + 8-Round Cosine MaskGIT Explainer */
+      (function initMaskgitExplainer() {
+        const UNMASK_COUNTS = [5, 15, 24, 31, 39, 45, 48, 49]; // Exact persian_v27.bin schedule (sum = 256)
+        const ROUND_COLORS = [
+          '#1D4ED8', '#2563EB', '#0D9488', '#15803D',
+          '#B45309', '#D97706', '#C2410C', '#7C3AED',
+        ];
+        const ROUND_COLORS_DARK = [
+          '#E5A952', '#D99B3D', '#38BDF8', '#34D399',
+          '#A78BFA', '#F59E0B', '#FB7185', '#60A5FA',
+        ];
+
+        const gridEl = document.getElementById('mg-grid');
+        const pillsEl = document.getElementById('mg-round-pills');
+        const sliderEl = document.getElementById('mg-round-slider');
+        const readoutEl = document.getElementById('mg-round-readout');
+        const playBtn = document.getElementById('mg-play-btn');
+        const inspectEl = document.getElementById('mg-inspect');
+        const lockedEl = document.getElementById('mg-stat-locked');
+        const maskedEl = document.getElementById('mg-stat-masked');
+        const cfgEl = document.getElementById('mg-stat-cfg');
+        const barsEl = document.getElementById('mg-bars');
+        const barNoteEl = document.getElementById('mg-bar-note');
+        const jumpBtn = document.getElementById('mg-jump-v27');
+        if (!gridEl || !sliderEl) return;
+
+        // Deterministic confidence-ordered 16x16 grid obeying exact v27 unmask_counts
+        let rngState = 0x27512C89;
+        const nextRand = () => {
+          rngState = (rngState ^ (rngState << 13)) >>> 0;
+          rngState = (rngState ^ (rngState >>> 17)) >>> 0;
+          rngState = (rngState ^ (rngState << 5)) >>> 0;
+          return (rngState >>> 0) / 4294967296;
+        };
+
+        const cells = [];
+        for (let r = 0; r < 16; r++) {
+          for (let c = 0; c < 16; c++) {
+            const dx = (c - 7.5) / 7.5;
+            const dy = (r - 7.5) / 7.5;
+            const dist = Math.hypot(dx, dy);
+            // High-confidence anchors: corners/background + eye/nose center unlock early; fur boundary later
+            const isEyeAnchor = (r === 6 || r === 7) && (c === 5 || c === 6 || c === 9 || c === 10);
+            const priority = (dist > 0.92 ? 0.25 : 0) + (isEyeAnchor ? 0.35 : 0) + nextRand() * 0.65;
+            const region = dist > 0.92 ? 'Background' : (isEyeAnchor ? 'Eye / Face Anchor' : (r < 5 ? 'Ears / Crown' : (dist < 0.55 ? 'Central Face' : 'Fur Contour')));
+            cells.push({
+              idx: r * 16 + c,
+              r,
+              c,
+              priority,
+              region,
+              codeId: Math.floor(nextRand() * 512),
+              round: 8,
+            });
+          }
+        }
+        const sorted = cells.slice().sort((a, b) => b.priority - a.priority);
+        let cursor = 0;
+        for (let round = 1; round <= 8; round++) {
+          const count = UNMASK_COUNTS[round - 1];
+          for (let k = 0; k < count && cursor < 256; k++, cursor++) {
+            sorted[cursor].round = round;
+          }
+        }
+
+        let curRound = 4;
+        let focusIdx = 6 * 16 + 5; // Eye anchor by default
+        let playTimer = null;
+
+        // Build round pills (R0..R8)
+        pillsEl.innerHTML = Array.from({ length: 9 }, (_, r) =>
+          `<button type="button" class="mg-rpill${r === curRound ? ' is-active' : ''}" data-mg-round="${r}">R${r}</button>`
+        ).join('');
+
+        // Build 256 grid buttons
+        gridEl.innerHTML = cells.map((cell) =>
+          `<button type="button" class="mg-cell" data-mg-idx="${cell.idx}" aria-label="Row ${cell.r} Col ${cell.c}"></button>`
+        ).join('');
+        const cellNodes = Array.from(gridEl.querySelectorAll('.mg-cell'));
+
+        function getPalette() {
+          return document.documentElement.dataset.theme === 'dark' ? ROUND_COLORS_DARK : ROUND_COLORS;
+        }
+
+        function renderInspect() {
+          const cell = cells[focusIdx];
+          if (!cell || !inspectEl) return;
+          const x0 = cell.c * 8;
+          const y0 = cell.r * 8;
+          const unlocked = cell.round <= curRound;
+          const tokStr = unlocked ? `Code #${cell.codeId} / 511` : '[MASK] (#512)';
+          inspectEl.innerHTML = `
+            <div><span>Cell</span> <strong>(${cell.r}, ${cell.c})</strong></div>
+            <div><span>8&times;8 Patch</span> <strong>[${x0}..${x0 + 7}, ${y0}..${y0 + 7}]</strong></div>
+            <div><span>Token</span> <strong>${tokStr}</strong></div>
+            <div><span>Unmasked</span> <strong>Round ${cell.round}/8 (${cell.region})</strong></div>
+          `;
+        }
+
+        function renderMaskgit() {
+          const pal = getPalette();
+          let locked = 0;
+          for (let i = 0; i < curRound; i++) locked += UNMASK_COUNTS[i];
+          const masked = 256 - locked;
+          const cfg = (1.0 + 0.80 * (curRound / 8)).toFixed(2);
+
+          sliderEl.value = String(curRound);
+          readoutEl.textContent = `${curRound} / 8`;
+          lockedEl.textContent = `${locked} / 256`;
+          maskedEl.textContent = String(masked);
+          cfgEl.textContent = `${cfg}×`;
+          barNoteEl.textContent = curRound === 0
+            ? 'All 256 tokens start as [MASK]'
+            : `+${UNMASK_COUNTS[curRound - 1]} unlocked in R${curRound}`;
+
+          pillsEl.querySelectorAll('[data-mg-round]').forEach((b) => {
+            b.classList.toggle('is-active', Number(b.dataset.mgRound) === curRound);
+          });
+
+          for (let i = 0; i < 256; i++) {
+            const cell = cells[i];
+            const el = cellNodes[i];
+            const unlocked = cell.round <= curRound;
+            el.classList.toggle('is-mask', !unlocked);
+            el.classList.toggle('is-new', unlocked && cell.round === curRound);
+            el.classList.toggle('is-focus', i === focusIdx);
+            if (unlocked) {
+              const col = pal[cell.round - 1];
+              el.style.background = col;
+              el.style.color = document.documentElement.dataset.theme === 'dark' ? '#121211' : '#FFFFFF';
+              el.textContent = String(cell.round);
+            } else {
+              el.style.background = '';
+              el.style.color = '';
+              el.textContent = 'M';
+            }
+          }
+
+          const maxC = 49;
+          barsEl.innerHTML = UNMASK_COUNTS.map((cnt, idx) => {
+            const r = idx + 1;
+            const hPct = Math.round((cnt / maxC) * 100);
+            const done = r <= curRound;
+            const isCur = r === curRound;
+            return `
+              <div class="mg-bar-col${done ? ' is-done' : ''}${isCur ? ' is-cur' : ''}">
+                <span class="mg-bar-num">+${cnt}</span>
+                <div class="mg-bar-fill" style="height:${hPct}%;background:${pal[idx]};"></div>
+                <span class="mg-bar-lbl">R${r}</span>
+              </div>
+            `;
+          }).join('');
+
+          renderInspect();
+        }
+
+        function stopPlay() {
+          if (playTimer) {
+            clearInterval(playTimer);
+            playTimer = null;
+          }
+          if (playBtn) playBtn.textContent = 'Play';
+        }
+
+        sliderEl.addEventListener('input', () => {
+          stopPlay();
+          curRound = Number(sliderEl.value);
+          renderMaskgit();
+        });
+
+        pillsEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-mg-round]');
+          if (!btn) return;
+          stopPlay();
+          curRound = Number(btn.dataset.mgRound);
+          renderMaskgit();
+        });
+
+        playBtn?.addEventListener('click', () => {
+          if (playTimer) {
+            stopPlay();
+            return;
+          }
+          if (curRound >= 8) curRound = 0;
+          renderMaskgit();
+          playBtn.textContent = 'Pause';
+          playTimer = setInterval(() => {
+            curRound += 1;
+            renderMaskgit();
+            if (curRound >= 8) stopPlay();
+          }, 550);
+        });
+
+        gridEl.addEventListener('pointerover', (e) => {
+          const btn = e.target.closest('[data-mg-idx]');
+          if (!btn) return;
+          const idx = Number(btn.dataset.mgIdx);
+          if (idx !== focusIdx) {
+            cellNodes[focusIdx]?.classList.remove('is-focus');
+            focusIdx = idx;
+            cellNodes[focusIdx]?.classList.add('is-focus');
+            renderInspect();
+          }
+        });
+
+        gridEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-mg-idx]');
+          if (!btn) return;
+          cellNodes[focusIdx]?.classList.remove('is-focus');
+          focusIdx = Number(btn.dataset.mgIdx);
+          cellNodes[focusIdx]?.classList.add('is-focus');
+          renderInspect();
+        });
+
+        jumpBtn?.addEventListener('click', () => {
+          const target = 'models/persian_v27.bin';
+          if (modelSelect && Array.from(modelSelect.options).some(o => o.value === target)) {
+            modelSelect.value = target;
+            modelSelect.dispatchEvent(new Event('change'));
+          }
+          document.getElementById('bench')?.scrollIntoView({ behavior: 'smooth' });
+        });
+
+        new MutationObserver(() => renderMaskgit()).observe(
+          document.documentElement,
+          { attributes: true, attributeFilter: ['data-theme'] }
+        );
+
+        renderMaskgit();
+      })();
       crtBezel.classList.toggle('mode13', dispMode === 'mode13');
 
       function initVgaDemoFallback() {

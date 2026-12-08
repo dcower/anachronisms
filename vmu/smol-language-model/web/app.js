@@ -137,6 +137,10 @@ class VMULiveApp {
     this.booted = false;
     this.lastFrameTime = 0;
     this.cycleCarry = 0;
+    this._lastGenStep = -1;
+    this.liveHeadlineTokens = [];
+    this.liveHeadlineText = '';
+    this.liveSubName = 'r/ASKRED';
 
     // DOM references
     this.lcdCanvas = document.getElementById('vmu-lcd-canvas');
@@ -175,7 +179,9 @@ class VMULiveApp {
     this._initLcdCanvas();
     this._bindControls();
     this._renderSampleSeeds();
-    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'));
+    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'), {
+      getLiveHeadline: () => this.getLiveHeadline(),
+    });
     this.codeTour = createVmuCodeTour(document.getElementById('code-tour-root'));
     this._bindArchTabs();
     renderArchitectureDiagram(document.getElementById('arch-diagram-wrap'));
@@ -636,8 +642,44 @@ class VMULiveApp {
     this.iconEls.flash?.classList.toggle('is-lit', icons.flash);
   }
 
+  getLiveHeadline() {
+    const clean = (this.liveHeadlineText || '').replace(/\s+/g, ' ').trim();
+    if (clean.length > 0) {
+      return { text: clean, sub: this.liveSubName || 'r/ASKRED', isLive: true };
+    }
+    const subName = this.liveSubName || 'r/ASKRED';
+    const match = SAMPLE_SEEDS.find((s) => s.sub === subName) || SAMPLE_SEEDS[0];
+    return {
+      text: match.preview.replace(/\s*\/\s*/g, ' ').replace(/\s+/g, ' ').trim(),
+      sub: match.sub,
+      isLive: false,
+    };
+  }
+
   _renderStateStrip() {
     const app = this.emu.readAppState();
+    this.liveSubName = app.subName || 'r/ASKRED';
+    if (app.romStatus === 0) {
+      this._lastGenStep = -1;
+    } else if (app.genStep < this._lastGenStep) {
+      this.liveHeadlineTokens = [];
+      this.liveHeadlineText = '';
+      this._lastGenStep = -1;
+    }
+    if ((app.romStatus === 1 || app.romStatus === 2) && app.genStep > this._lastGenStep) {
+      this._lastGenStep = app.genStep;
+      const tok = app.curTok;
+      if (tok !== undefined && tok >= 2 && tok < this.emu.vocab.length) {
+        if (tok === 2) {
+          this.liveHeadlineTokens.push(' ');
+        } else if (tok === 3) {
+          this.liveHeadlineTokens.push(' ');
+        } else if (tok >= 8) {
+          this.liveHeadlineTokens.push(this.emu.vocab[tok] || '');
+        }
+        this.liveHeadlineText = this.liveHeadlineTokens.join('');
+      }
+    }
     if (this.stateStripEls.sub) this.stateStripEls.sub.textContent = app.subName;
     if (this.stateStripEls.seed) {
       this.stateStripEls.seed.textContent = `0x${app.seed.toString(16).toUpperCase().padStart(4, '0')}`;

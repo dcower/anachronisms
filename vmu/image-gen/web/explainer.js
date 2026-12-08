@@ -600,6 +600,71 @@ export function initVisualExplainer(rootEl) {
         </div>
       </div>
     </article>
+
+    <!-- Lab 04: 256-Token Lossless 4x2 Tile Codebook Explorer -->
+    <article class="vexp-card cb42-card" id="codebook-4x2-explorer" aria-label="Interactive 256-token 4 by 2 tile codebook explorer">
+      <div class="vexp-head">
+        <div>
+          <span class="vexp-num">04 / Lossless 4&times;2 Codebook</span>
+          <h3>Every possible 1-bit 4&times;2 LCD tile (0x00&ndash;0xFF)</h3>
+          <p class="vexp-desc">
+            A 1-bit <code>4&times;2</code> patch has exactly 8 pixels, so all <code>2<sup>8</sup> = 256</code>
+            possible bitmaps form a complete lossless dictionary. Hover or click any tile in the 16&times;16
+            codebook—or any of the 12&times;16 cells on the live Persian cat—to trace every matching cell.
+          </p>
+        </div>
+      </div>
+
+      <div class="cb42-layout">
+        <div class="cb42-left">
+          <div class="cb42-panel-head">
+            <strong>16&times;16 Tile Codebook (256 patterns)</strong>
+            <span class="mono cb42-used-pill" id="cb42-used-pill">— / 256 active in cat</span>
+          </div>
+          <div class="cb42-canvas-frame">
+            <canvas id="cb42-grid-canvas" width="384" height="256"
+                    aria-label="16 by 16 grid of all 256 4 by 2 1-bit pixel patterns"></canvas>
+          </div>
+          <div class="cb42-legend">
+            <span><i class="cb42-swatch is-present"></i>Used in current cat</span>
+            <span><i class="cb42-swatch is-selected"></i>Selected / hovered token</span>
+          </div>
+        </div>
+
+        <div class="cb42-right">
+          <div class="cb42-panel-head">
+            <strong>Live 48&times;32 Cat (12&times;16 cells)</strong>
+            <span class="mono cb42-cell-meta" id="cb42-cell-meta">Hover a cell or token</span>
+          </div>
+          <div class="cb42-canvas-frame cb42-cat-frame">
+            <canvas id="cb42-cat-canvas" width="288" height="192"
+                    aria-label="Live 48 by 32 Persian cat decomposed into 12 by 16 4 by 2 cells"></canvas>
+          </div>
+
+          <div class="cb42-inspector" id="cb42-inspector">
+            <canvas id="cb42-zoom-canvas" width="96" height="56" aria-label="Magnified 4 by 2 tile bitmap"></canvas>
+            <div class="cb42-meta-grid">
+              <div class="cb42-meta-row">
+                <span class="cb42-k">Token ID</span>
+                <strong class="mono" id="cb42-id">0x00 (#0)</strong>
+              </div>
+              <div class="cb42-meta-row">
+                <span class="cb42-k">Bits (Row 0 / 1)</span>
+                <strong class="mono" id="cb42-bits">0000 / 0000</strong>
+              </div>
+              <div class="cb42-meta-row">
+                <span class="cb42-k">Ink Density</span>
+                <strong class="mono" id="cb42-pop">0 / 8 px</strong>
+              </div>
+              <div class="cb42-meta-row">
+                <span class="cb42-k">Cat Usage</span>
+                <strong class="mono" id="cb42-count">0 / 192 cells (0.0%)</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
   `;
 
   const dom = {
@@ -885,6 +950,276 @@ export function initVisualExplainer(rootEl) {
   renderSeamLab();
   renderTernary();
 
+  // ── Lab 04: 256-Token 1-Bit 4×2 Tile Codebook Explorer ──────────────────
+  const cbGridCanvas = rootEl.querySelector('#cb42-grid-canvas');
+  const cbCatCanvas = rootEl.querySelector('#cb42-cat-canvas');
+  const cbZoomCanvas = rootEl.querySelector('#cb42-zoom-canvas');
+  const cbUsedPill = rootEl.querySelector('#cb42-used-pill');
+  const cbCellMeta = rootEl.querySelector('#cb42-cell-meta');
+  const cbIdEl = rootEl.querySelector('#cb42-id');
+  const cbBitsEl = rootEl.querySelector('#cb42-bits');
+  const cbPopEl = rootEl.querySelector('#cb42-pop');
+  const cbCountEl = rootEl.querySelector('#cb42-count');
+
+  const cbState = {
+    pixels: new Uint8Array(48 * 32),
+    cellTokens: new Uint8Array(12 * 16), // 192 cells
+    counts: new Uint16Array(256),
+    uniqueUsed: 0,
+    selectedTok: 0xAA,
+    hoverTok: -1,
+    hoverCell: -1,
+    lastSig: -1,
+    hasLivePixels: false,
+  };
+
+  function recomputeCat4x2() {
+    cbState.counts.fill(0);
+    let unique = 0;
+    const px = cbState.pixels;
+    for (let ty = 0; ty < 16; ty++) {
+      for (let tx = 0; tx < 12; tx++) {
+        let tok = 0;
+        for (let dy = 0; dy < 2; dy++) {
+          const rowOff = (ty * 2 + dy) * 48 + tx * 4;
+          for (let dx = 0; dx < 4; dx++) {
+            tok = (tok << 1) | (px[rowOff + dx] ? 1 : 0);
+          }
+        }
+        cbState.cellTokens[ty * 12 + tx] = tok;
+        if (cbState.counts[tok] === 0) unique++;
+        cbState.counts[tok]++;
+      }
+    }
+    cbState.uniqueUsed = unique;
+    if (cbUsedPill) cbUsedPill.textContent = `${unique} / 256 active in cat`;
+    // If current selectedTok isn't used and we haven't interacted yet, pick the most informative non-zero token
+    if (cbState.counts[cbState.selectedTok] === 0 && unique > 1) {
+      let best = 0;
+      let bestCnt = -1;
+      for (let t = 1; t < 255; t++) {
+        if (cbState.counts[t] > bestCnt) {
+          bestCnt = cbState.counts[t];
+          best = t;
+        }
+      }
+      if (bestCnt > 0) cbState.selectedTok = best;
+    }
+  }
+
+  function seedFallbackCatPixels() {
+    if (cbState.hasLivePixels) return;
+    // Render active pipeline cat into 48×32 pixels using codebook so the explorer is populated immediately
+    const cat = PIPELINE_CATS[st.catIdx] || PIPELINE_CATS[0];
+    const px = cbState.pixels;
+    px.fill(0);
+    for (let p = 0; p < 24; p++) {
+      const bytes = getCodebookTile(cat.tiles[p]);
+      const gx = (p % 6) * 8;
+      const gy = Math.floor(p / 6) * 8;
+      for (let r = 0; r < 8; r++) {
+        const b = bytes[r];
+        for (let c = 0; c < 8; c++) {
+          px[(gy + r) * 48 + (gx + c)] = (b & (0x80 >> c)) ? 1 : 0;
+        }
+      }
+    }
+    recomputeCat4x2();
+  }
+
+  function getActiveTok() {
+    return cbState.hoverTok >= 0 ? cbState.hoverTok : cbState.selectedTok;
+  }
+
+  function renderCodebook4x2() {
+    if (!cbGridCanvas || !cbCatCanvas || !cbZoomCanvas) return;
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const accent = isDark ? '#E5A952' : '#1D4ED8';
+    const activeTok = getActiveTok();
+
+    // 1. Render 16×16 Codebook Grid (384×256 -> each cell 24×16)
+    const gctx = cbGridCanvas.getContext('2d');
+    const cellW = 24;
+    const cellH = 16;
+    gctx.fillStyle = isDark ? '#161614' : '#F2F0EB';
+    gctx.fillRect(0, 0, 384, 256);
+
+    for (let tok = 0; tok < 256; tok++) {
+      const col = tok & 15;
+      const row = tok >> 4;
+      const ox = col * cellW;
+      const oy = row * cellH;
+      const used = cbState.counts[tok] > 0;
+      const isAct = tok === activeTok;
+
+      // Cell backdrop
+      gctx.fillStyle = isAct
+        ? (isDark ? 'rgba(229,169,82,0.28)' : 'rgba(29,78,216,0.18)')
+        : used
+          ? (isDark ? '#262C22' : '#DDE6D5')
+          : (isDark ? '#1B1B19' : '#FAF9F6');
+      gctx.fillRect(ox + 1, oy + 1, cellW - 2, cellH - 2);
+
+      // 4×2 1-bit pattern centered inside cell (each pixel 4×4 -> 16×8)
+      const px0 = ox + 4;
+      const py0 = oy + 4;
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dx = 0; dx < 4; dx++) {
+          const bit = (tok >> (7 - (dy * 4 + dx))) & 1;
+          gctx.fillStyle = bit
+            ? (isAct ? accent : (used ? (isDark ? '#ECEAE4' : '#18261C') : (isDark ? '#6B6860' : '#8A867C')))
+            : (used ? (isDark ? '#1A2018' : '#C6D4BC') : (isDark ? '#242421' : '#ECEAE4'));
+          gctx.fillRect(px0 + dx * 4, py0 + dy * 4, 3, 3);
+        }
+      }
+
+      if (isAct) {
+        gctx.strokeStyle = accent;
+        gctx.lineWidth = 2;
+        gctx.strokeRect(ox + 1, oy + 1, cellW - 2, cellH - 2);
+      }
+    }
+
+    // 2. Render Live 48×32 Cat Tile-Map (288×192 -> 6× pixel scale, 24×12 per 4×2 cell)
+    const cctx = cbCatCanvas.getContext('2d');
+    const s = 6;
+    cctx.fillStyle = '#9EB393';
+    cctx.fillRect(0, 0, 288, 192);
+
+    const px = cbState.pixels;
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 48; x++) {
+        cctx.fillStyle = px[y * 48 + x] ? '#18261C' : '#94A98A';
+        cctx.fillRect(x * s, y * s, s - 1, s - 1);
+      }
+    }
+
+    // Subtle 4×2 grid lines + strong highlight on every matching cell
+    cctx.strokeStyle = 'rgba(24, 38, 28, 0.14)';
+    cctx.lineWidth = 1;
+    for (let tx = 1; tx < 12; tx++) {
+      cctx.beginPath();
+      cctx.moveTo(tx * 24 + 0.5, 0);
+      cctx.lineTo(tx * 24 + 0.5, 192);
+      cctx.stroke();
+    }
+    for (let ty = 1; ty < 16; ty++) {
+      cctx.beginPath();
+      cctx.moveTo(0, ty * 12 + 0.5);
+      cctx.lineTo(288, ty * 12 + 0.5);
+      cctx.stroke();
+    }
+
+    for (let i = 0; i < 192; i++) {
+      if (cbState.cellTokens[i] === activeTok) {
+        const tx = i % 12;
+        const ty = Math.floor(i / 12);
+        cctx.fillStyle = isDark ? 'rgba(229, 169, 82, 0.34)' : 'rgba(29, 78, 216, 0.28)';
+        cctx.fillRect(tx * 24, ty * 12, 24, 12);
+        cctx.strokeStyle = accent;
+        cctx.lineWidth = i === cbState.hoverCell ? 2.5 : 1.5;
+        cctx.strokeRect(tx * 24 + 1, ty * 12 + 1, 22, 10);
+      }
+    }
+
+    // 3. Render Magnified 4×2 Bitmap (96×56)
+    const zctx = cbZoomCanvas.getContext('2d');
+    zctx.fillStyle = '#9EB393';
+    zctx.fillRect(0, 0, 96, 56);
+    let pop = 0;
+    for (let dy = 0; dy < 2; dy++) {
+      for (let dx = 0; dx < 4; dx++) {
+        const bit = (activeTok >> (7 - (dy * 4 + dx))) & 1;
+        if (bit) pop++;
+        zctx.fillStyle = bit ? '#18261C' : '#90A686';
+        zctx.fillRect(6 + dx * 22, 6 + dy * 22, 19, 19);
+      }
+    }
+
+    // 4. Update Inspector Metadata
+    const bin = activeTok.toString(2).padStart(8, '0');
+    const cnt = cbState.counts[activeTok];
+    const pct = ((cnt / 192) * 100).toFixed(1);
+    if (cbIdEl) cbIdEl.textContent = `${hex2(activeTok)} (#${activeTok})`;
+    if (cbBitsEl) cbBitsEl.textContent = `${bin.slice(0, 4)} / ${bin.slice(4)}`;
+    if (cbPopEl) cbPopEl.textContent = `${pop} / 8 px`;
+    if (cbCountEl) cbCountEl.textContent = `${cnt} / 192 cells (${pct}%)`;
+    if (cbCellMeta) {
+      if (cbState.hoverCell >= 0) {
+        const cx = cbState.hoverCell % 12;
+        const cy = Math.floor(cbState.hoverCell / 12);
+        cbCellMeta.textContent = `Cell (${cx}, ${cy}) → ${hex2(activeTok)}`;
+      } else {
+        cbCellMeta.textContent = `${cnt} matching cell${cnt === 1 ? '' : 's'} highlighted`;
+      }
+    }
+  }
+
+  function gridEventToTok(e) {
+    const rect = cbGridCanvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 384;
+    const y = ((e.clientY - rect.top) / rect.height) * 256;
+    const col = Math.max(0, Math.min(15, Math.floor(x / 24)));
+    const row = Math.max(0, Math.min(15, Math.floor(y / 16)));
+    return (row << 4) | col;
+  }
+
+  function catEventToCell(e) {
+    const rect = cbCatCanvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 288;
+    const y = ((e.clientY - rect.top) / rect.height) * 192;
+    const tx = Math.max(0, Math.min(11, Math.floor(x / 24)));
+    const ty = Math.max(0, Math.min(15, Math.floor(y / 12)));
+    return ty * 12 + tx;
+  }
+
+  cbGridCanvas?.addEventListener('pointermove', (e) => {
+    const tok = gridEventToTok(e);
+    if (tok !== cbState.hoverTok) {
+      cbState.hoverTok = tok;
+      cbState.hoverCell = -1;
+      renderCodebook4x2();
+    }
+  });
+  cbGridCanvas?.addEventListener('pointerleave', () => {
+    cbState.hoverTok = -1;
+    renderCodebook4x2();
+  });
+  cbGridCanvas?.addEventListener('click', (e) => {
+    cbState.selectedTok = gridEventToTok(e);
+    cbState.hoverTok = cbState.selectedTok;
+    cbState.hoverCell = -1;
+    renderCodebook4x2();
+  });
+
+  cbCatCanvas?.addEventListener('pointermove', (e) => {
+    const cell = catEventToCell(e);
+    if (cell !== cbState.hoverCell) {
+      cbState.hoverCell = cell;
+      cbState.hoverTok = cbState.cellTokens[cell];
+      renderCodebook4x2();
+    }
+  });
+  cbCatCanvas?.addEventListener('pointerleave', () => {
+    cbState.hoverCell = -1;
+    cbState.hoverTok = -1;
+    renderCodebook4x2();
+  });
+  cbCatCanvas?.addEventListener('click', (e) => {
+    const cell = catEventToCell(e);
+    cbState.hoverCell = cell;
+    cbState.selectedTok = cbState.cellTokens[cell];
+    cbState.hoverTok = cbState.selectedTok;
+    renderCodebook4x2();
+  });
+
+  // Re-render on theme toggle so canvas colors stay crisp
+  const cbThemeObs = new MutationObserver(() => renderCodebook4x2());
+  cbThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  seedFallbackCatPixels();
+  renderCodebook4x2();
+
   return {
     attachRom(romBytes, meta) {
       if (!romBytes || !meta) return;
@@ -897,6 +1232,21 @@ export function initVisualExplainer(rootEl) {
       st.posLut = Int8Array.from(romBytes.subarray(base + meta.offPos, base + meta.offPos + 16), toI8);
       st.posPackedOff = base + meta.offPos + 16;
       renderPipeline();
+      seedFallbackCatPixels();
+      renderCodebook4x2();
+    },
+    updateLiveCatPixels(lcdPixels) {
+      if (!lcdPixels || lcdPixels.length < 48 * 32) return;
+      let sig = 0;
+      for (let i = 0; i < 48 * 32; i++) {
+        sig = ((sig * 31) + (lcdPixels[i] ? 1 : 0)) | 0;
+      }
+      if (sig === cbState.lastSig) return;
+      cbState.lastSig = sig;
+      cbState.hasLivePixels = true;
+      cbState.pixels.set(lcdPixels.subarray(0, 48 * 32));
+      recomputeCat4x2();
+      renderCodebook4x2();
     },
   };
 }

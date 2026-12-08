@@ -10,6 +10,11 @@ import {
   CHORD_NAMES,
   ARP_NAMES,
   ARP_FEELS,
+  DYN_NAMES,
+  AI_TIMBRE_NAMES,
+  AI_VOICE_ROLE_NAMES,
+  DRUM_NAMES,
+  EXPR_NAMES,
   STYLE_INFO,
   AI_TIMBRE_META,
   MIDI_BASE,
@@ -608,6 +613,138 @@ export function createMusicExplainer(model, synth) {
 
   renderHarmonyMatrix();
 
+  // ---- 5. Compact 30-Slot Masked-Vocab Bar Map ----
+  const slotGridEl = document.getElementById("slotmap-grid");
+  const slotDetailEl = document.getElementById("slotmap-detail");
+  const slotBadgeEl = document.getElementById("slotmap-bar-badge");
+
+  const SLOT_META = [
+    { idx: 0,  short: "CHD 1",  role: "Chord (Beats 1–2)",   cls: "chord", lo: 0,  hi: 15 },
+    { idx: 1,  short: "CHD 2",  role: "Chord (Beats 3–4)",   cls: "chord", lo: 0,  hi: 15 },
+    { idx: 2,  short: "ARP",    role: "Arpeggio Pattern",    cls: "arp",   lo: 16, hi: 23 },
+    { idx: 3,  short: "DYN",    role: "Bar Dynamics",        cls: "dyn",   lo: 24, hi: 27 },
+    { idx: 4,  short: "VOWEL",  role: "AI BRR Vowel Timbre", cls: "vowel", lo: 28, hi: 35 },
+    { idx: 5,  short: "CHOIR",  role: "AI Choir Voice Role", cls: "choir", lo: 36, hi: 39 },
+    { idx: 6,  short: "DRM 1",  role: "Drums (Beat 1)",      cls: "drum",  lo: 40, hi: 47 },
+    { idx: 7,  short: "DRM 2",  role: "Drums (Beat 2)",      cls: "drum",  lo: 40, hi: 47 },
+    { idx: 8,  short: "DRM 3",  role: "Drums (Beat 3)",      cls: "drum",  lo: 40, hi: 47 },
+    { idx: 9,  short: "DRM 4",  role: "Drums (Beat 4)",      cls: "drum",  lo: 40, hi: 47 },
+    ...Array.from({ length: 8 }, (_, s) => ({
+      idx: 10 + s, short: `BAS ${s + 1}`, role: `Bass (8th Step ${s + 1})`, cls: "bass", lo: 48, hi: 63,
+    })),
+    ...Array.from({ length: 8 }, (_, s) => ({
+      idx: 18 + s, short: `LD ${s + 1}`, role: `Lead (8th Step ${s + 1})`, cls: "lead", lo: 64, hi: 91,
+    })),
+    ...Array.from({ length: 4 }, (_, b) => ({
+      idx: 26 + b, short: `EXP ${b + 1}`, role: `16th-Note Expr (Beat ${b + 1})`, cls: "expr", lo: 92, hi: 95,
+    })),
+  ];
+
+  let activeBarData = null;
+  let selectedSlot = 4; // Default to Slot 4 (AI BRR Vowel) for immediate insight
+
+  function decodeSlotToken(slotIdx, tok) {
+    if (tok === undefined || tok === null) return "—";
+    if (slotIdx <= 1) return CHORD_NAMES[(tok - 0) & 15] || `#${tok}`;
+    if (slotIdx === 2) return ARP_NAMES[(tok - 16) & 7] || `#${tok}`;
+    if (slotIdx === 3) return DYN_NAMES[(tok - 24) & 3] || `#${tok}`;
+    if (slotIdx === 4) return AI_TIMBRE_NAMES[(tok - 28) & 7] || `#${tok}`;
+    if (slotIdx === 5) return AI_VOICE_ROLE_NAMES[(tok - 36) & 3] || `#${tok}`;
+    if (slotIdx <= 9) return DRUM_NAMES[(tok - 40) & 7] || `#${tok}`;
+    if (slotIdx <= 17) {
+      if (tok === 48) return "Rest";
+      if (tok === 49) return "Hold";
+      return midiToName(36 + (tok - 50));
+    }
+    if (slotIdx <= 25) {
+      if (tok === 64) return "Rest";
+      if (tok === 65) return "Hold";
+      return midiToName(60 + (tok - 66));
+    }
+    return EXPR_NAMES[(tok - 92) & 3] || `#${tok}`;
+  }
+
+  function renderSlotDetail() {
+    if (!slotDetailEl) return;
+    const meta = SLOT_META[selectedSlot] || SLOT_META[0];
+    const bounds = (model.slotBounds && model.slotBounds[meta.idx]) || [meta.lo, meta.hi];
+    const lo = bounds[0];
+    const hi = bounds[1];
+    const width = hi - lo + 1;
+    const savedPct = Math.round(((96 - width) / 96) * 100);
+    const tok = activeBarData?.tokens ? activeBarData.tokens[meta.idx] : null;
+    const decoded = tok !== null ? decodeSlotToken(meta.idx, tok) : "—";
+    const pctLeft = ((lo / 96) * 100).toFixed(2);
+    const pctWidth = ((width / 96) * 100).toFixed(2);
+    const pctTok = tok !== null ? (((tok + 0.5) / 96) * 100).toFixed(2) : null;
+
+    slotDetailEl.innerHTML = `
+      <div class="smd-top">
+        <div class="smd-kv"><span>Slot</span><strong class="mono">#${String(meta.idx).padStart(2, "0")} &middot; ${meta.role}</strong></div>
+        <div class="smd-kv"><span>Chosen Token</span><strong class="mono">${tok !== null ? `#${tok} (${decoded})` : "—"}</strong></div>
+        <div class="smd-kv"><span>LM_HEAD Slice</span><strong class="mono">[${lo}..${hi}] (${width}/96 rows &middot; ${savedPct}% skipped)</strong></div>
+      </div>
+      <div class="smd-mask-bar" aria-label="Active LM_HEAD token slice within 96-token vocabulary">
+        <span class="smd-axis mono">0</span>
+        <div class="smd-track">
+          <div class="smd-slice is-${meta.cls}" style="left:${pctLeft}%;width:${pctWidth}%;"></div>
+          ${pctTok !== null ? `<div class="smd-pin" style="left:${pctTok}%;" title="Chosen token #${tok}"></div>` : ""}
+        </div>
+        <span class="smd-axis mono">95</span>
+      </div>
+    `;
+  }
+
+  function renderSlotMap() {
+    if (!slotGridEl) return;
+    const toks = activeBarData?.tokens || null;
+    if (slotBadgeEl && activeBarData) {
+      const styleName = STYLE_INFO[activeBarData.styleId]?.name || "Symphony";
+      slotBadgeEl.textContent = `Bar ${String((activeBarData.barIndex || 0) + 1).padStart(3, "0")} · ${styleName} (${activeBarData.sectionShort || "A"})`;
+    }
+
+    slotGridEl.innerHTML = SLOT_META.map((m) => {
+      const tok = toks ? toks[m.idx] : null;
+      const val = tok !== null ? decodeSlotToken(m.idx, tok) : "—";
+      const isSel = m.idx === selectedSlot;
+      return `
+        <button type="button" class="sm-cell is-${m.cls}${isSel ? " is-selected" : ""}" data-slot-idx="${m.idx}"
+                title="Slot ${m.idx}: ${m.role} · Slice [${m.lo}..${m.hi}]">
+          <span class="sm-top"><em>${String(m.idx).padStart(2, "0")}</em><span>${m.short}</span></span>
+          <strong class="sm-val">${val}</strong>
+          <span class="sm-id">${tok !== null ? `#${tok}` : `[${m.lo}..${m.hi}]`}</span>
+        </button>
+      `;
+    }).join("");
+
+    renderSlotDetail();
+  }
+
+  slotGridEl?.addEventListener("pointerover", (e) => {
+    const btn = e.target.closest("[data-slot-idx]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.slotIdx);
+    if (idx !== selectedSlot) {
+      selectedSlot = idx;
+      slotGridEl.querySelectorAll("[data-slot-idx]").forEach((b) => {
+        b.classList.toggle("is-selected", Number(b.dataset.slotIdx) === selectedSlot);
+      });
+      renderSlotDetail();
+    }
+  });
+
+  slotGridEl?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-slot-idx]");
+    if (!btn) return;
+    selectedSlot = Number(btn.dataset.slotIdx);
+    slotGridEl.querySelectorAll("[data-slot-idx]").forEach((b) => {
+      b.classList.toggle("is-selected", Number(b.dataset.slotIdx) === selectedSlot);
+    });
+    renderSlotDetail();
+  });
+
+  renderSlotMap();
+
   window.addEventListener("anach-theme-change", () => {
     drawTimeline(0);
     renderBrrLab();
@@ -621,6 +758,11 @@ export function createMusicExplainer(model, synth) {
     },
     setActiveStyle(styleId) {
       selStyleForPreview = styleId;
+    },
+    setActiveBar(bar) {
+      if (!bar) return;
+      activeBarData = bar;
+      renderSlotMap();
     },
     updateHiddenState,
     redraw() {

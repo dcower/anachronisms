@@ -638,6 +638,35 @@
               </div>
             </div>
           </div>
+
+          <!-- Interactive 40-Token -> Raw SuperFX GSU-2 Silicon Table -->
+          <div class="jit-macro-card" id="jit-macro-table-card" aria-label="40-token to raw SuperFX GSU-2 opcode macro table">
+            <div class="jit-macro-head">
+              <div>
+                <span class="explainer-kicker">40-Token Vocabulary &rarr; Raw GSU-2 Silicon</span>
+                <h3>Every AI Token Maps Directly to 1&ndash;6 Opcode Bytes</h3>
+                <p class="jit-macro-sub">
+                  The MinGRU outputs one of 40 token IDs (<code>0&ndash;39</code>). A fixed <code>EMIT_TBL</code> in Bank <code>$41</code>
+                  copies each token&rsquo;s raw 1993 SuperFX GSU-2 machine-code bytes straight into executable Cart SRAM&mdash;no bytecode
+                  interpreter and no invalid opcodes possible.
+                </p>
+              </div>
+              <div class="jit-macro-active-badge mono" id="jit-macro-used-summary">— / 40 used in active shader</div>
+            </div>
+
+            <div class="jit-macro-filters" id="jit-macro-filters" role="group" aria-label="Filter 40-token GSU-2 macro table">
+              <button type="button" class="jit-fchip is-active" data-macro-filter="all">All 40</button>
+              <button type="button" class="jit-fchip" data-macro-filter="used">Used in Current Shader</button>
+              <button type="button" class="jit-fchip" data-macro-filter="move">Move (Load / Temp)</button>
+              <button type="button" class="jit-fchip" data-macro-filter="alu">ALU &amp; Shift</button>
+              <button type="button" class="jit-fchip" data-macro-filter="lut">ROM LUT</button>
+            </div>
+
+            <div class="jit-macro-split">
+              <div class="jit-macro-grid" id="jit-macro-grid"></div>
+              <aside class="jit-macro-detail" id="jit-macro-detail" aria-live="polite"></aside>
+            </div>
+          </div>
         </div>
 
         <!-- TAB 2: Inside the Assembly -->

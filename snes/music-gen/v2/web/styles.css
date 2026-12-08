@@ -2860,3 +2860,254 @@ code,
 [data-theme="light"] .ct-brace-stroke {
   stroke: #b45309;
 }
+
+
+/* ── 30-Slot Masked-Vocab Bar Map ───────────────────────────────────────── */
+.slotmap-card {
+  margin-top: 1.25rem;
+  padding: 1.1rem 1.2rem;
+  background: var(--bg-card, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.slotmap-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.slotmap-head h3 {
+  margin: 0.15rem 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.slotmap-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary, var(--ink-2));
+  max-width: 72ch;
+  line-height: 1.48;
+}
+
+.slotmap-bar-badge {
+  font-size: 0.74rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-strong, var(--border));
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.slotmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  margin-bottom: 0.75rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.7rem;
+  color: var(--text-secondary, var(--ink-2));
+}
+
+.sm-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.sm-dot.is-chord, .smd-slice.is-chord { background: #1D4ED8; }
+.sm-dot.is-arp,   .smd-slice.is-arp   { background: #0369A1; }
+.sm-dot.is-dyn,   .smd-slice.is-dyn   { background: #64748B; }
+.sm-dot.is-vowel, .smd-slice.is-vowel { background: #A21CAF; }
+.sm-dot.is-choir, .smd-slice.is-choir { background: #7C3AED; }
+.sm-dot.is-drum,  .smd-slice.is-drum  { background: #BE123C; }
+.sm-dot.is-bass,  .smd-slice.is-bass  { background: #0F766E; }
+.sm-dot.is-lead,  .smd-slice.is-lead  { background: #B45309; }
+.sm-dot.is-expr,  .smd-slice.is-expr  { background: #4F46E5; }
+
+[data-theme="dark"] .sm-dot.is-chord, [data-theme="dark"] .smd-slice.is-chord { background: #60A5FA; }
+[data-theme="dark"] .sm-dot.is-arp,   [data-theme="dark"] .smd-slice.is-arp   { background: #38BDF8; }
+[data-theme="dark"] .sm-dot.is-dyn,   [data-theme="dark"] .smd-slice.is-dyn   { background: #94A3B8; }
+[data-theme="dark"] .sm-dot.is-vowel, [data-theme="dark"] .smd-slice.is-vowel { background: #E879F9; }
+[data-theme="dark"] .sm-dot.is-choir, [data-theme="dark"] .smd-slice.is-choir { background: #A78BFA; }
+[data-theme="dark"] .sm-dot.is-drum,  [data-theme="dark"] .smd-slice.is-drum  { background: #FB7185; }
+[data-theme="dark"] .sm-dot.is-bass,  [data-theme="dark"] .smd-slice.is-bass  { background: #34D399; }
+[data-theme="dark"] .sm-dot.is-lead,  [data-theme="dark"] .smd-slice.is-lead  { background: #E5A952; }
+[data-theme="dark"] .sm-dot.is-expr,  [data-theme="dark"] .smd-slice.is-expr  { background: #818CF8; }
+
+.slotmap-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.34rem;
+}
+
+.sm-cell {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  padding: 0.34rem 0.4rem;
+  text-align: left;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-top-width: 3px;
+  border-radius: 4px;
+  font-family: var(--font-mono, monospace);
+  color: var(--text);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.sm-cell.is-chord { border-top-color: #1D4ED8; }
+.sm-cell.is-arp   { border-top-color: #0369A1; }
+.sm-cell.is-dyn   { border-top-color: #64748B; }
+.sm-cell.is-vowel { border-top-color: #A21CAF; }
+.sm-cell.is-choir { border-top-color: #7C3AED; }
+.sm-cell.is-drum  { border-top-color: #BE123C; }
+.sm-cell.is-bass  { border-top-color: #0F766E; }
+.sm-cell.is-lead  { border-top-color: #B45309; }
+.sm-cell.is-expr  { border-top-color: #4F46E5; }
+
+[data-theme="dark"] .sm-cell.is-chord { border-top-color: #60A5FA; }
+[data-theme="dark"] .sm-cell.is-arp   { border-top-color: #38BDF8; }
+[data-theme="dark"] .sm-cell.is-dyn   { border-top-color: #94A3B8; }
+[data-theme="dark"] .sm-cell.is-vowel { border-top-color: #E879F9; }
+[data-theme="dark"] .sm-cell.is-choir { border-top-color: #A78BFA; }
+[data-theme="dark"] .sm-cell.is-drum  { border-top-color: #FB7185; }
+[data-theme="dark"] .sm-cell.is-bass  { border-top-color: #34D399; }
+[data-theme="dark"] .sm-cell.is-lead  { border-top-color: #E5A952; }
+[data-theme="dark"] .sm-cell.is-expr  { border-top-color: #818CF8; }
+
+.sm-cell.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.sm-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.2rem;
+  font-size: 0.6rem;
+  color: var(--text-dim);
+}
+
+.sm-top em {
+  font-style: normal;
+  opacity: 0.78;
+}
+
+.sm-val {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sm-id {
+  font-size: 0.62rem;
+  color: var(--text-dim);
+}
+
+.slotmap-detail {
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.smd-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.smd-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.smd-kv span {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.smd-kv strong {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.smd-mask-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.smd-axis {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+}
+
+.smd-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--bg-card, var(--surface));
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.smd-slice {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.55;
+}
+
+.smd-pin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  transform: translateX(-1.5px);
+  background: var(--text);
+}
+
+@media (max-width: 960px) {
+  .slotmap-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .slotmap-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .slotmap-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
