@@ -1,8 +1,8 @@
 # Anachronistic Computing
 
-**Live Gallery:** [dcower.com/anachronisms](https://dcower.com/anachronisms/)
+**Modern ML on hardware from a distant era.** 100% artisanal AI slop.
 
-Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony & music, pixel diffusion, and self-executing code synthesizers natively on 1991 Intel 80386 MS-DOS, 1993 Super Nintendo (SNES + SuperFX GSU-2) cartridges, and 1998 Sega Dreamcast VMU binaries—all using pure integer arithmetic, real hardware captures, and bootable binaries / ROMs.
+**Live Gallery:** [dcower.com/anachronisms](https://dcower.com/anachronisms/)
 
 ## Exhibits
 
