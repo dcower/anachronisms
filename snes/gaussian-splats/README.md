@@ -91,6 +91,9 @@ uv run --with pillow --with numpy snes-superfx-3dgs/rom/verify_rom.py
 
 # Re-record bsnes GIFs into snes-superfx-3dgs/rom/out/gifs/
 uv run --with pillow --with numpy snes-superfx-3dgs/rom/make_gifs.py
+
+# Or rebuild all ROMs, verify, and re-record all GIFs + VFX media in one command
+uv run --with pillow --with numpy snes-superfx-3dgs/rom/refresh_artifacts.py
 ```
 
 
