@@ -19,14 +19,18 @@
   <script>
     (function () {
       var s = null;
-      try { s = localStorage.getItem('anach-theme'); } catch (e) {}
+      try { s = (localStorage.getItem('theme') || localStorage.getItem('anach-theme')); } catch (e) {}
       var t = (s === 'light' || s === 'dark')
         ? s
         : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       document.documentElement.dataset.theme = t;
     })();
   </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./web/styles.css" />
+  <link rel="stylesheet" href="../../../shared/editorial.css" />
 </head>
 <body>
   <header class="topbar">
@@ -716,7 +720,7 @@
       function applyTheme(theme, persist) {
         document.documentElement.dataset.theme = theme;
         if (persist) {
-          try { localStorage.setItem('anach-theme', theme); } catch (e) {}
+          try { localStorage.setItem('theme', theme); localStorage.setItem('anach-theme', theme); } catch (e) {}
         }
         syncLabel(theme);
         window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme: theme } }));
@@ -731,7 +735,7 @@
       if (mq && mq.addEventListener) {
         mq.addEventListener('change', function (e) {
           var stored = null;
-          try { stored = localStorage.getItem('anach-theme'); } catch (err) {}
+          try { stored = (localStorage.getItem('theme') || localStorage.getItem('anach-theme')); } catch (err) {}
           if (stored !== 'light' && stored !== 'dark') {
             applyTheme(e.matches ? 'dark' : 'light', false);
           }

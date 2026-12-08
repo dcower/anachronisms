@@ -1,0 +1,496 @@
+/* ==========================================================================
+   Anachronistic Computing — Unified Technical Editorial Theme Override
+   Matches dcower.com (Newsreader + IBM Plex Sans + IBM Plex Mono)
+   Loaded AFTER each exhibit's web/styles.css across all 17 exhibits.
+   Preserves hardware decks (.snes-pad, .face-diamond, .dpad, .vmu-shell)
+   and all <canvas> viewports untouched.
+   ========================================================================== */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core dcower.com Light Mode palette (warm editorial paper) */
+  --bg: #faf9f6;
+  --bg-subtle: #f2f0eb;
+  --bg-elev: #f2f0eb;
+  --bg-panel: #ffffff;
+  --bg-panel-hover: #f2f0eb;
+  --bg-card: #ffffff;
+  --bg-inset: #f2f0eb;
+  --surface: #ffffff;
+  --surface-alt: #f2f0eb;
+  --surface-2: #f2f0eb;
+  --panel: #ffffff;
+  --panel-2: #f2f0eb;
+
+  --text: #161614;
+  --text-secondary: #4a4843;
+  --text-muted: #4a4843;
+  --text-dim: #75726b;
+  --ink: #161614;
+  --ink-2: #4a4843;
+  --ink-muted: #75726b;
+
+  --border: #e4e1d9;
+  --border-strong: #cfc9bc;
+
+  --accent: #1d4ed8;
+  --accent-hover: #1e3a8a;
+  --accent-soft: rgba(29, 78, 216, 0.10);
+
+  /* Map SNES --gold accent to high-contrast editorial cobalt on paper */
+  --gold: #1d4ed8;
+  --gold-soft: rgba(29, 78, 216, 0.09);
+  --gold-line: rgba(29, 78, 216, 0.34);
+
+  --tag-bg: #efede7;
+  --tag-text: #4a4843;
+
+  /* SVG / diagram tokens (Light) */
+  --svg-bg: #faf9f6;
+  --svg-panel: #ffffff;
+  --svg-card: #f2f0eb;
+  --svg-card-bg: #ffffff;
+  --svg-border: #cfc9bc;
+  --svg-border-soft: #e4e1d9;
+  --svg-text: #161614;
+  --svg-text-sub: #4a4843;
+  --svg-text-muted: #75726b;
+  --svg-text-dim: #75726b;
+  --svg-grid: #e4e1d9;
+  --svg-grid-faint: #efede7;
+  --svg-grid-sub: #efede7;
+  --svg-gold-stroke: rgba(29, 78, 216, 0.55);
+  --svg-gold-stroke-soft: rgba(29, 78, 216, 0.28);
+  --svg-gold-stroke-strong: rgba(29, 78, 216, 0.78);
+  --svg-rom-bg: #f2f0eb;
+  --svg-rom-kernel: #161614;
+  --svg-rom-free: #e4e1d9;
+
+  /* Typography */
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
+
+  /* Geometry & shadows */
+  --radius: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --shadow-subtle: 0 1px 2px rgba(22, 22, 20, 0.05);
+  --shadow-sm: 0 1px 2px rgba(22, 22, 20, 0.05);
+  --shadow-md: 0 6px 18px rgba(22, 22, 20, 0.07);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core dcower.com Dark Mode palette (warm charcoal & amber) */
+  --bg: #121211;
+  --bg-subtle: #1b1b19;
+  --bg-elev: #1b1b19;
+  --bg-panel: #1b1b19;
+  --bg-panel-hover: #242421;
+  --bg-card: #1b1b19;
+  --bg-inset: #161614;
+  --surface: #1b1b19;
+  --surface-alt: #161614;
+  --surface-2: #242421;
+  --panel: #1b1b19;
+  --panel-2: #242421;
+
+  --text: #eceae4;
+  --text-secondary: #b9b5ab;
+  --text-muted: #b9b5ab;
+  --text-dim: #8a867c;
+  --ink: #eceae4;
+  --ink-2: #b9b5ab;
+  --ink-muted: #8a867c;
+
+  --border: #292825;
+  --border-strong: #3d3b36;
+
+  --accent: #e5a952;
+  --accent-hover: #f3c47a;
+  --accent-soft: rgba(229, 169, 82, 0.14);
+
+  --gold: #e5a952;
+  --gold-soft: rgba(229, 169, 82, 0.13);
+  --gold-line: rgba(229, 169, 82, 0.40);
+
+  --tag-bg: #1e1e1c;
+  --tag-text: #a9a59b;
+
+  /* SVG / diagram tokens (Dark) */
+  --svg-bg: #121211;
+  --svg-panel: #1b1b19;
+  --svg-card: #22221f;
+  --svg-card-bg: #1b1b19;
+  --svg-border: #3d3b36;
+  --svg-border-soft: #292825;
+  --svg-text: #eceae4;
+  --svg-text-sub: #b9b5ab;
+  --svg-text-muted: #8a867c;
+  --svg-text-dim: #8a867c;
+  --svg-grid: #292825;
+  --svg-grid-faint: #1e1e1c;
+  --svg-grid-sub: #1e1e1c;
+  --svg-gold-stroke: rgba(229, 169, 82, 0.50);
+  --svg-gold-stroke-soft: rgba(229, 169, 82, 0.28);
+  --svg-gold-stroke-strong: rgba(229, 169, 82, 0.72);
+  --svg-rom-bg: #161614;
+  --svg-rom-kernel: #eceae4;
+  --svg-rom-free: #292825;
+
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+/* ── Flat Warm Editorial Page Background (no cold blue radial gradients) ─── */
+html,
+body,
+[data-theme="light"] body,
+[data-theme="dark"] body {
+  background: var(--bg);
+  background-image: none;
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* ── Editorial Typography ────────────────────────────────────────────────── */
+h1,
+h2,
+h3,
+.hero h1,
+.hero-intro h1,
+.hero-title,
+.section-title,
+.section-head h2,
+.section-header h2,
+.section-heading h2 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+[data-theme="light"] code {
+  background: var(--tag-bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] code {
+  background: var(--tag-bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+/* ── Unified Topbar / Site Header (matches dcower.com 3.75rem hairline) ──── */
+.topbar,
+.site-header,
+[data-theme="light"] .topbar,
+[data-theme="dark"] .topbar,
+[data-theme="light"] .site-header,
+[data-theme="dark"] .site-header {
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner,
+.site-header .header-inner {
+  height: 3.75rem;
+}
+
+.topbar .brand,
+.site-header .brand,
+.brand-name {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.topbar .brand:hover,
+.site-header .brand:hover {
+  color: var(--accent);
+}
+
+.topbar .brand-mark,
+[data-theme="light"] .topbar .brand-mark,
+[data-theme="dark"] .topbar .brand-mark {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
+}
+
+.site-header .brand-sub {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  border-left-color: var(--border-strong);
+}
+
+.nav-links a {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-dim);
+  border-radius: 4px;
+}
+
+.nav-links a:hover,
+[data-theme="light"] .nav-links a:hover,
+[data-theme="dark"] .nav-links a:hover {
+  color: var(--text);
+  background: var(--bg-subtle);
+}
+
+.pill-link,
+.nav-pill,
+[data-theme="light"] .pill-link,
+[data-theme="dark"] .pill-link,
+[data-theme="light"] .nav-pill,
+[data-theme="dark"] .nav-pill {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 400;
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.pill-link:hover,
+.nav-pill:hover,
+[data-theme="light"] .pill-link:hover,
+[data-theme="dark"] .pill-link:hover,
+[data-theme="light"] .nav-pill:hover,
+[data-theme="dark"] .nav-pill:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+/* Square 2rem x 2rem dcower.com theme toggle button */
+.theme-toggle,
+[data-theme="light"] .theme-toggle,
+[data-theme="dark"] .theme-toggle {
+  appearance: none;
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.theme-toggle:hover,
+[data-theme="light"] .theme-toggle:hover,
+[data-theme="dark"] .theme-toggle:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.theme-toggle svg,
+.theme-toggle .theme-ico {
+  width: 15px;
+  height: 15px;
+}
+
+.theme-toggle .theme-toggle-label {
+  display: none;
+}
+
+/* ── Cards, Panels, Interactive Explainers, Code Tours ───────────────────── */
+.card,
+.panel,
+.explainer-card,
+.code-tour,
+.rom-card,
+.sfx-vs-card,
+.arch-figure,
+.ablation-panel,
+.ct-visual-card,
+.seed-card,
+.x-ray-panel,
+.ram-panel,
+.vexp-card,
+.e2e-card {
+  border-radius: var(--radius-md);
+  border-color: var(--border);
+}
+
+[data-theme="light"] .card,
+[data-theme="light"] .panel,
+[data-theme="light"] .explainer-card,
+[data-theme="light"] .rom-card,
+[data-theme="light"] .sfx-vs-card,
+[data-theme="light"] .arch-figure,
+[data-theme="light"] .ablation-panel,
+[data-theme="light"] .ct-visual-card {
+  background: var(--bg-panel);
+  border-color: var(--border);
+  box-shadow: var(--shadow-subtle);
+}
+
+[data-theme="dark"] .card,
+[data-theme="dark"] .panel,
+[data-theme="dark"] .explainer-card,
+[data-theme="dark"] .rom-card,
+[data-theme="dark"] .sfx-vs-card,
+[data-theme="dark"] .arch-figure,
+[data-theme="dark"] .ablation-panel,
+[data-theme="dark"] .ct-visual-card {
+  background: var(--bg-panel);
+  border-color: var(--border);
+  box-shadow: var(--shadow-subtle);
+}
+
+/* Editorial buttons, pills, segmented controls */
+.seg-group,
+.segmented {
+  border-radius: var(--radius);
+  border-color: var(--border);
+  background: var(--bg-subtle);
+}
+
+.seg-btn,
+.arch-tab,
+.pill,
+.btn,
+.btn-dl {
+  font-family: var(--font-mono);
+  border-radius: var(--radius);
+}
+
+[data-theme="light"] .btn-primary,
+[data-theme="light"] .btn-dl.is-primary,
+[data-theme="light"] .play-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+[data-theme="light"] .btn-primary:hover,
+[data-theme="light"] .btn-dl.is-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .btn-dl.is-primary,
+[data-theme="dark"] .play-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121211;
+}
+
+[data-theme="dark"] .btn-primary:hover,
+[data-theme="dark"] .btn-dl.is-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #121211;
+}
+
+/* ── Unified Editorial Footer ────────────────────────────────────────────── */
+.footer,
+.site-footer,
+[data-theme="light"] .footer,
+[data-theme="dark"] .footer,
+[data-theme="light"] .site-footer,
+[data-theme="dark"] .site-footer {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+.footer a,
+.site-footer a {
+  color: var(--text-muted);
+}
+
+.footer a:hover,
+.site-footer a:hover {
+  color: var(--accent);
+}
+
+/* ── Mobile Topbar Safety (360px+ zero-overflow guarantee) ───────────────── */
+@media (max-width: 640px) {
+  .topbar-inner {
+    gap: 0.5rem;
+  }
+
+  .topbar .brand {
+    font-size: 0.94rem;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .topbar .nav-ext {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .topbar .pill-link {
+    font-size: 0.68rem;
+    padding: 4px 7px;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar .brand {
+    font-size: 0.86rem;
+  }
+
+  .topbar .nav-ext .pill-link:not(:last-of-type) {
+    display: none;
+  }
+
+  .topbar .pill-link {
+    font-size: 0.66rem;
+    padding: 4px 7px;
+  }
+
+  .segmented {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}

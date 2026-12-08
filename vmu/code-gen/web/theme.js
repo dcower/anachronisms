@@ -1,16 +1,18 @@
 // Synced from shared/theme.js — edit there and run: uv run shared/sync.py
 /**
  * Canonical Light/Dark theme helper for Anachronistic Computing web pages
- * (VMU, SNES, and Hub).
+ * (VMU, SNES, and Hub) — unified with dcower.com via `localStorage['theme']`.
  *
- * - Persists explicit user choice under `localStorage['anach-theme']` (`'dark' | 'light'`).
+ * - Reads `localStorage['theme']` first, falling back to legacy `localStorage['anach-theme']`.
+ * - Persists explicit user choice to both `localStorage['theme']` and `localStorage['anach-theme']`.
  * - Defaults to OS `prefers-color-scheme: dark` when no preference is stored.
  * - Tracks live OS `matchMedia` changes until the user explicitly chooses a theme.
  * - Dispatches `window` CustomEvent `'anach-theme-change'` (`detail: { theme }`).
  * - Syncs toggle button ARIA attributes and optional `.theme-toggle-label` text.
  */
 
-export const THEME_STORAGE_KEY = 'anach-theme';
+export const THEME_STORAGE_KEY = 'theme';
+export const LEGACY_THEME_STORAGE_KEY = 'anach-theme';
 export const THEME_EVENT = 'anach-theme-change';
 
 function getMediaQuery() {
@@ -22,7 +24,7 @@ function getMediaQuery() {
 
 export function getSavedTheme() {
   try {
-    const v = localStorage.getItem(THEME_STORAGE_KEY);
+    const v = localStorage.getItem(THEME_STORAGE_KEY) || localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
     return v === 'light' || v === 'dark' ? v : null;
   } catch (_) {
     return null;
@@ -31,7 +33,7 @@ export function getSavedTheme() {
 
 export function getSystemTheme() {
   const mql = getMediaQuery();
-  if (!mql) return 'dark';
+  if (!mql) return 'light';
   return mql.matches ? 'dark' : 'light';
 }
 
@@ -42,13 +44,14 @@ export function getTheme() {
 }
 
 export function applyTheme(theme, { persist = false, emit = true } = {}) {
-  const normalized = theme === 'light' ? 'light' : 'dark';
+  const normalized = theme === 'dark' ? 'dark' : 'light';
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = normalized;
   }
   if (persist) {
     try {
       localStorage.setItem(THEME_STORAGE_KEY, normalized);
+      localStorage.setItem(LEGACY_THEME_STORAGE_KEY, normalized);
     } catch (_) {}
   }
   if (emit && typeof window !== 'undefined') {
@@ -68,13 +71,6 @@ export function syncThemeButton(btn, theme, { pressedWhen = 'dark' } = {}) {
 
 /**
  * Bind a Light/Dark theme toggle button and live OS `prefers-color-scheme` listener.
- *
- * @param {object} [options]
- * @param {string|Element|null} [options.button] Selector or button element.
- *   Defaults to `#btn-theme-toggle` or `#theme-toggle`.
- * @param {'dark'|'light'} [options.pressedWhen='dark'] Theme for which `aria-pressed="true"`.
- * @param {(theme: 'dark'|'light') => void} [options.onChange] Callback invoked on init and changes.
- * @returns {{ getTheme: () => 'dark'|'light', setTheme: (t: string, persist?: boolean) => 'dark'|'light', toggle: () => 'dark'|'light', destroy: () => void }}
  */
 export function initThemeToggle(options = {}) {
   const {
@@ -118,7 +114,10 @@ export function initThemeToggle(options = {}) {
   };
 
   const onStorage = (e) => {
-    if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+    if (
+      (e.key === THEME_STORAGE_KEY || e.key === LEGACY_THEME_STORAGE_KEY) &&
+      (e.newValue === 'light' || e.newValue === 'dark')
+    ) {
       update(e.newValue, false, true);
     }
   };
