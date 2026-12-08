@@ -366,6 +366,9 @@ def build_rom(splats_path: str, out_sfc: str, scene_filter: str | None = None) -
         ("Cache Block 8 (VFX Morph)", "GsuVfxMorph", "GsuBlock8End"),
         ("Cache Block 9 (Transform SRAM)", "GsuXformSram", "GsuBlock9End"),
         ("Cache Block 10 (Finalize/PTS)", "GsuFinalize", "GsuBlock10End"),
+        ("Cache Block 11 (Raster Clip)", "GsuRasterClip", "GsuBlock11End"),
+        ("Cache Block 12 (Xform Pitch0 SRAM)", "GsuXformP0Rom", "GsuBlock12End"),
+        ("Cache Block 13 (Fused Relight Xform)", "GsuRelightXform", "GsuBlock13End"),
     ]:
         if start_lbl in syms and end_lbl in syms:
             sz = syms[end_lbl][1] - syms[start_lbl][1]
@@ -387,6 +390,12 @@ def build_rom(splats_path: str, out_sfc: str, scene_filter: str | None = None) -
     assert len(morph_blob) == 4096
     rom[0x16000 : 0x16000 + len(morph_blob)] = morph_blob
     print(f"  Embedded PAL_MORPH + MORPH_REMAP_A/B: {len(morph_blob)} bytes at $41:6000 (file 0x16000)")
+    stamp_path = os.path.join(OUT_DIR, "stamp_luts.bin")
+    with open(stamp_path, "rb") as f:
+        stamp_blob = f.read()
+    assert len(stamp_blob) <= 0x9000
+    rom[0x17000 : 0x17000 + len(stamp_blob)] = stamp_blob
+    print(f"  Embedded STAMP_R1..R4: {len(stamp_blob)} bytes at $41:7000 (file 0x17000)")
     rom[0x20000 : 0x20000 + len(packed_splats)] = packed_splats
 
     # 5. Compute and patch valid SNES LoROM header checksum & complement ($7FDC..$7FDF)

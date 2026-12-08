@@ -179,7 +179,7 @@
               </div>
 
               <div class="segmented" role="group" aria-label="Frame rate">
-                <button type="button" class="seg-btn active" id="btn-cadence-1993">~7 FPS</button>
+                <button type="button" class="seg-btn active" id="btn-cadence-1993">~10 FPS</button>
                 <button type="button" class="seg-btn" id="btn-cadence-60">60 FPS</button>
               </div>
 
@@ -213,7 +213,7 @@
               </div>
               <div class="stat-cell">
                 <div class="stat-label">Speed</div>
-                <div class="stat-val gold" id="tel-fps">6.8 FPS</div>
+                <div class="stat-val gold" id="tel-fps">9.4 FPS</div>
               </div>
             </div>
 
@@ -289,7 +289,7 @@
               <strong>6&times; the clock</strong> plus three hardware superpowers: 16&times;16
               fixed-point <code>FMULT</code> for 3D rotation, a hardware <code>PLOT</code> unit that
               packs pixels into 8bpp bitplanes automatically, and a <strong>512-byte instruction cache</strong>
-              that keeps the hot rendering loops running at full speed—pushing real hardware to <strong>6.3–8.6&nbsp;FPS</strong> (and up to <strong>30&nbsp;FPS</strong> in Point Cloud mode).
+              that keeps the hot rendering loops running at full speed—pushing real hardware to <strong>9.4–12.7&nbsp;FPS</strong> (and up to <strong>30&nbsp;FPS</strong> in Point Cloud mode).
             </p>
           </div>
         </div>
@@ -423,7 +423,7 @@
                 Not on a 21.47&nbsp;MHz SuperFX. Rotating, projecting, culling, and bucket-sorting every splat takes only
                 <strong>~6–9&nbsp;ms</strong> (~6% of the frame). Filling overlapping Bayer-dithered discs takes
                 <strong>~90–115&nbsp;ms</strong>—which is why pressing <code>X</code> (Point Cloud) jumps straight from
-                ~6.3–8.6&nbsp;FPS to <strong>12–30&nbsp;FPS</strong>.
+                ~9.4–12.7&nbsp;FPS to <strong>19–30&nbsp;FPS</strong>.
               </p>
             </div>
             <div class="rot-head-right">
@@ -440,7 +440,7 @@
             <div class="rot-budget-top">
               <div class="rot-headline">
                 <span class="rot-total-ms" id="rot-total-ms">~147 ms / frame</span>
-                <span class="rot-fps-badge" id="rot-fps-badge">6.8 FPS</span>
+                <span class="rot-fps-badge" id="rot-fps-badge">9.4 FPS</span>
                 <span class="rot-share-pill" id="rot-share-pill">3D rotation: 5% of frame</span>
               </div>
               <div class="rot-scale-note" id="rot-scale-note">Scale: 0–160 ms SuperFX frame window</div>
@@ -569,20 +569,20 @@
                 <h4>Pixel fill dominates—not 3D math</h4>
               </div>
               <p id="rot-card3-copy">
-                Filling hundreds of overlapping Bayer-dithered discs pixel by pixel burns ~90–115&nbsp;ms of each frame,
+                Filling hundreds of overlapping Bayer-dithered discs pixel by pixel burns ~60–85&nbsp;ms of each frame,
                 dwarfing the ~6–9&nbsp;ms transform pass. Skip the disc loop with <code>X</code> (Point Cloud) and
-                framerate jumps to <strong>12–30&nbsp;FPS</strong>—while a stock 3.58&nbsp;MHz SNES without a
+                framerate jumps to <strong>19–30&nbsp;FPS</strong>—while a stock 3.58&nbsp;MHz SNES without a
                 16&times;16 multiplier would burn <strong>200+&nbsp;ms</strong> rotating 1,500 points before drawing a
                 single pixel.
               </p>
               <div class="rot-speed-mini" aria-label="Framerate comparison across render modes">
                 <div class="rot-speed-row is-fast">
                   <span>SuperFX Point Cloud (<code>X</code>)</span>
-                  <strong class="mono" id="rot-mini-pts">~18.4 FPS</strong>
+                  <strong class="mono" id="rot-mini-pts">~27.9 FPS</strong>
                 </div>
                 <div class="rot-speed-row is-gaus">
                   <span>SuperFX Gaussian Blend</span>
-                  <strong class="mono" id="rot-mini-gaus">6.7 FPS</strong>
+                  <strong class="mono" id="rot-mini-gaus">9.4 FPS</strong>
                 </div>
                 <div class="rot-speed-row is-stock">
                   <span>Stock 3.58 MHz SNES</span>
@@ -813,7 +813,7 @@
               <div class="icache-row">
                 <div class="icache-meta">
                   <span class="icache-name">Block 0 · Dirty clear &amp; camera matrix</span>
-                  <span class="icache-bytes" id="icache-b0-val">372 / 512 B</span>
+                  <span class="icache-bytes" id="icache-b0-val">497 / 512 B</span>
                 </div>
                 <div class="icache-track">
                   <div class="icache-fill b0" id="icache-b0-fill" style="width: 72.7%"></div>
@@ -826,7 +826,7 @@
               <div class="icache-row">
                 <div class="icache-meta">
                   <span class="icache-name">Block 1 · Project &amp; bucket sort</span>
-                  <span class="icache-bytes" id="icache-b1-val">444 / 512 B</span>
+                  <span class="icache-bytes" id="icache-b1-val">403 / 512 B</span>
                 </div>
                 <div class="icache-track">
                   <div class="icache-fill b1" id="icache-b1-fill" style="width: 86.7%"></div>
@@ -980,7 +980,7 @@
             </div>
             <div class="gif-info">
               <div class="gif-title"><span>01</span> Vision Pro</div>
-              <div class="gif-stats">1,016 splats · 6.7 FPS (18.4 PTS)</div>
+              <div class="gif-stats">1,016 splats · 9.4 FPS (27.9 PTS)</div>
             </div>
           </article>
 
@@ -990,7 +990,7 @@
             </div>
             <div class="gif-info">
               <div class="gif-title"><span>02</span> Iced Boba</div>
-              <div class="gif-stats">764 splats · 7.5 FPS (30.1 PTS)</div>
+              <div class="gif-stats">764 splats · 10.2 FPS (30.0 PTS)</div>
             </div>
           </article>
 
@@ -1000,7 +1000,7 @@
             </div>
             <div class="gif-info">
               <div class="gif-title"><span>03</span> Mario</div>
-              <div class="gif-stats">1,532 splats · 6.3 FPS (12.2 PTS)</div>
+              <div class="gif-stats">1,532 splats · 9.7 FPS (19.0 PTS)</div>
             </div>
           </article>
 
@@ -1010,7 +1010,7 @@
             </div>
             <div class="gif-info">
               <div class="gif-title"><span>04</span> Link</div>
-              <div class="gif-stats">1,496 splats · 8.6 FPS (15.0 PTS)</div>
+              <div class="gif-stats">1,496 splats · 12.7 FPS (20.5 PTS)</div>
             </div>
           </article>
         </div>

@@ -23,8 +23,8 @@ import {
 } from "./gsu3dgs.js";
 
 const SCENE_LABELS = ["Vision Pro", "Iced Boba", "Mario", "Link"];
-const DEFAULT_SCENE_GAUS_FPS = [6.68, 7.51, 6.27, 8.59];
-const DEFAULT_SCENE_PTS_FPS = [18.44, 30.05, 12.23, 15.02];
+const DEFAULT_SCENE_GAUS_FPS = [9.42, 10.15, 9.72, 12.73];
+const DEFAULT_SCENE_PTS_FPS = [27.89, 30.05, 19.02, 20.54];
 
 // Perceptual Far (deep indigo) -> Mid (violet/amber) -> Near (bright gold) ramp in ABGR32
 function buildDepthRampRgba() {

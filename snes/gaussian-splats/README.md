@@ -30,7 +30,7 @@ Press **`Y`** on the SNES joypad (or click any pill in the browser `FX` bar) to 
 
 ## Running in `bsnes`
 
-Recorded directly from `bsnes` booting [`rom/out/snes_3dgs.sfc`](rom/out/snes_3dgs.sfc) at 1× NTSC SuperFX speed (`6.3–8.6 FPS` in Gaussian mode, `15–30 FPS` when `X` toggles point-cloud mode):
+Recorded directly from `bsnes` booting [`rom/out/snes_3dgs.sfc`](rom/out/snes_3dgs.sfc) at 1× NTSC SuperFX speed (`9.4–12.7 FPS` in Gaussian mode, `19–30 FPS` when `X` toggles point-cloud mode):
 
 <p align="center">
   <img src="rom/out/gifs/snes_3dgs_showcase.gif" alt="All four scenes running in bsnes" width="512" />
@@ -66,10 +66,10 @@ Trained on 48 orbit views and evaluated on 16 held-out views (`160×128`). Smoot
 
 | Scene | Splats | FP32 3DGS (PSNR / SSIM) | PTQ SNES | QAT SNES (PSNR / SSIM) | `bsnes` FPS (GAUS / PTS) |
 | --- | ---: | :---: | :---: | :---: | :---: |
-| Vision Pro | 1,016 | 26.78 dB / 0.9484 | 20.84 dB | **21.75 dB / 0.8466** | 6.7 FPS / 18.4 FPS |
-| Iced Boba | 764 | 26.51 dB / 0.9511 | 20.88 dB | **21.95 dB / 0.8552** | 7.5 FPS / 30.0 FPS |
-| Mario | 1,532 | 31.37 dB / 0.9726 | 22.21 dB | **22.96 dB / 0.8564** | 6.3 FPS / 15.0 FPS |
-| Link | 1,496 | 33.48 dB / 0.9717 | 25.79 dB | **26.89 dB / 0.8909** | 8.6 FPS / 15.0 FPS |
+| Vision Pro | 1,016 | 26.78 dB / 0.9484 | 20.84 dB | **21.75 dB / 0.8466** | 9.4 FPS / 27.9 FPS |
+| Iced Boba | 764 | 26.51 dB / 0.9511 | 20.88 dB | **21.95 dB / 0.8552** | 10.2 FPS / 30.0 FPS |
+| Mario | 1,532 | 31.37 dB / 0.9726 | 22.21 dB | **22.96 dB / 0.8564** | 9.7 FPS / 19.0 FPS |
+| Link | 1,496 | 33.48 dB / 0.9717 | 25.79 dB | **26.89 dB / 0.8909** | 12.7 FPS / 20.5 FPS |
 
 ## Repository layout
 

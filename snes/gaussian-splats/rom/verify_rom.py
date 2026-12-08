@@ -102,6 +102,9 @@ def audit_rom_binary(sfc_path: Path, sym_path: Path | None) -> dict:
             ("block8_vfx_morph", "GsuVfxMorph", "GsuBlock8End"),
             ("block9_transform_sram", "GsuXformSram", "GsuBlock9End"),
             ("block10_finalize_pts", "GsuFinalize", "GsuBlock10End"),
+            ("block11_raster_clip", "GsuRasterClip", "GsuBlock11End"),
+            ("block12_xform_pitch0_sram", "GsuXformP0Rom", "GsuBlock12End"),
+            ("block13_relight_xform", "GsuRelightXform", "GsuBlock13End"),
         ]:
             if s_lbl in syms and e_lbl in syms:
                 sz = syms[e_lbl][1] - syms[s_lbl][1]
@@ -372,9 +375,9 @@ def main() -> None:
         (2, "twist",   2, 155, 16),   # Mario TWIST tornado helix
         (3, "wobble",  1, 145, 16),   # Iced Boba WOBBLE jelly wave
         (4, "shatter", 0, 210, 32),   # Vision Pro SHATTER vortex explosion
-        (5, "slice",   2, 130, 24),   # Mario SLICE MRI laser cross-section (center cut!)
-        (6, "morph_a", 0,  95, 16),   # Vision Pro -> Boba MORPH mid-crossfade (A+B coexist!)
-        (6, "morph_b", 0, 210, 64),   # Vision Pro -> Boba MORPH full Scene B (PAL_MORPH!)
+        (5, "slice",   2, 110, 24),   # Mario SLICE MRI laser cross-section (center cut!)
+        (6, "morph_a", 0,  60, 16),   # Vision Pro -> Boba MORPH mid-crossfade (A+B coexist!)
+        (6, "morph_b", 0, 180, 64),   # Vision Pro -> Boba MORPH full Scene B (PAL_MORPH!)
     ]
     for mode_id, tag, sc_idx, run_after, min_ph in vfx_test_specs:
         holds_vfx: list[str] = []

@@ -268,6 +268,81 @@ def generate_speed_luts(out_path: str) -> None:
     print(f"Wrote {out_path} ({len(blob)} bytes, verified 100% bit-exact THRESH + 1-byte SPAN_PACKED)")
 
 
+def generate_stamp_luts(out_path: str) -> None:
+    """Generate Bank $41:$7000..$FA0F (35,344 B) precomputed dither-bitmask stamps
+    for ALL unclipped small splats r=1..4 across ALL 65 opacities x 16 Bayer phases!
+      $41:7000..$73FF ( 1,024 B): STAMP_OP_OFF[4][128] u16 LE (addr = $7000 + ((r-1)<<8) + (op<<1))
+      $41:7400..$802F ( 3,120 B): STAMP_R1[65][16][3]  (1B/row, bits 7..5 = px 0..2)
+      $41:8030..$947F ( 5,200 B): STAMP_R2[65][16][5]  (1B/row, bits 7..3 = px 0..4)
+      $41:9480..$B0EF ( 7,280 B): STAMP_R3[65][16][7]  (1B/row, bits 7..1 = px 0..6)
+      $41:B0F0..$FA0F (18,720 B): STAMP_R4[65][16][9]  (u16 LE/row, bits 15..7 = px 0..8)
+    """
+    base_addr = 0x7000
+    op_off_table = bytearray(4 * 256)  # 4 radii x 128 u16 entries (op=0..64)
+    data = bytearray()
+    cur_addr = base_addr + len(op_off_table)  # $7400
+
+    for r in range(1, 5):
+        r_eff = r + 0.5
+        r_eff2 = r_eff * r_eff
+        stride = 2 * r + 1
+        ggrid = []
+        for dy in range(-r, r + 1):
+            row = []
+            for dx in range(-r, r + 1):
+                d2 = dx * dx + dy * dy
+                if d2 > r_eff2:
+                    g = 0
+                else:
+                    g = max(0, min(64, int(round(64.0 * math.exp(-2.0 * d2 / r_eff2)))))
+                row.append(g)
+            ggrid.append(row)
+
+        for op in range(65):
+            struct.pack_into("<H", op_off_table, (r - 1) * 256 + op * 2, cur_addr)
+            for phase in range(16):
+                by = (phase >> 2) & 3
+                bx = phase & 3
+                for dy_i in range(stride):
+                    b_row = ((by + dy_i) & 3) * 4
+                    if r <= 3:
+                        mask = 0
+                        for dx_i in range(stride):
+                            g = ggrid[dy_i][dx_i]
+                            b = BAYER4[b_row + ((bx + dx_i) & 3)]
+                            hit = ((op * g) >> 8) > b
+                            if hit:
+                                mask |= 0x80 >> dx_i
+                        # Self-verify every pixel bit
+                        for dx_i in range(stride):
+                            g = ggrid[dy_i][dx_i]
+                            b = BAYER4[b_row + ((bx + dx_i) & 3)]
+                            assert bool(mask & (0x80 >> dx_i)) == (((op * g) >> 8) > b)
+                        data.append(mask)
+                        cur_addr += 1
+                    else:
+                        mask = 0
+                        for dx_i in range(stride):
+                            g = ggrid[dy_i][dx_i]
+                            b = BAYER4[b_row + ((bx + dx_i) & 3)]
+                            hit = ((op * g) >> 8) > b
+                            if hit:
+                                mask |= 0x8000 >> dx_i
+                        for dx_i in range(stride):
+                            g = ggrid[dy_i][dx_i]
+                            b = BAYER4[b_row + ((bx + dx_i) & 3)]
+                            assert bool(mask & (0x8000 >> dx_i)) == (((op * g) >> 8) > b)
+                        data.extend(struct.pack("<H", mask))
+                        cur_addr += 2
+
+    blob = bytes(op_off_table) + bytes(data)
+    assert len(blob) == 35344, f"Unexpected stamp_luts len: {len(blob)}"
+    assert base_addr + len(blob) <= 0x10000, f"stamp_luts overflowed Bank $41: 0x{base_addr + len(blob):X}"
+    with open(out_path, "wb") as f:
+        f.write(blob)
+    print(f"Wrote {out_path} ({len(blob)} bytes, verified r=1..4 bitmask stamps at $41:7000..${base_addr+len(blob)-1:04X})")
+
+
 def encode_4bpp_tile(pixel_rows: list[str]) -> bytes:
     """Encode an 8x8 hex-char grid ('.'=0, '1'-'9','A'-'F'=1..15) into a 32-byte SNES 4bpp tile."""
     assert len(pixel_rows) == 8, f"Expected 8 rows, got {len(pixel_rows)}"
@@ -1066,6 +1141,7 @@ def main() -> None:
     os.makedirs(args.out_dir, exist_ok=True)
     generate_luts(os.path.join(args.out_dir, "luts.bin"))
     generate_speed_luts(os.path.join(args.out_dir, "speed_luts.bin"))
+    generate_stamp_luts(os.path.join(args.out_dir, "stamp_luts.bin"))
     generate_hud_font(os.path.join(args.out_dir, "hud_font.bin"))
     generate_synthetic_splats(os.path.join(args.out_dir, "test_splats.bin"))
 

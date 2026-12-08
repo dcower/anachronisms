@@ -69,15 +69,36 @@ lorom
 !BUF_A_MAXTX = $5C      ; dirty max tile col currently in VRAM Buffer A (0..19; -1=empty)
 !BUF_B_MINTX = $5E      ; dirty min tile col currently in VRAM Buffer B (0..19; 20=empty)
 !BUF_B_MAXTX = $60      ; dirty max tile col currently in VRAM Buffer B (0..19; -1=empty)
-!DMA_MINTX   = $62      ; start tile col for current frame's VRAM DMA
-!DMA_NCOLS   = $64      ; number of tile cols to DMA (0..20; <=10 fits in 1 VBlank!)
-!DMA_C1      = $66      ; Chunk 1 column count when DMA_NCOLS > 10
-!HUD_ROW_BUF = $0300    ; 64-byte (32-tile) staging buffer in WRAM for HUD DMA
-!SCENE_PAL12 = $0340    ; 24-byte copy of active scene CGRAM 4..15 for HDMA restore
-!HDMA_CH1    = $0400    ; 64B WRAM HDMA table for CGRAM 4..6 (Channel 1)
-!HDMA_CH2    = $0440    ; 64B WRAM HDMA table for CGRAM 7..9 (Channel 2)
-!HDMA_CH3    = $0480    ; 64B WRAM HDMA table for CGRAM 10..12 (Channel 3)
-!HDMA_CH4    = $04C0    ; 64B WRAM HDMA table for CGRAM 13..15 (Channel 4)
+!DMA_MINTX   = $62      ; start tile col for pending WRAM -> VRAM DMA
+!DMA_NCOLS   = $64      ; number of dirty tile cols to DMA (0..20)
+!DMA_C1      = $66      ; Chunk 1 column count when total dirty tiles > 148
+!BUF_A_MINTY = $68      ; dirty min tile row currently in VRAM Buffer A (0..15; 16=empty)
+!BUF_A_MAXTY = $6A      ; dirty max tile row currently in VRAM Buffer A (0..15; -1=empty)
+!BUF_B_MINTY = $6C      ; dirty min tile row currently in VRAM Buffer B (0..15; 16=empty)
+!BUF_B_MAXTY = $6E      ; dirty max tile row currently in VRAM Buffer B (0..15; -1=empty)
+!DMA_MINTY   = $70      ; start tile row for pending WRAM -> VRAM DMA (0..15)
+!DMA_NROWS   = $72      ; number of dirty tile rows to DMA (0..16)
+!DMA_COL_B   = $74      ; bytes per dirty column (DMA_NROWS * 64)
+!DMA_TILES   = $76      ; total dirty tiles (DMA_NCOLS * DMA_NROWS)
+!DMA_PENDING = $78      ; 1 iff Frame N is staged in WRAM $7F waiting for overlapped VRAM DMA
+!DMA_WRAM_PTR = $7A     ; running byte offset in WRAM $7F during DmaWramDirtyCols
+!DMA_VRAM_ROW = $7C     ; target VRAM buffer base + DMA_MINTY * 32
+!DMA_COL_CUR = $7E      ; current tile column inside DmaWramDirtyCols
+!DMA_COL_REM = $80      ; remaining columns inside DmaWramDirtyCols
+!PEND_VFX_M  = $82      ; staged Frame N VFX mode (committed to TEL_VFX_MODE at flip)
+!PEND_VFX_PH = $84      ; staged Frame N VFX phase (committed to TEL_VFX_PH at flip)
+!PEND_PAL_SW = $86      ; 1 iff WRAM_PAL_BUF + HDMA_STAGE must be swapped atomically at flip
+!PEND_BUF_IDX = $88     ; target VRAM buffer (0=A, 1=B) for pending Frame N
+!PEND_ZOOM   = $8A      ; staged Frame N zoom pip (0..7)
+!HUD_ROW_BUF = $0500    ; 64-byte (32-tile) staging buffer in WRAM for HUD DMA
+!SCENE_PAL12 = $0540    ; 24-byte copy of active scene CGRAM 4..15 for HDMA restore
+!HUD_PAL12   = $0560    ; 24-byte WRAM copy of HudHdmaPal (safe during SuperFX RON=1!)
+!HDMA_CH1    = $0600    ; 64B WRAM HDMA table for CGRAM 4..6 (Channel 1)
+!HDMA_CH2    = $0640    ; 64B WRAM HDMA table for CGRAM 7..9 (Channel 2)
+!HDMA_CH3    = $0680    ; 64B WRAM HDMA table for CGRAM 10..12 (Channel 3)
+!HDMA_CH4    = $06C0    ; 64B WRAM HDMA table for CGRAM 13..15 (Channel 4)
+!HDMA_STAGE  = $0700    ; 256B staged HDMA tables for atomic RON=1 palette swap
+!WRAM_PAL_BUF = $0800   ; 512B staged CGRAM palette for atomic RON=1 palette swap
 
 ; ---- SNES SuperFX LoROM Header ($00:FFB0..$00:FFFF) ----
 org $00FFB0
@@ -117,17 +138,7 @@ NmiHandler:
     jmp WramNmiDest
 
 IrqHandler:
-    php
-    rep #$30
-    pha
-    sep #$20
-    lda $4211                ; Acknowledge V-IRQ
-    rep #$20
-    lda #$0001
-    sta !IRQ_FLAG
-    pla
-    plp
-    rti
+    jmp WramIrqDest
 
 Reset:
     sei
@@ -160,15 +171,18 @@ Reset:
     cpx #$0100
     bne .clr_dp
 
-    ; Install SuperFX RON=1 WRAM NMI vector trampoline at $00:0108
+    ; Install SuperFX RON=1 WRAM NMI ($0108) and IRQ ($010C) vector trampolines!
     lda #$4C                 ; JMP WramNmiDest
     sta $0108
+    sta $010C                ; JMP WramIrqDest
     rep #$20
     lda #WramNmiDest
     sta $0109
+    lda #WramIrqDest
+    sta $010D
     sep #$20
 
-    ; Copy relocatable WRAM GSU runner & NMI handler to $0200
+    ; Copy relocatable WRAM GSU + overlapped DMA runner & NMI/IRQ handlers to $0200
     ldx #$0000
 .copy_wram:
     lda WramCodeSrc,x
@@ -176,6 +190,15 @@ Reset:
     inx
     cpx.w #(WramCodeEnd-WramCodeSrc)
     bne .copy_wram
+
+    ; Copy 24-byte HudHdmaPal into WRAM !HUD_PAL12 (safe during SuperFX RON=1!)
+    ldx #$0000
+.copy_hpal:
+    lda HudHdmaPal,x
+    sta !HUD_PAL12,x
+    inx
+    cpx.w #24
+    bne .copy_hpal
 
     ; Ensure GSU is stopped and SNES owns ROM+RAM (SCMR=$03)
     lda #$03
@@ -319,7 +342,8 @@ Reset:
     ; ---- Initialize SuperFX SRAM one-time INV_Z_LUT copy & full-frame dirty state ----
     rep #$20
     lda #$0000
-    sta $700090              ; V_INVZ_RDY = 0 (Block 0 copies INV_Z_LUT once on Frame 0!)
+    sta $700090              ; V_INVZ_RDY = 0 (Block 0 copies INV_Z/SIN/XformP0 once!)
+    sta $7000C4              ; V_REMAP_TAG = 0 (SRAM VFX remap cache cold)
     sta $700092              ; V_MIN_Z = 0
     sta $700096              ; V_MIN_TX = 0
     sta $70009A              ; V_MIN_TY = 0
@@ -352,16 +376,18 @@ Reset:
     lda #$01
     sta $420B
 
-    ; Seed double-buffer dirty column trackers (Buffer A has Frame 0; Buffer B is all-zero!)
+    ; Seed double-buffer 2D dirty rect trackers (Buffer A has Frame 0; Buffer B is empty!)
     rep #$20
-    lda $700096
-    sta !BUF_A_MINTX
-    lda $700098
-    sta !BUF_A_MAXTX
-    lda.w #20
-    sta !BUF_B_MINTX
-    lda #$FFFF
-    sta !BUF_B_MAXTX
+    lda $700096 : sta !BUF_A_MINTX
+    lda $700098 : sta !BUF_A_MAXTX
+    lda $70009A : sta !BUF_A_MINTY
+    lda $70009C : sta !BUF_A_MAXTY
+    lda.w #20   : sta !BUF_B_MINTX
+    lda #$FFFF  : sta !BUF_B_MAXTX
+    lda.w #16   : sta !BUF_B_MINTY
+    lda #$FFFF  : sta !BUF_B_MAXTY
+    stz !DMA_PENDING
+    stz !PEND_PAL_SW
 
     lda #$0001
     sta !VR_BUF_IDX          ; next frame renders to Buffer B ($3000)
@@ -380,7 +406,9 @@ Reset:
     sta $2100
 
 ; ============================================================================
-; MAIN REAL-TIME 3DGS RENDER LOOP
+; MAIN REAL-TIME 3DGS RENDER LOOP (Overlapped SRAM -> WRAM -> VRAM Pipeline!)
+;   While SuperFX renders Frame N+1 into Cart SRAM $70:0400, the 65C816 runs
+;   from WRAM $0200 to DMA Frame N from WRAM $7F:0000 -> VRAM Buffer A/B!
 ; ============================================================================
 MainLoop:
     ; 1. Read joypad & update camera / mode / specimen
@@ -416,36 +444,28 @@ MainLoop:
 .pal_sc_ok:
     sta !WANT_PAL_SC
 
-    ; 3. Record start VBlank & launch SuperFX GSU-2 for next frame!
+    ; 3. Record start VBlank & launch SuperFX for Frame N+1 IN PARALLEL with
+    ;    overlapped WRAM $7F -> VRAM DMA of staged Frame N!
     rep #$20
     lda !TEL_VBLANKS
     sta !PREV_VBL
     jsr LaunchGsuFrame
 
-    ; Compute dirty column range for target VRAM buffer (<=10 cols -> 1 VBlank DMA!)
-    jsr ComputeDirtyDma
+    ; 4. SuperFX finished Frame N+1 (RON=0, RAN=0, active display — ZERO VBlank wait!):
+    ;    Compute 2D dirty tile rect & immediately DMA Cart SRAM -> WRAM $7F:0000!
+    jsr ComputeDirtyDma2D
+    jsr CopySramDirtyToWram
 
-    ; Pre-build HUD stats row in WRAM before DMA flips the display!
+    ; 5. Measure actual overlapped frame duration & stage HUD + metadata for next flip!
     rep #$20
-    inc !TEL_FRAMES
     lda !TEL_VBLANKS
     sec
     sbc !PREV_VBL
-    ldx !DMA_NCOLS
-    cpx.w #11
-    bcc .dma_1vbl
-    clc
-    adc #$0002               ; +2 VBlanks for 2-chunk DMA (11..20 cols)
-    bra .vbl_set
-.dma_1vbl:
-    clc
-    adc #$0001               ; +1 VBlank for single-chunk dirty DMA (<=10 cols)!
-.vbl_set:
-    sta !TEL_LASTVBL
     cmp #$0001
     bcs .vbl_nz
     lda #$0001
 .vbl_nz:
+    sta !TEL_LASTVBL
     sep #$20
     pha
     rep #$20
@@ -460,15 +480,30 @@ MainLoop:
     sta !TEL_FPS
     jsr BuildHudStatsRow
 
-    ; 4. Transfer 20,480B framebuffer from SRAM $70:0400 to inactive VRAM buffer,
-    ;    swap BG1 display buffer + DMA 64B HUD row INSIDE Chunk 2 blanking window
-    jsr DmaFramebufferAndSwap
-
-    ; Toggle active back-buffer index (0 <-> 1)
+    ; Stage Frame N+1 flip metadata (committed atomically inside next VBlank!)
     rep #$20
     lda !VR_BUF_IDX
+    sta !PEND_BUF_IDX
     eor #$0001
     sta !VR_BUF_IDX
+    lda !VFX_MODE
+    sta !PEND_VFX_M
+    lda !VFX_PHASE
+    sta !PEND_VFX_PH
+    lda !ZOOM_PIP
+    sta !PEND_ZOOM
+
+    ; Stage atomic palette + HDMA swap in WRAM if palette mode changed (e.g. MORPH toggle)
+    lda !WANT_PAL_SC
+    cmp !CUR_PAL_SC
+    beq .no_stage_pal
+    sta !CUR_PAL_SC
+    jsr StageWramPaletteSwap
+    lda #$0001
+    sta !PEND_PAL_SW
+.no_stage_pal:
+    lda #$0001
+    sta !DMA_PENDING
 
     jmp MainLoop
 
@@ -527,309 +562,205 @@ LaunchGsuFrame:
     rts
 
 ; ============================================================================
-; ComputeDirtyDma: Union current frame's dirty X tile cols ($70:0096..98) with
-; the target VRAM buffer's previous dirty cols -> !DMA_MINTX, !DMA_NCOLS (0..20)
+; ComputeDirtyDma2D: Union current frame's 2D dirty tile box ($70:0096..9C)
+; with target VRAM buffer's previous 2D dirty box ->
+;   !DMA_MINTX, !DMA_NCOLS, !DMA_MINTY, !DMA_NROWS, !DMA_COL_B, !DMA_TILES
 ; ============================================================================
-ComputeDirtyDma:
+ComputeDirtyDma2D:
     rep #$20
-    lda $700096              ; cur_min_tx (0..19; 20 if empty)
-    sta !TMP0
-    lda $700098              ; cur_max_tx (0..19; $FFFF if empty)
-    sta !TMP1
-
+    ; --- X axis: min_tx .. max_tx ---
+    lda $700096 : sta !TMP0  ; cur_min_tx (0..19; 20 if empty)
+    lda $700098 : sta !TMP1  ; cur_max_tx (0..19; -1 if empty)
     lda !VR_BUF_IDX
-    bne .cd_buf_b
-    lda !BUF_A_MINTX
-    sta !TMP2
-    lda !BUF_A_MAXTX
-    sta !TMP3
+    bne .cdx_b
+    lda !BUF_A_MINTX : sta !TMP2
+    lda !BUF_A_MAXTX : sta !TMP3
     lda !TMP0 : sta !BUF_A_MINTX
     lda !TMP1 : sta !BUF_A_MAXTX
-    bra .cd_union
-.cd_buf_b:
-    lda !BUF_B_MINTX
-    sta !TMP2
-    lda !BUF_B_MAXTX
-    sta !TMP3
+    bra .cdx_u
+.cdx_b:
+    lda !BUF_B_MINTX : sta !TMP2
+    lda !BUF_B_MAXTX : sta !TMP3
     lda !TMP0 : sta !BUF_B_MINTX
     lda !TMP1 : sta !BUF_B_MAXTX
-
-.cd_union:
-    ; dma_min = min(cur_min, old_min)
-    lda !TMP0
-    cmp !TMP2
-    bcc .cd_min_ok
-    lda !TMP2
-.cd_min_ok:
+.cdx_u:
+    lda !TMP0 : cmp !TMP2 : bcc .cdx_min : lda !TMP2
+.cdx_min:
     sta !DMA_MINTX
-
-    ; dma_max = signed max(cur_max, old_max) -> A
+    lda !TMP1 : bpl .cdx_cpos
+    lda !TMP3 : bra .cdx_hmax
+.cdx_cpos:
+    lda !TMP3 : bmi .cdx_tcur
+    lda !TMP1 : cmp !TMP3 : bcs .cdx_hmax
+    lda !TMP3 : bra .cdx_hmax
+.cdx_tcur:
     lda !TMP1
-    bpl .cd_cur_pos
-    lda !TMP3                ; cur is empty (-1) -> take old_max
-    bra .cd_have_max
-.cd_cur_pos:
-    lda !TMP3
-    bmi .cd_take_cur         ; old is empty (-1) -> take cur_max
-    lda !TMP1
-    cmp !TMP3
-    bcs .cd_have_max
-    lda !TMP3
-    bra .cd_have_max
-.cd_take_cur:
-    lda !TMP1
-.cd_have_max:
-    bmi .cd_empty
-    sec
-    sbc !DMA_MINTX
-    bmi .cd_empty
+.cdx_hmax:
+    bpl .cdx_ok1
+    jmp .cd_empty
+.cdx_ok1:
+    sec : sbc !DMA_MINTX
+    bpl .cdx_ok2
+    jmp .cd_empty
+.cdx_ok2:
     inc a
     sta !DMA_NCOLS
+
+    ; --- Y axis: min_ty .. max_ty ---
+    lda $70009A : sta !TMP0  ; cur_min_ty (0..15; 16 if empty)
+    lda $70009C : sta !TMP1  ; cur_max_ty (0..15; -1 if empty)
+    lda !VR_BUF_IDX
+    bne .cdy_b
+    lda !BUF_A_MINTY : sta !TMP2
+    lda !BUF_A_MAXTY : sta !TMP3
+    lda !TMP0 : sta !BUF_A_MINTY
+    lda !TMP1 : sta !BUF_A_MAXTY
+    bra .cdy_u
+.cdy_b:
+    lda !BUF_B_MINTY : sta !TMP2
+    lda !BUF_B_MAXTY : sta !TMP3
+    lda !TMP0 : sta !BUF_B_MINTY
+    lda !TMP1 : sta !BUF_B_MAXTY
+.cdy_u:
+    lda !TMP0 : cmp !TMP2 : bcc .cdy_min : lda !TMP2
+.cdy_min:
+    sta !DMA_MINTY
+    lda !TMP1 : bpl .cdy_cpos
+    lda !TMP3 : bra .cdy_hmax
+.cdy_cpos:
+    lda !TMP3 : bmi .cdy_tcur
+    lda !TMP1 : cmp !TMP3 : bcs .cdy_hmax
+    lda !TMP3 : bra .cdy_hmax
+.cdy_tcur:
+    lda !TMP1
+.cdy_hmax:
+    bmi .cd_empty
+    sec : sbc !DMA_MINTY : bmi .cd_empty
+    inc a
+    sta !DMA_NROWS
+
+    ; DMA_COL_B = DMA_NROWS * 64
+    asl a : asl a : asl a : asl a : asl a : asl a
+    sta !DMA_COL_B
+
+    ; DMA_TILES = DMA_NCOLS * DMA_NROWS (via 5A22 hardware 8x8 multiplier $4202/$4203!)
+    sep #$20
+    lda !DMA_NCOLS
+    sta $4202
+    lda !DMA_NROWS
+    sta $4203
+    nop : nop : nop : nop
+    rep #$20
+    lda $4216
+    sta !DMA_TILES
     rts
+
 .cd_empty:
     stz !DMA_MINTX
     stz !DMA_NCOLS
+    stz !DMA_MINTY
+    stz !DMA_NROWS
+    stz !DMA_COL_B
+    stz !DMA_TILES
     rts
 
 ; ============================================================================
-; DmaDirtyCols: DMA A columns (1..10) starting at column X into VRAM buffer !TMP0
+; CopySramDirtyToWram: Pack 2D dirty tile rect from Cart SRAM $70:0400 ->
+; WRAM $7F:0000 via Channel 0 DMA ($2180 WMDATA) during active display!
+; Zero VBlank wait (~2-3ms), immediately freeing Cart SRAM for SuperFX N+1!
 ; ============================================================================
-DmaDirtyCols:
+CopySramDirtyToWram:
     rep #$20
-    xba : asl a : asl a      ; A = n_cols * 1024 bytes ($0400..$2800)
-    sta $4305
-    txa
-    xba : asl a              ; A = start_col * 512 VRAM words ($0000..$2600)
-    clc : adc !TMP0
-    sta $2116
-    txa
-    xba : asl a : asl a      ; A = start_col * 1024 SRAM bytes
-    clc : adc #$0400
-    sta $4302
-    lda #$1801
-    sta $4300
+    lda !DMA_TILES
+    bne .cp_go
+    rts
+.cp_go:
+    ; Set WRAM port ($2181..$2183) = $7F:0000 (bank $7F -> $2183 = $01)
     sep #$20
-    lda #$80 : sta $2115
-    lda #$70 : sta $4304
-    lda #$01 : sta $420B
-    rts
+    stz $2181
+    stz $2182
+    lda #$01
+    sta $2183
 
-; ============================================================================
-; DmaFramebufferAndSwap: Adaptive 1-VBlank (<=10 cols) or 2-VBlank (>10 cols)
-; V-IRQ blanked dirty-column DMA + instant double-buffer flip!
-; ============================================================================
-DmaFramebufferAndSwap:
+    ; src_addr = $0400 + DMA_MINTX * 1024 + DMA_MINTY * 64
     rep #$20
-    lda !VR_BUF_IDX
-    bne .dst_b
-    lda #$0000
-    bra .have_dst
-.dst_b:
-    lda #$3000
-.have_dst:
+    lda !DMA_MINTY
+    asl a : asl a : asl a : asl a : asl a : asl a ; min_ty * 64
     sta !TMP0
-
-    ; Fast path: <= 10 dirty tile cols (<= 10,240B) fits in ONE SINGLE VBlank!!
-    lda !DMA_NCOLS
-    cmp.w #11
-    bcs .two_chunks
-
-    jsr WaitLine208Blank
-    rep #$20
-    lda !DMA_NCOLS
-    beq .do_flip_and_hud
-    ldx !DMA_MINTX
-    jsr DmaDirtyCols
-    bra .do_flip_and_hud
-
-.two_chunks:
-    ; Split 11..20 dirty cols evenly into 2 chunks (each <= 10 cols <= 10,240B)
-    lsr a
-    sta !DMA_C1              ; Chunk 1 = DMA_NCOLS >> 1 (5..10 cols)
-
-    ; ---- Chunk 1 ----
-    jsr WaitLine208Blank
-    rep #$20
-    lda !DMA_C1
-    ldx !DMA_MINTX
-    jsr DmaDirtyCols
-    ; Load HUD CGRAM 4..15 while still blanked (~scanline 8) so Header renders in full 16 colors!
-    ldx #HudHdmaPal
-    jsr DmaCgram12ForcedBlank
-    sep #$20
-    lda #$0F
-    sta $2100
-
-    ; During Chunk-1 active frame: restore Scene CGRAM 4..15 across scanlines 35..46,
-    ; then reload HUD CGRAM 4..15 across scanlines 177..188!
-    rep #$20
-    lda.w #34
-    jsr WaitScanlineIrq
-    ldx.w #!SCENE_PAL12
-    jsr HBlankLoadCgram12
-    rep #$20
-    lda.w #176
-    jsr WaitScanlineIrq
-    ldx #HudHdmaPal
-    jsr HBlankLoadCgram12
-
-    ; ---- Chunk 2: remaining (DMA_NCOLS - DMA_C1) cols + Swap + HUD ----
-    jsr WaitLine208Blank
-    rep #$20
     lda !DMA_MINTX
-    clc : adc !DMA_C1
-    tax                      ; start_col2 = DMA_MINTX + DMA_C1
-    lda !DMA_NCOLS
-    sec : sbc !DMA_C1        ; n_cols2 = DMA_NCOLS - DMA_C1 (6..10 cols)
-    jsr DmaDirtyCols
+    xba : asl a : asl a      ; min_tx * 1024
+    clc : adc #$0400
+    clc : adc !TMP0
+    sta !TMP1                ; running SRAM byte offset
 
-.do_flip_and_hud:
-    ; Flip display buffer, sync VFX telemetry & atomic MORPH palette swap while still blanked!
-    sep #$20
-    lda !VR_BUF_IDX
-    bne .show_buf_b
-    lda #$60
-    bra .set_bg12
-.show_buf_b:
-    lda #$63
-.set_bg12:
-    sta $210B
+    lda !DMA_NCOLS
+    sta !TMP2                ; remaining columns
+.cp_col_lp:
     rep #$20
-    lda !VFX_MODE
-    sta !TEL_VFX_MODE
-    lda !VFX_PHASE
-    sta !TEL_VFX_PH
+    lda #$8000               ; DMAP0=$00 (1B inc), BBAD0=$80 ($2180 WMDATA)
+    sta $4300
+    lda !TMP1
+    sta $4302
+    lda !DMA_COL_B
+    sta $4305
+    sep #$20
+    lda #$70                 ; Cart SRAM bank $70
+    sta $4304
+    lda #$01
+    sta $420B
+
+    rep #$20
+    lda !TMP1
+    clc : adc #$0400         ; next tile column (+1024 bytes)
+    sta !TMP1
+    dec !TMP2
+    bne .cp_col_lp
+    rts
+
+; ============================================================================
+; StageWramPaletteSwap: Copy wanted 512B palette (Scene or PAL_MORPH) from
+; Cart ROM -> WRAM !WRAM_PAL_BUF ($0800) and pre-build !HDMA_STAGE ($0700)
+; while RON=0 so WRAM flip code commits it atomically during RON=1!
+; ============================================================================
+StageWramPaletteSwap:
+    rep #$20
     lda !WANT_PAL_SC
-    cmp !CUR_PAL_SC
-    beq .no_palswap
-    sta !CUR_PAL_SC
     bit #$0004
-    bne .use_pal_morph
-    lda !CUR_PALOFF
-    sta !ACT_PALOFF
-    lda !CUR_PALBANK
-    sta !ACT_PALBANK
-    bra .do_palswap
-.use_pal_morph:
+    bne .st_morph
+    lda !CUR_PALOFF : sta !ACT_PALOFF
+    lda !CUR_PALBANK : sta !ACT_PALBANK
+    bra .st_copy
+.st_morph:
     and #$0003
-    xba                      ; scene_idx * 256
-    asl a                    ; scene_idx * 512
+    xba : asl a              ; scene_idx * 512
     clc : adc #$6000         ; $41:6000 + scene_idx * 512 = PAL_MORPH[scene_idx]
     sta !ACT_PALOFF
-    lda #$0041               ; Bank $41
+    lda #$0041
     sta !ACT_PALBANK
-.do_palswap:
-    ; DMA 512 bytes of active palette -> CGRAM $00 & rebuild WRAM HDMA restore tables!
+.st_copy:
+    ; Copy 512B palette from ACT_PALBANK:ACT_PALOFF -> WRAM !WRAM_PAL_BUF ($7E:0800)
     sep #$20
-    stz $2121
+    lda #$00 : sta $2181
+    lda #$08 : sta $2182
+    stz $2183                ; bank $7E -> $7E:0800
     rep #$20
-    lda #$2200
+    lda #$8000
     sta $4300
     lda !ACT_PALOFF
     sta $4302
-    lda #512
+    lda.w #512
     sta $4305
     sep #$20
     lda !ACT_PALBANK
     sta $4304
     lda #$01
     sta $420B
-    jsr BuildHdmaPalTables
-.no_palswap:
-    jsr DmaHudStatsRow
-    sep #$20
-    lda #$1E                 ; Re-arm WRAM CGRAM HDMA for next VBlank!
-    sta !HDMA_EN
-    lda #$0F
-    sta $2100
-    rts
 
-; Wait for exact V-IRQ scanline A (16-bit), returns with IRQ disabled & sei
-WaitScanlineIrq:
-    rep #$20
-    stz !IRQ_FLAG
-    sta $4209
-    sep #$20
-    lda $4211
-    lda #$A1                 ; NMI + V-IRQ + Auto-Joy
-    sta $4200
-    cli
-.ws_irq:
-    wai
-    rep #$20
-    lda !IRQ_FLAG
-    beq .ws_irq
-    sep #$20
-    lda #$81                 ; Disable V-IRQ
-    sta $4200
-    sei
-    rts
-
-WaitLine208Blank:
-    rep #$20
-    lda.w #208
-    jsr WaitScanlineIrq
-    sep #$20
-    stz !HDMA_EN             ; Pause HDMA cleanly during 10KB Channel-0 DMA!
-    stz $420C
-    lda #$80                 ; Forced blank ON at scanline 208
-    sta $2100
-    ; Always restore Scene CGRAM 4..15 immediately while blanked so CGRAM is never left in HUD state!
-    ldx.w #!SCENE_PAL12
-    jsr DmaCgram12ForcedBlank
-    rts
-
-; Fast 24-byte DMA of CGRAM 4..15 from Bank $00:X during Forced Blank
-DmaCgram12ForcedBlank:
-    sep #$20
-    lda #$04
-    sta $2121
-    rep #$20
-    lda #$2200
-    sta $4300
-    stx $4302
-    lda.w #24
-    sta $4305
-    sep #$20
-    lda #$00
-    sta $4304
-    lda #$01
-    sta $420B
-    rts
-
-; Write 12 CGRAM colors (4..15) from Bank $00:X across 12 H-Blanks (1 color/H-Blank!).
-; Uses BIT $4212 (V flag = H-Blank) with preloaded A/X/Y -> only 12 cycles (~72 mc) inside H-Blank!
-HBlankLoadCgram12:
+    ; Build staged HDMA tables into !HDMA_STAGE ($0700) using !WRAM_PAL_BUF+8
     rep #$30
-    stx !TMP1                ; source pointer in Bank $00
-    lda #$0004
-    sta !TMP3                ; CGRAM index (4..15)
-.hb_lp:
-    ldx !TMP1                ; 16-bit X = full Bank $00 source address
-    sep #$20                 ; 8-bit A, keep 16-bit X!
-    lda $0001,x              ; preload color high byte
-    pha
-    lda $0000,x              ; preload color low byte
-    pha
-    sep #$10                 ; now 8-bit X/Y for zero-overhead H-Blank burst!
-    plx                      ; X = color low byte
-    ply                      ; Y = color high byte
-    lda !TMP3                ; A = CGRAM index
-.hb_wait_act:
-    bit $4212
-    bvs .hb_wait_act         ; wait until outside H-Blank
-.hb_wait_hb:
-    bit $4212
-    bvc .hb_wait_hb          ; wait for start of fresh H-Blank!
-    sta $2121                ; 4 cycles: CGADD
-    stx $2122                ; 4 cycles: CGDATA lo
-    sty $2122                ; 4 cycles: CGDATA hi (total ~72 mc << 248 mc H-Blank!)
-    rep #$30
-    inc !TMP1 : inc !TMP1
-    inc !TMP3
-    lda !TMP3
-    cmp #$0010
-    bcc .hb_lp
+    ldx.w #!WRAM_PAL_BUF+8
+    ldy.w #!HDMA_STAGE
+    jsr BuildHdmaTablesFromWram
     rts
 
 WaitVBlank:
@@ -989,6 +920,13 @@ HandleJoypad:
     bne .sel_load
     stz !VFX_PHASE           ; restart morph cleanly from newly selected scene!
 .sel_load:
+    ; Discard any stale old-scene pending WRAM frame & mark both VRAM buffers full-dirty!
+    stz !DMA_PENDING
+    stz !PEND_PAL_SW
+    stz !BUF_A_MINTX : stz !BUF_B_MINTX
+    stz !BUF_A_MINTY : stz !BUF_B_MINTY
+    lda.w #19 : sta !BUF_A_MAXTX : sta !BUF_B_MAXTX
+    lda.w #15 : sta !BUF_A_MAXTY : sta !BUF_B_MAXTY
     jsr WaitVBlank
     jsr LoadActiveScene
 .joy_done:
@@ -1013,9 +951,9 @@ InitHdmaRegs:
     rts
 
 ; ============================================================================
-; BuildHdmaPalTables: Build 4 WRAM HDMA tables ($7E:0400..$04FF) swapping
-; CGRAM 4..15 to rich 16-color HUD palette on Header (y=3..42) & Footer
-; (y=179..223) while keeping exact scene CGRAM 0..255 on Viewport (y=45..176)!
+; BuildHdmaPalTables: Copy active palette's CGRAM 4..15 -> !SCENE_PAL12 and
+; build 4 WRAM HDMA tables at !HDMA_CH1..4 ($0600..$06FF).
+; BuildHdmaTablesFromWram: Entry with X = 24B scene-pal12 WRAM src, Y = dest base!
 ; ============================================================================
 BuildHdmaPalTables:
     ; Copy 24 bytes of active palette's CGRAM 4..15 -> WRAM !SCENE_PAL12
@@ -1034,10 +972,13 @@ BuildHdmaPalTables:
     cpy.w #24
     bne .cp_scpal
 
-    ; Build Channels 1..4 (k=0..3, CGRAM base c=4+k*3, pal byte offset x=k*6)
     rep #$30
-    ldx #$0000               ; pal byte offset (0, 6, 12, 18)
-    ldy.w #!HDMA_CH1         ; WRAM table dest ($0400, $0440, $0480, $04C0)
+    ldx.w #!SCENE_PAL12
+    ldy.w #!HDMA_CH1
+BuildHdmaTablesFromWram:
+    ; X = 24B scene CGRAM 4..15 pointer in WRAM, Y = 256B HDMA dest base
+    stx !TMP2                ; running scene-pal12 pointer (+6 per channel)
+    ldx #$0000               ; HudHdmaPal byte offset (0, 6, 12, 18)
     lda #$0004               ; CGRAM base index (4, 7, 10, 13)
     sta !TMP0
 .ch_lp:
@@ -1053,14 +994,17 @@ BuildHdmaPalTables:
     lda HudHdmaPal+4,x : sta $000D,y : lda HudHdmaPal+5,x : sta $000E,y
 
     ; Viewport Zone (y=45..176): restore exact scene c+0 (1), c+1 (1), c+2 (127 + 5)
+    phx
+    ldx !TMP2
     lda #1  : sta $000F,y : lda !TMP0 : sta $0010,y : sta $0011,y
-    lda !SCENE_PAL12+0,x : sta $0012,y : lda !SCENE_PAL12+1,x : sta $0013,y
+    lda $0000,x : sta $0012,y : lda $0001,x : sta $0013,y
     lda #1  : sta $0014,y : lda !TMP0 : inc a : sta $0015,y : sta $0016,y
-    lda !SCENE_PAL12+2,x : sta $0017,y : lda !SCENE_PAL12+3,x : sta $0018,y
+    lda $0002,x : sta $0017,y : lda $0003,x : sta $0018,y
     lda #127 : sta $0019,y : lda !TMP0 : inc a : inc a : sta $001A,y : sta $001B,y
-    lda !SCENE_PAL12+4,x : sta $001C,y : lda !SCENE_PAL12+5,x : sta $001D,y
+    lda $0004,x : sta $001C,y : lda $0005,x : sta $001D,y
     lda #5  : sta $001E,y : lda !TMP0 : inc a : inc a : sta $001F,y : sta $0020,y
-    lda !SCENE_PAL12+4,x : sta $0021,y : lda !SCENE_PAL12+5,x : sta $0022,y
+    lda $0004,x : sta $0021,y : lda $0005,x : sta $0022,y
+    plx
 
     ; Bottom Footer Zone (y=179..223): load HUD c+0 (1), c+1 (1), c+2 (1) + terminator
     lda #1  : sta $0023,y : lda !TMP0 : sta $0024,y : sta $0025,y
@@ -1075,6 +1019,7 @@ BuildHdmaPalTables:
     ply
     tya : clc : adc #$0040 : tay
     txa : clc : adc #$0006 : tax
+    lda !TMP2 : clc : adc #$0006 : sta !TMP2
     lda !TMP0 : clc : adc #$0003 : sta !TMP0
     cmp #$0010
     bcs .ch_done
@@ -1630,48 +1575,10 @@ WriteDigit:
 
 UpdateHudStatsForcedBlank:
     jsr BuildHudStatsRow
-DmaHudStatsRow:
-    sep #$20
-    lda #$80
-    sta $2115
     rep #$20
-    lda #$7700               ; BG2 tilemap Row 24 ($7400 + 24*32 = $7700)
-    sta $2116
-    lda #$1801
-    sta $4300
-    lda.w #!HUD_ROW_BUF
-    sta $4302
-    lda.w #64
-    sta $4305
-    sep #$20
-    lda #$00
-    sta $4304
-    lda #$01
-    sta $420B
-
-    ; Update 8-segment live right-rail zoom meter (col 29, rows 10..17, 8 words!)
-    rep #$20
-    ldx #$0000
-    lda #$755D               ; row 10, col 29 ($7400 + 10*32 + 29)
-    sta !TMP0
-.zm_lp:
-    lda !TMP0
-    sta $2116
-    cpx !ZOOM_PIP
-    beq .zm_act
-    lda #$20D0               ; dim steel tick
-    bra .zm_wr
-.zm_act:
-    lda #$20D1               ; bright gold active zoom pip!
-.zm_wr:
-    sta $2118
-    lda !TMP0
-    clc : adc #$0020         ; next tile row (+32 words)
-    sta !TMP0
-    inx
-    cpx #$0008
-    bne .zm_lp
-    rts
+    lda !ZOOM_PIP
+    sta !PEND_ZOOM
+    jmp WramDmaHudStatsRow
 
 ; ---- Constant Strings & 12-Color HDMA HUD Palette (CGRAM 4..15) ----
 ZeroWord:
@@ -1708,7 +1615,8 @@ VfxBadgeTable:
     db "MORPH"
 
 ; ============================================================================
-; Relocatable WRAM Routines (copied to $7E:0200 — runs while SuperFX RON=1!)
+; Relocatable WRAM Routines (copied to $7E:0200..$04FF — runs while SuperFX RON=1!)
+; ZERO Cart ROM or Cart SRAM reads inside this block!
 ; ============================================================================
 WramCodeSrc:
 base $0200
@@ -1728,10 +1636,34 @@ WramNmiDest:
     plp
     rti
 
+WramIrqDest:
+    php
+    rep #$30
+    pha
+    sep #$20
+    lda $4211                ; Acknowledge V-IRQ
+    rep #$20
+    lda #$0001
+    sta !IRQ_FLAG
+    pla
+    plp
+    rti
+
 WramRunGsuDest:
+    ; 1. Start SuperFX GSU-2 for Frame N+1!
     rep #$20
     lda #$8000
     sta $301E
+
+    ; 2. IN PARALLEL while SuperFX renders Frame N+1 into Cart SRAM,
+    ;    stream staged Frame N from WRAM $7F:0000 -> VRAM Buffer A/B!
+    lda !DMA_PENDING
+    beq .wait_gsu_entry
+    stz !DMA_PENDING
+    jsr WramDmaFramebufferAndSwap
+
+.wait_gsu_entry:
+    ; 3. Wait for SuperFX to finish Frame N+1 (often already done or nearly done!)
     sep #$20
 .wait_gsu:
     lda $3030                ; SFR bit 5 ($20) = G (GSU Running)
@@ -1740,6 +1672,250 @@ WramRunGsuDest:
     lda #$03                 ; RON=0, RAN=0, HT=00, MD=11
     sta $303A
     rts
+
+; ---- WRAM-Resident Overlapped 2D Dirty-Rect WRAM $7F -> VRAM DMA + Flip ----
+WramDmaFramebufferAndSwap:
+    rep #$30
+    ; Compute target VRAM base + DMA_MINTY * 32 words -> !DMA_VRAM_ROW
+    lda !PEND_BUF_IDX
+    bne .w_dst_b
+    lda #$0000
+    bra .w_have_dst
+.w_dst_b:
+    lda #$3000
+.w_have_dst:
+    sta !DMA_VRAM_ROW
+    lda !DMA_MINTY
+    asl a : asl a : asl a : asl a : asl a ; min_ty * 32 words
+    clc : adc !DMA_VRAM_ROW
+    sta !DMA_VRAM_ROW
+
+    stz !DMA_WRAM_PTR
+    lda !DMA_MINTX
+    sta !DMA_COL_CUR
+
+    ; Fast path: <= 148 dirty tiles (<= 9,472B) fits cleanly in ONE single VBlank!
+    lda !DMA_TILES
+    cmp.w #149
+    bcs .w_two_chunks
+
+    jsr WramWaitLine208Blank
+    rep #$20
+    lda !DMA_TILES
+    beq .w_flip
+    lda !DMA_NCOLS
+    jsr WramDmaDirtyCols
+    bra .w_flip
+
+.w_two_chunks:
+    lda !DMA_NCOLS
+    lsr a
+    sta !DMA_C1
+
+    ; ---- Chunk 1 ----
+    jsr WramWaitLine208Blank
+    rep #$20
+    lda !DMA_C1
+    jsr WramDmaDirtyCols
+    ldx.w #!HUD_PAL12
+    jsr WramDmaCgram12
+    sep #$20
+    lda #$0F
+    sta $2100
+
+    ; Restore Scene CGRAM 4..15 at line 34, then HUD CGRAM 4..15 at line 176
+    rep #$20
+    lda.w #34
+    jsr WramWaitScanlineIrq
+    ldx.w #!SCENE_PAL12
+    jsr WramHBlankLoadCgram12
+    rep #$20
+    lda.w #176
+    jsr WramWaitScanlineIrq
+    ldx.w #!HUD_PAL12
+    jsr WramHBlankLoadCgram12
+
+    ; ---- Chunk 2 ----
+    jsr WramWaitLine208Blank
+    rep #$20
+    lda !DMA_NCOLS
+    sec : sbc !DMA_C1
+    jsr WramDmaDirtyCols
+
+.w_flip:
+    ; Flip display buffer, commit VFX telemetry, optional atomic palette swap & HUD!
+    sep #$20
+    lda !PEND_BUF_IDX
+    bne .w_show_b
+    lda #$60
+    bra .w_set_bg
+.w_show_b:
+    lda #$63
+.w_set_bg:
+    sta $210B
+    rep #$20
+    inc !TEL_FRAMES
+    lda !PEND_VFX_M
+    sta !TEL_VFX_MODE
+    lda !PEND_VFX_PH
+    sta !TEL_VFX_PH
+
+    lda !PEND_PAL_SW
+    beq .w_no_pal
+    stz !PEND_PAL_SW
+    ; Atomic 512B CGRAM DMA from WRAM !WRAM_PAL_BUF ($7E:0800)
+    sep #$20
+    stz $2121
+    rep #$20
+    lda #$2200 : sta $4300
+    lda.w #!WRAM_PAL_BUF : sta $4302
+    lda.w #512 : sta $4305
+    sep #$20
+    lda #$7E : sta $4304
+    lda #$01 : sta $420B
+    ; Copy 24B !WRAM_PAL_BUF+8 -> !SCENE_PAL12 & 256B !HDMA_STAGE -> !HDMA_CH1
+    rep #$30
+    ldx #$0000
+.w_cp_sc:
+    lda !WRAM_PAL_BUF+8,x : sta !SCENE_PAL12,x
+    inx : inx : cpx.w #24 : bne .w_cp_sc
+    ldx #$0000
+.w_cp_hd:
+    lda !HDMA_STAGE,x : sta !HDMA_CH1,x
+    inx : inx : cpx.w #256 : bne .w_cp_hd
+.w_no_pal:
+    jsr WramDmaHudStatsRow
+    sep #$20
+    lda #$1E                 ; Re-arm WRAM CGRAM HDMA for next VBlank!
+    sta !HDMA_EN
+    lda #$0F
+    sta $2100
+    rts
+
+; Transfer A dirty columns from WRAM $7F:!DMA_WRAM_PTR -> VRAM !DMA_VRAM_ROW
+WramDmaDirtyCols:
+    rep #$20
+    sta !DMA_COL_REM
+.wdc_lp:
+    lda !DMA_COL_CUR
+    xba : asl a              ; col * 512 VRAM words
+    clc : adc !DMA_VRAM_ROW
+    sta $2116
+    lda #$1801
+    sta $4300
+    lda !DMA_WRAM_PTR
+    sta $4302
+    lda !DMA_COL_B
+    sta $4305
+    sep #$20
+    lda #$80 : sta $2115
+    lda #$7F : sta $4304
+    lda #$01 : sta $420B
+    rep #$20
+    lda !DMA_WRAM_PTR
+    clc : adc !DMA_COL_B
+    sta !DMA_WRAM_PTR
+    inc !DMA_COL_CUR
+    dec !DMA_COL_REM
+    bne .wdc_lp
+    rts
+
+WramWaitScanlineIrq:
+    rep #$20
+    stz !IRQ_FLAG
+    sta $4209
+    sep #$20
+    lda $4211
+    lda #$A1                 ; NMI + V-IRQ + Auto-Joy
+    sta $4200
+    cli
+.wws_lp:
+    wai
+    rep #$20
+    lda !IRQ_FLAG
+    beq .wws_lp
+    sep #$20
+    lda #$81                 ; Disable V-IRQ
+    sta $4200
+    sei
+    rts
+
+WramWaitLine208Blank:
+    rep #$20
+    lda.w #208
+    jsr WramWaitScanlineIrq
+    sep #$20
+    stz !HDMA_EN
+    stz $420C
+    lda #$80                 ; Forced blank ON at scanline 208
+    sta $2100
+    ldx.w #!SCENE_PAL12
+    jsr WramDmaCgram12
+    rts
+
+WramDmaCgram12:
+    sep #$20
+    lda #$04 : sta $2121
+    rep #$20
+    lda #$2200 : sta $4300
+    stx $4302
+    lda.w #24 : sta $4305
+    sep #$20
+    lda #$7E : sta $4304
+    lda #$01 : sta $420B
+    rts
+
+WramHBlankLoadCgram12:
+    rep #$30
+    stx !TMP1
+    lda #$0004 : sta !TMP3
+.whb_lp:
+    ldx !TMP1
+    sep #$20
+    lda $0001,x : pha
+    lda $0000,x : pha
+    sep #$10
+    plx : ply
+    lda !TMP3
+.whb_act:
+    bit $4212 : bvs .whb_act
+.whb_hb:
+    bit $4212 : bvc .whb_hb
+    sta $2121 : stx $2122 : sty $2122
+    rep #$30
+    inc !TMP1 : inc !TMP1
+    inc !TMP3
+    lda !TMP3 : cmp #$0010 : bcc .whb_lp
+    rts
+
+WramDmaHudStatsRow:
+    sep #$20
+    lda #$80 : sta $2115
+    rep #$20
+    lda #$7700 : sta $2116
+    lda #$1801 : sta $4300
+    lda.w #!HUD_ROW_BUF : sta $4302
+    lda.w #64 : sta $4305
+    sep #$20
+    lda #$7E : sta $4304
+    lda #$01 : sta $420B
+
+    rep #$30
+    ldx #$0000
+    lda #$755D : sta !TMP0
+.wzm_lp:
+    lda !TMP0 : sta $2116
+    cpx !PEND_ZOOM
+    beq .wzm_act
+    lda #$20D0 : bra .wzm_wr
+.wzm_act:
+    lda #$20D1
+.wzm_wr:
+    sta $2118
+    lda !TMP0 : clc : adc #$0020 : sta !TMP0
+    inx : cpx #$0008 : bne .wzm_lp
+    rts
+assert pc() <= $0500, "WRAM routines exceeded $0200..$04FF (768B)!"
 base off
 WramCodeEnd:
 
