@@ -4,17 +4,40 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386</title>
+  <meta name="description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <link rel="canonical" href="https://dcower.com/anachronisms/386/image-gen/" />
+  <meta property="og:title" content="PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386" />
+  <meta property="og:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://dcower.com/anachronisms/386/image-gen/" />
+  <meta property="og:image" content="https://dcower.com/anachronisms/386/image-gen/out/v27_c_coats.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386" />
+  <meta name="twitter:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <meta name="twitter:image" content="https://dcower.com/anachronisms/386/image-gen/out/v27_c_coats.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161614'/%3E%3Crect x='9' y='9' width='14' height='14' rx='1' fill='none' stroke='%23e5a952' stroke-width='2'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e5a952'/%3E%3Cpath d='M12 5v4M20 5v4M12 23v4M20 23v4M5 12h4M5 20h4M23 12h4M23 20h4' stroke='%23b9b5ab' stroke-width='1.8' stroke-linecap='square'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = (localStorage.getItem('theme') || localStorage.getItem('anach-theme')); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --paper: #FFFFFF;
-      --paper-sub: #F6F7F9;
-      --rule: #E2E5EA;
-      --ink: #111318;
-      --ink-2: #5A6270;
-      --ink-3: #7C8494;
+    :root,
+    :root[data-theme="light"] {
+      --paper: #faf9f6;
+      --paper-sub: #f2f0eb;
+      --rule: #e4e1d9;
+      --ink: #161614;
+      --ink-2: #4a4843;
+      --ink-3: #75726b;
       --chassis: #16181D;
       --recess: #20232A;
       --bezel: #323742;
@@ -23,10 +46,19 @@
       --amber: #D94826;
       --green: #16A34A;
       --green-hi: #4ADE80;
-      --cobalt: #1D4ED8;
+      --cobalt: #1d4ed8;
       --red: #DC2626;
       --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    :root[data-theme="dark"] {
+      --paper: #121211;
+      --paper-sub: #1b1b19;
+      --rule: #292825;
+      --ink: #eceae4;
+      --ink-2: #b9b5ab;
+      --ink-3: #8a867c;
+      --cobalt: #e5a952;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -37,9 +69,13 @@
       font-family: var(--sans);
       font-size: 14px;
       line-height: 1.5;
+      overflow-x: hidden;
     }
     .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem 4rem; }
+    @media (max-width: 480px) {
+      .wrap { padding: 0 1rem 3rem; }
+    }
 
     /* Header */
     .topbar {
@@ -53,7 +89,7 @@
       padding: 0.65rem 0;
     }
     .brand { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    .brand-title { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.025em; }
+    .brand-title { font-family: var(--font-serif, Georgia, serif); font-size: 1.2rem; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
     .spec-pill {
       font-family: var(--mono);
       font-size: 0.7rem;
@@ -63,9 +99,14 @@
       padding: 0.14rem 0.45rem;
       border-radius: 2px;
     }
-    .nav { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.82rem; }
+    .nav { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; font-size: 0.82rem; }
     .nav a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
     .nav a:hover { color: var(--ink); text-decoration: underline; }
+    .nav a.pill-link { padding: 0.28rem 0.6rem; text-decoration: none; }
+    .theme-toggle .icon-sun { display: none; }
+    .theme-toggle .icon-moon { display: block; }
+    [data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+    [data-theme="dark"] .theme-toggle .icon-moon { display: none; }
     .hero-sub {
       margin: 0.9rem 0 1rem;
       font-size: 0.98rem;
@@ -255,9 +296,10 @@
       gap: 0.85rem;
       padding: 0.9rem;
     }
+    @media (max-width: 600px) { .ab-view { grid-template-columns: 1fr; } }
     .ab-view.open { display: grid; }
     .ab-slot { background: var(--recess); border: 1px solid var(--bezel); padding: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; align-items: center; }
-    .ab-slot canvas { width: 224px; height: 224px; image-rendering: pixelated; background: #000; border: 1px solid var(--bezel); }
+    .ab-slot canvas { width: 100%; max-width: 224px; aspect-ratio: 1 / 1; height: auto; image-rendering: pixelated; background: #000; border: 1px solid var(--bezel); }
 
     /* Darkroom Contact Sheet Tray */
     .tray-wrap {
@@ -362,7 +404,7 @@
     }
     .ram-wall-tag {
       position: absolute; top: 3px; left: 5px; font-family: var(--mono); font-size: 0.62rem; font-weight: 700;
-      color: var(--red); background: rgba(255,255,255,0.92); padding: 0 3px; white-space: nowrap;
+      color: var(--red); background: var(--paper); padding: 0 3px; white-space: nowrap;
     }
     .ram-race-row { margin-bottom: 0.5rem; }
     .ram-race-row:last-of-type { margin-bottom: 0; }
@@ -371,7 +413,7 @@
       font-family: var(--mono); font-size: 0.7rem; margin-bottom: 0.18rem;
     }
     .ram-race-track {
-      position: relative; height: 20px; background: #ECEFF4; border: 1px solid #CBD5E1;
+      position: relative; height: 20px; background: var(--paper-sub); border: 1px solid var(--rule);
       border-radius: 2px; overflow: hidden; display: flex;
     }
     .ram-bar-oom { background: repeating-linear-gradient(-45deg, #DC2626, #DC2626 6px, #EF4444 6px, #EF4444 12px); height: 100%; }
@@ -383,6 +425,8 @@
     }
     .ram-pill.oom { background: #FEE2E2; color: #B91C1C; }
     .ram-pill.ok { background: #DCFCE7; color: #15803D; }
+    [data-theme="dark"] .ram-pill.oom { background: rgba(220, 38, 38, 0.22); color: #FCA5A5; }
+    [data-theme="dark"] .ram-pill.ok { background: rgba(22, 163, 74, 0.22); color: #86EFAC; }
     .ram-axis {
       position: relative; height: 14px; margin-top: 0.3rem; font-family: var(--mono); font-size: 0.62rem; color: var(--ink-3);
     }
@@ -406,13 +450,13 @@
     .nf4-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
     @media (max-width: 520px) { .nf4-grid { grid-template-columns: repeat(2, 1fr); } }
     .nf4-card {
-      background: var(--paper); border: 1px solid #CBD5E1; border-radius: 2px;
+      background: var(--paper); border: 1px solid var(--rule); border-radius: 2px;
       padding: 0.42rem 0.38rem; cursor: pointer; text-align: left;
       display: flex; flex-direction: column; gap: 0.14rem; font-family: var(--mono);
       transition: border-color 80ms ease, background 80ms ease;
     }
-    .nf4-card:hover { border-color: var(--amber); background: #FFFBEB; }
-    .nf4-card.is-zero { background: #F8FAFC; border-style: dashed; }
+    .nf4-card:hover { border-color: var(--amber); background: var(--paper-sub); }
+    .nf4-card.is-zero { background: var(--paper-sub); border-style: dashed; }
     .nf4-card.is-neg { border-top: 2.5px solid #DC2626; }
     .nf4-card.is-pos { border-top: 2.5px solid #16A34A; }
     .nf4-pos { font-size: 0.6rem; color: var(--ink-3); display: flex; justify-content: space-between; }
@@ -560,8 +604,8 @@
     .arx-caption {
       margin-top: 0.55rem;
       padding: 0.65rem 0.8rem;
-      background: #FFFFFF;
-      border: 1px solid #CBD5E1;
+      background: var(--paper);
+      border: 1px solid var(--rule);
       border-left: 3px solid var(--amber);
       border-radius: 2px;
       font-size: 0.78rem;
@@ -577,7 +621,7 @@
       font-family: var(--mono);
       font-size: 0.68rem;
       font-weight: 700;
-      color: #FFFFFF;
+      color: var(--paper);
       background: var(--ink);
       padding: 0.1rem 0.42rem;
       border-radius: 2px;
@@ -632,6 +676,11 @@
       align-items: center;
       gap: 0.35rem;
     }
+    [data-theme="dark"] .explain-toggle-btn {
+      background: rgba(229, 169, 82, 0.14);
+      color: #e5a952;
+      border-color: rgba(229, 169, 82, 0.4);
+    }
     .explain-toggle-btn:hover, .explain-toggle-btn.open {
       background: var(--amber);
       color: #FFFFFF;
@@ -659,6 +708,11 @@
       line-height: 1.25;
       transition: background 80ms ease, color 80ms ease;
     }
+    [data-theme="dark"] .q-btn {
+      background: rgba(229, 169, 82, 0.14);
+      color: #e5a952;
+      border-color: rgba(229, 169, 82, 0.4);
+    }
     .metric-chip > .q-btn {
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
@@ -684,19 +738,24 @@
       gap: 0.28rem;
       font-family: var(--mono);
       font-size: 0.69rem;
-      background: #FFFFFF;
+      background: var(--paper);
       border: 1px solid var(--rule);
       border-radius: 2px;
       padding: 0.18rem 0.38rem;
       color: var(--ink);
     }
+    [data-theme="dark"] .stat-chip.warn-collapse {
+      border-color: rgba(220, 38, 38, 0.45);
+      background: rgba(220, 38, 38, 0.16);
+    }
+    [data-theme="dark"] .stat-chip.warn-collapse .sv { color: #FCA5A5; }
     .stat-chip .sk { color: var(--ink-2); }
     .stat-chip .sv { font-weight: 600; color: var(--ink); }
     .metrics-explainer {
       display: none;
       margin-top: 0.95rem;
-      background: #FFFFFF;
-      border: 1px solid #CBD5E1;
+      background: var(--paper);
+      border: 1px solid var(--rule);
       border-top: 3px solid var(--cobalt);
       border-radius: 2px;
       padding: 0.85rem;
@@ -768,16 +827,20 @@
       padding: 0.4rem 0.55rem;
       line-height: 1.45;
     }
+    [data-theme="dark"] .mx-caveat {
+      background: rgba(229, 169, 82, 0.12);
+      border-left-color: #e5a952;
+    }
     .mx-cur {
       font-size: 0.73rem;
       color: var(--ink);
-      background: #FFFFFF;
+      background: var(--paper);
       border: 1px solid var(--rule);
       padding: 0.35rem 0.5rem;
       border-radius: 2px;
     }
     .mx-bench {
-      background: #FFFFFF;
+      background: var(--paper);
       border: 1px solid var(--rule);
       border-radius: 2px;
       padding: 0.55rem 0.65rem;
@@ -795,11 +858,12 @@
     .mx-bar-row.is-ref { font-weight: 700; color: var(--amber); }
     .mx-bar-lbl { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mx-bar-row.is-ref .mx-bar-lbl { color: var(--amber); }
-    .mx-bar-track { height: 7px; background: #E2E8F0; border-radius: 1px; overflow: hidden; }
+    .mx-bar-track { height: 7px; background: var(--rule); border-radius: 1px; overflow: hidden; }
     .mx-bar-fill { height: 100%; border-radius: 1px; }
     .mx-bar-val { text-align: right; color: var(--ink); font-weight: 600; }
     .mx-bar-note { color: var(--ink-3); font-size: 0.64rem; text-align: right; white-space: nowrap; }
   </style>
+  <link rel="stylesheet" href="../../shared/editorial.css" />
 </head>
 <body>
   <div class="wrap">
@@ -813,12 +877,22 @@
         <a href="#evolution">Evolution</a>
         <a href="#inside-8mb">Inside 8 MB</a>
         <a href="#dos-kit">DOS Kit</a>
-        <a href="https://github.com/dcower/persian386-diffusion">GitHub</a>
+        <a href="https://github.com/dcower/anachronisms/tree/main/386/image-gen" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="pill-link" href="../../">All Demos</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
       </nav>
     </header>
 
     <p class="hero-sub">
-      Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — zero GPU, zero FPU, zero floats. Twenty-seven generations across four paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN), running bit-exact in your browser via 97 KB WebAssembly.
+      Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — zero GPU, zero FPU, zero floats. Twenty-seven generations across four paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN), running in your browser via 97 KB WebAssembly.
     </p>
 
     <!-- HERO INSTRUMENT: THE 386 INFERENCE BENCH -->
@@ -2391,31 +2465,36 @@
         const fmt = v => chartMetric === 'c_int8_lap_var' ? v.toFixed(4) : (isPct ? v.toFixed(1) + '%' : v.toFixed(1));
 
         let svg = '';
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        const gridCol = isDark ? '#292825' : '#e4e1d9';
+        const mutedCol = isDark ? '#8a867c' : '#75726b';
+        const lineCol = isDark ? '#e5a952' : '#1d4ed8';
+        const dotStroke = isDark ? '#121211' : '#faf9f6';
         for (let g = 0; g <= 3; g++) {
           const y = padT + (g / 3) * plotH, val = maxL - (g / 3) * (maxL - minL);
-          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#E2E5EA" stroke-dasharray="2,3"/>`;
-          svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#7C8494" font-size="9" font-family="IBM Plex Mono, monospace">${chartMetric === 'c_int8_lap_var' ? val.toFixed(3) : val.toFixed(0)}</text>`;
+          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridCol}" stroke-dasharray="2,3"/>`;
+          svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${mutedCol}" font-size="9" font-family="IBM Plex Mono, monospace">${chartMetric === 'c_int8_lap_var' ? val.toFixed(3) : val.toFixed(0)}</text>`;
         }
         if (chartMetric === 'c_int8_diversity' && 20.1 >= minL && 20.1 <= maxL) {
           const ry = yAt(20.1);
           svg += `<line x1="${padL}" y1="${ry.toFixed(1)}" x2="${W - padR}" y2="${ry.toFixed(1)}" stroke="#16A34A" stroke-width="1" stroke-dasharray="4,3"/>`;
-          svg += `<text x="${W - padR - 2}" y="${(ry - 4).toFixed(1)}" text-anchor="end" fill="#15803D" font-size="8.2" font-family="IBM Plex Mono, monospace">Real 128² ref (20.1%)</text>`;
+          svg += `<text x="${W - padR - 2}" y="${(ry - 4).toFixed(1)}" text-anchor="end" fill="${isDark ? '#4ADE80' : '#15803D'}" font-size="8.2" font-family="IBM Plex Mono, monospace">Real 128² ref (20.1%)</text>`;
         }
         const ptPts = pts.map((p, i) => ({ x: xAt(i), v: p.ptVal })).filter(p => Number.isFinite(p.v));
         if (ptPts.length > 1) {
-          svg += `<path d="${ptPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="#7C8494" stroke-width="1.4" stroke-dasharray="3,3"/>`;
+          svg += `<path d="${ptPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${mutedCol}" stroke-width="1.4" stroke-dasharray="3,3"/>`;
         }
         if (pts.length > 1) {
-          svg += `<path d="${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ')}" fill="none" stroke="#1D4ED8" stroke-width="2"/>`;
+          svg += `<path d="${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ')}" fill="none" stroke="${lineCol}" stroke-width="2"/>`;
         }
         pts.forEach((p, i) => {
           const x = xAt(i), y = yAt(p.val), isAct = p.idx === evoIdx;
           const anchor = x > W - 75 ? 'end' : (x < padL + 55 ? 'start' : 'middle');
           svg += `<g style="cursor:pointer" data-idx="${p.idx}">`;
-          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 5 : 3.2}" fill="${isAct ? '#D94826' : '#1D4ED8'}" stroke="#FFFFFF" stroke-width="1.2"/>`;
+          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 5 : 3.2}" fill="${isAct ? '#D94826' : lineCol}" stroke="${dotStroke}" stroke-width="1.2"/>`;
           if (isAct) svg += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="#D94826" font-size="10" font-weight="600" font-family="IBM Plex Mono, monospace">${esc(p.label)}: ${fmt(p.val)}</text>`;
           if (i === 0 || i === pts.length - 1 || isAct || i % 3 === 0) {
-            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="${isAct ? '#D94826' : '#7C8494'}" font-size="9" font-family="IBM Plex Mono, monospace">${esc(p.label)}</text>`;
+            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="${isAct ? '#D94826' : mutedCol}" font-size="9" font-family="IBM Plex Mono, monospace">${esc(p.label)}</text>`;
           }
           svg += `</g>`;
         });
@@ -2705,12 +2784,12 @@
                 </div>
               </div>
               <div>
-                <svg viewBox="0 0 352 104" style="width:100%;height:auto;display:block;background:#F8FAFC;border:1px solid var(--rule);border-radius:2px;">
+                <svg viewBox="0 0 352 104" style="width:100%;height:auto;display:block;background:var(--paper-sub);border:1px solid var(--rule);border-radius:2px;">
                   ${bars}
                   <polyline points="${curvePts.join(' ')}" fill="none" stroke="#D94826" stroke-width="1.8" stroke-dasharray="3,2"/>
-                  <text x="14" y="100" fill="#64748B" font-size="7.5" font-family="IBM Plex Mono, monospace">-3σ</text>
-                  <text x="176" y="100" text-anchor="middle" fill="#64748B" font-size="7.5" font-family="IBM Plex Mono, monospace">0 (dashed = ideal Gaussian)</text>
-                  <text x="338" y="100" text-anchor="end" fill="#64748B" font-size="7.5" font-family="IBM Plex Mono, monospace">+3σ</text>
+                  <text x="14" y="100" fill="var(--ink-3)" font-size="7.5" font-family="IBM Plex Mono, monospace">-3σ</text>
+                  <text x="176" y="100" text-anchor="middle" fill="var(--ink-3)" font-size="7.5" font-family="IBM Plex Mono, monospace">0 (dashed = ideal Gaussian)</text>
+                  <text x="338" y="100" text-anchor="end" fill="var(--ink-3)" font-size="7.5" font-family="IBM Plex Mono, monospace">+3σ</text>
                 </svg>
               </div>
             </div>
@@ -2736,8 +2815,8 @@
                   <span>Token ${i}: s=${s} (Δ=${maxS - s} → LUT=${lutW[i]})</span>
                   <span>INT <strong>${pInt.toFixed(1)}%</strong> · FP32 ${pFp.toFixed(1)}%</span>
                 </div>
-                <div style="height:8px;background:#E2E8F0;border-radius:1px;overflow:hidden;margin-top:2px;">
-                  <div style="height:100%;width:${pInt.toFixed(1)}%;background:#6D28D9;"></div>
+                <div style="height:8px;background:var(--rule);border-radius:1px;overflow:hidden;margin-top:2px;">
+                  <div style="height:100%;width:${pInt.toFixed(1)}%;background:var(--cobalt);"></div>
                 </div>
               </div>
             `;
@@ -2757,9 +2836,9 @@
                   All 4×4, 8×8, DiT, and MaskGIT attention heads replace <code>exp(x)</code> with <code>V3_EXP_LUT[s_max - s_i]</code> and one integer division. Max error vs float32 softmax: <strong>${maxErr.toFixed(2)}%</strong>.
                 </p>
               </div>
-              <div style="background:#FAF8FF;border:1px solid #DDD6FE;padding:0.55rem 0.65rem;border-radius:2px;">
+              <div style="background:var(--paper-sub);border:1px solid var(--rule);padding:0.55rem 0.65rem;border-radius:2px;">
                 ${barsHtml}
-                <div class="mono" style="font-size:0.66rem;color:#5B21B6;margin-top:0.35rem;">sum = ${sumW} · 1 integer divide per output channel · 0 exp() calls</div>
+                <div class="mono" style="font-size:0.66rem;color:var(--cobalt);margin-top:0.35rem;">sum = ${sumW} · 1 integer divide per output channel · 0 exp() calls</div>
               </div>
             </div>
           `;
@@ -2944,6 +3023,48 @@
         startSingleJob(modelSelect.value, initialSeed, null);
       });
       loadDosGallery();
+
+      // Unified Light/Dark theme toggle synced with dcower.com via localStorage['theme']
+      const themeBtn = document.getElementById('theme-toggle');
+      const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function syncThemeLabel(theme) {
+        if (!themeBtn) return;
+        themeBtn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+        themeBtn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+      }
+      function applyTheme(theme, persist) {
+        document.documentElement.dataset.theme = theme;
+        if (persist) {
+          try {
+            localStorage.setItem('theme', theme);
+            localStorage.setItem('anach-theme', theme);
+          } catch (_) {}
+        }
+        syncThemeLabel(theme);
+        if (iters.length) renderChart();
+        window.dispatchEvent(new CustomEvent('anach-theme-change', { detail: { theme } }));
+      }
+      syncThemeLabel(document.documentElement.dataset.theme || 'light');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          const cur = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+          applyTheme(cur === 'dark' ? 'light' : 'dark', true);
+        });
+      }
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', (e) => {
+          let stored = null;
+          try { stored = localStorage.getItem('theme') || localStorage.getItem('anach-theme'); } catch (_) {}
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'dark' : 'light', false);
+          }
+        });
+      }
+      window.addEventListener('storage', (e) => {
+        if ((e.key === 'theme' || e.key === 'anach-theme') && (e.newValue === 'light' || e.newValue === 'dark')) {
+          applyTheme(e.newValue, false);
+        }
+      });
     })();
   </script>
 </body>

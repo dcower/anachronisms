@@ -149,8 +149,8 @@
 
     if (countEl) {
       countEl.textContent = visible === totalCount
-        ? totalCount + ' interactive exhibits'
-        : 'Showing ' + visible + ' of ' + totalCount + ' exhibits';
+        ? 'Interactive browser exhibits'
+        : 'Showing ' + visible + (visible === 1 ? ' exhibit' : ' exhibits') + ' in category';
     }
   }
 

@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Anachronistic Computing — 17 Live Exhibits</title>
-  <meta name="description" content="17 interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on 1993 SNES SuperFX and 1998 Dreamcast VMU hardware.">
+  <title>Anachronistic Computing — Dillon Cower</title>
+  <meta name="description" content="Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on 1991 Intel 80386, 1993 SNES SuperFX, and 1998 Dreamcast VMU hardware.">
   <link rel="canonical" href="https://dcower.com/anachronisms/">
-  <meta property="og:title" content="Anachronistic Computing — 17 Live Exhibits">
-  <meta property="og:description" content="17 interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on 1993 SNES SuperFX and 1998 Dreamcast VMU hardware.">
+  <meta property="og:title" content="Anachronistic Computing — Dillon Cower">
+  <meta property="og:description" content="Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on 1991 Intel 80386, 1993 SNES SuperFX, and 1998 Dreamcast VMU hardware.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/gaussian-splats/rom/out/vfx_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Anachronistic Computing — 17 Live Exhibits">
-  <meta name="twitter:description" content="17 interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on 1993 SNES SuperFX and 1998 Dreamcast VMU hardware.">
+  <meta name="twitter:title" content="Anachronistic Computing — Dillon Cower">
+  <meta name="twitter:description" content="Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on 1991 Intel 80386, 1993 SNES SuperFX, and 1998 Dreamcast VMU hardware.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/gaussian-splats/rom/out/vfx_grid_bsnes.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161614'/%3E%3Crect x='9' y='9' width='14' height='14' rx='1' fill='none' stroke='%23e5a952' stroke-width='2'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e5a952'/%3E%3Cpath d='M12 5v4M20 5v4M12 23v4M20 23v4M5 12h4M5 20h4M23 12h4M23 20h4' stroke='%23b9b5ab' stroke-width='1.8' stroke-linecap='square'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,7 +43,6 @@
         <a class="nav-home-hide" href="https://dcower.com/">Home</a>
         <a class="nav-home-hide" href="https://dcower.com/projects/">Projects</a>
         <a href="#exhibits" class="active">Exhibits</a>
-        <a href="#matrix">Hardware</a>
         <a href="https://github.com/dcower/anachronisms" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -63,15 +62,16 @@
       <div class="container">
         <div class="hero-inner">
           <div class="hero-copy">
-            <p class="eyebrow">1993–1998 SILICON × 2020s ML</p>
+            <p class="eyebrow">1991–1998 SILICON × 2020s ML</p>
             <h1>Anachronistic Computing</h1>
             <p class="lead">
-              Seventeen interactive browser exhibits running modern neural networks, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, pixel diffusion, and self-executing AI code generators natively on 1993 SNES SuperFX cartridges and 1998 Dreamcast VMU binaries—pure integer math, no shortcuts.
+              Interactive browser exhibits running modern neural networks, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, pixel diffusion, and self-executing AI code generators natively on 1991 Intel 80386 MS-DOS, 1993 SNES SuperFX cartridges, and 1998 Dreamcast VMU binaries—pure integer math, no shortcuts.
             </p>
           </div>
           <div class="era-strip" aria-label="Featured hardware targets">
-            <span class="era-chip"><span class="era-year">1993</span> SNES SuperFX · 14 ROMs</span>
-            <span class="era-chip"><span class="era-year">1998</span> Dreamcast VMU · 3 Binaries</span>
+            <span class="era-chip"><span class="era-year">1991</span> Intel 80386</span>
+            <span class="era-chip"><span class="era-year">1993</span> SNES SuperFX</span>
+            <span class="era-chip"><span class="era-year">1998</span> Dreamcast VMU</span>
           </div>
         </div>
         <canvas id="signal-divider" class="signal-divider" aria-hidden="true"></canvas>
@@ -83,20 +83,23 @@
         <div class="section-head">
           <div class="section-head-left">
             <h2 id="exhibits-heading" class="section-title">Exhibits</h2>
-            <p class="section-meta" id="exhibit-count">17 interactive exhibits</p>
+            <p class="section-meta" id="exhibit-count">Interactive browser exhibits</p>
           </div>
           <div class="filter-bar" role="group" aria-label="Filter exhibits by category">
             <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">
-              All <span class="pill-count">(17)</span>
+              All
             </button>
             <button type="button" class="filter-btn" data-filter="snes-visuals" aria-pressed="false">
-              SNES Visuals &amp; Audio <span class="pill-count">(6)</span>
+              SNES Visuals &amp; Audio
             </button>
             <button type="button" class="filter-btn" data-filter="snes-codegen" aria-pressed="false">
-              SNES Code-Gen <span class="pill-count">(8)</span>
+              SNES Code-Gen
             </button>
             <button type="button" class="filter-btn" data-filter="vmu" aria-pressed="false">
-              Dreamcast VMU <span class="pill-count">(3)</span>
+              Dreamcast VMU
+            </button>
+            <button type="button" class="filter-btn" data-filter="i386" aria-pressed="false">
+              Intel 386
             </button>
           </div>
         </div>
@@ -645,63 +648,38 @@
               </div>
             </div>
           </article>
-        </div>
-      </div>
-    </section>
 
-    <section id="matrix" class="section matrix-section" aria-labelledby="matrix-heading">
-      <div class="container">
-        <div class="section-head">
-          <div class="section-head-left">
-            <h2 id="matrix-heading">Hardware</h2>
-            <p class="section-meta">HARDWARE BUDGETS ACROSS ALL 17 EXHIBITS</p>
-          </div>
-        </div>
-
-        <div class="matrix-shell">
-          <table class="matrix-table">
-            <thead>
-              <tr>
-                <th scope="col">Platform &amp; Track</th>
-                <th scope="col">Clock &amp; CPU</th>
-                <th scope="col">RAM / Cache</th>
-                <th scope="col">Display &amp; Audio</th>
-                <th scope="col">On-Chip ML Workloads</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-label="Platform & Track">
-                  <span class="cell-machine">1993 SNES SuperFX · Visuals &amp; Audio</span>
-                  <span class="cell-sub">6 Exhibits · Ex. 01–06</span>
-                </td>
-                <td data-label="Clock & CPU" class="mono">21.47 MHz · 16-bit GSU-2 + SPC700</td>
-                <td data-label="RAM / Cache" class="mono highlight-num">64 KB SRAM · 512 B I-Cache</td>
-                <td data-label="Display & Audio" class="mono">256×224 Mode 3 · S-DSP Stereo</td>
-                <td data-label="On-Chip ML Workloads">5-Track AI Symphony v2 + Live BRR Synth, 4-Track AI Music v1, 3D Gaussian Splatting + 6 VFX, 5.2s &amp; 16.3s GANs, Pixel Diffusion</td>
-              </tr>
-              <tr>
-                <td data-label="Platform & Track">
-                  <span class="cell-machine">1993 SNES SuperFX · Code-Gen</span>
-                  <span class="cell-sub">8 Exhibits · Ex. 07–14</span>
-                </td>
-                <td data-label="Clock & CPU" class="mono">21.47 MHz · 16-bit GSU-2</td>
-                <td data-label="RAM / Cache" class="mono highlight-num">64 KB SRAM · 128 KB ROM</td>
-                <td data-label="Display & Audio" class="mono">Mode 1/3 · 15–60 FPS</td>
-                <td data-label="On-Chip ML Workloads">1.58-bit MinGRU compiling games, vectors, sketches, ARC solvers, 3D CSG, shaders &amp; raw GSU-2 JIT</td>
-              </tr>
-              <tr>
-                <td data-label="Platform & Track">
-                  <span class="cell-machine">1998 Dreamcast VMU</span>
-                  <span class="cell-sub">3 Exhibits · Ex. 15–17</span>
-                </td>
-                <td data-label="Clock & CPU" class="mono">~600 kHz · 8-bit LC8670</td>
-                <td data-label="RAM / Cache" class="mono highlight-num highlight-accent">512 Bytes RAM</td>
-                <td data-label="Display & Audio" class="mono">48×32 1-bit LCD · Piezo</td>
-                <td data-label="On-Chip ML Workloads">3-layer MinGRU headlines, Atkinson-dithered cats, bytecode shaders + Timer-1 bytebeat synth</td>
-              </tr>
-            </tbody>
-          </table>
+          <!-- PERSIAN386: Pure-Integer Image Generation on a 1991 Intel 80386 -->
+          <article class="exhibit-card" data-category="i386">
+            <div class="card-plaque">
+              <span class="catalog-id">386 · 1991</span>
+              <div class="plaque-right">
+                <div class="media-toggle" role="group" aria-label="PERSIAN386 preview mode">
+                  <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./386/image-gen/out/v27_c_coats.png" data-media-alt="Five Persian cat coat styles generated with pure integer math for a 1991 Intel 80386">Still</button>
+                  <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./386/image-gen/out/dosbox_vga.png" data-media-alt="PERSIAN.EXE running in DOSBox VGA Mode 13h on an emulated 386 with 8 MB RAM">VGA</button>
+                </div>
+                <span class="codename">PERSIAN386</span>
+              </div>
+            </div>
+            <a class="display-stage" href="./386/image-gen/" aria-label="Launch PERSIAN386 Pure-Integer Image Generation exhibit">
+              <span class="corner tl" aria-hidden="true"></span>
+              <span class="corner tr" aria-hidden="true"></span>
+              <span class="corner bl" aria-hidden="true"></span>
+              <span class="corner br" aria-hidden="true"></span>
+              <img class="display-media display-media--pixel" src="./386/image-gen/out/v27_c_coats.png" alt="Five Persian cat coat styles generated with pure integer math for a 1991 Intel 80386" width="640" height="256">
+            </a>
+            <div class="card-body">
+              <h3 class="card-title">PERSIAN386 — Pure-Integer Image Gen</h3>
+              <p class="hw-line">Intel 80386 · No FPU · MS-DOS 8 MB RAM · 97 KB WASM</p>
+              <p class="card-blurb">
+                27 pure-integer models across 4 paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN) built for a 1991 Intel 80386 under MS-DOS with 8 MB RAM and VGA Mode 13h, running live in a <code>97 KB</code> WebAssembly demo.
+              </p>
+              <div class="card-actions">
+                <a class="btn btn-primary" href="./386/image-gen/">Launch Exhibit <span aria-hidden="true">→</span></a>
+                <span class="cat-badge">Intel 386</span>
+              </div>
+            </div>
+          </article>
         </div>
       </div>
     </section>

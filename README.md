@@ -2,11 +2,17 @@
 
 **Live Gallery:** [dcower.com/anachronisms](https://dcower.com/anachronisms/)
 
-Seventeen interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony & music, pixel diffusion, and self-executing code synthesizers natively on 1993 Super Nintendo (SNES + SuperFX GSU-2) cartridges and 1998 Sega Dreamcast VMU binaries—all using pure integer arithmetic, real hardware captures, and bootable `.sfc` / `.vms` ROMs.
+Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony & music, pixel diffusion, and self-executing code synthesizers natively on 1991 Intel 80386 MS-DOS, 1993 Super Nintendo (SNES + SuperFX GSU-2) cartridges, and 1998 Sega Dreamcast VMU binaries—all using pure integer arithmetic, real hardware captures, and bootable binaries / ROMs.
 
 ## Exhibits
 
-### 1993 SNES SuperFX — Visuals & Audio (Ex. 01–06)
+### 1991 Intel 80386 — MS-DOS
+
+| Exhibit | Live Demo | Hardware Target | Summary |
+| :--- | :--- | :--- | :--- |
+| [PERSIAN386 — Pure-Integer Image Gen](386/image-gen/) | [Launch](https://dcower.com/anachronisms/386/image-gen/) | Intel 80386 · No FPU · MS-DOS 8 MB RAM | 27 pure-integer models across 4 paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, MaskGIT + VQGAN) built for a 1991 386 under MS-DOS with VGA Mode 13h and a 97 KB WebAssembly browser demo. |
+
+### 1993 SNES SuperFX — Visuals & Audio
 
 | Ex. | Exhibit | Live Demo | Hardware Target | Summary |
 | :--- | :--- | :--- | :--- | :--- |
@@ -17,7 +23,7 @@ Seventeen interactive browser exhibits running modern generative models, 3D Gaus
 | **05** | [HQ Persian Cat GAN](snes/image-gen/hq/) | [Launch](https://dcower.com/anachronisms/snes/image-gen/hq/) | GSU-2 21.47 MHz · 32-Slice Window · Mode 3 | Full-channel `64×64` generator that fits inside 64 KB of cart SRAM by streaming 32 overlapping horizontal slices directly down the Mode 3 framebuffer in `16.3s`. |
 | **06** | [Multi-Step Pixel Diffusion](snes/image-gen/diffusion/) | [Launch](https://dcower.com/anachronisms/snes/image-gen/diffusion/) | GSU-2 21.47 MHz · 64×64 Rectified Flow U-Net | Iterative Rectified Flow pixel diffusion running directly on the SuperFX chip, denoising pure RGB static step by step in SRAM into `64×64` Persian cats. |
 
-### 1993 SNES SuperFX — Code-Gen (Ex. 07–14)
+### 1993 SNES SuperFX — Code-Gen
 
 | Ex. | Exhibit | Live Demo | Hardware Target | Summary |
 | :--- | :--- | :--- | :--- | :--- |
@@ -30,7 +36,7 @@ Seventeen interactive browser exhibits running modern generative models, 3D Gaus
 | **13** | [Stack-VM AI Demoscene Shader Coder](snes/code-gen/shaders/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/shaders/) | GSU-2 · 128 KB ROM · Mode 3 Shaders | Emits stack-VM fragment shaders—plasma fields, polar tunnels, moiré waves, and interference patterns—and evaluates them across 256-color Mode 3 palettes. |
 | **14** | [AI 60 FPS Micro-Game Coder](snes/code-gen/arcade/) | [Launch](https://dcower.com/anachronisms/snes/code-gen/arcade/) | GSU-2 + 65C816 · 128 KB ROM · 6 Genres | Synthesizes fresh arcade rulesets across 6 classic genres on hardware and boots them at 60 FPS alongside an interactive rules inspector. |
 
-### 1998 Sega Dreamcast VMU (Ex. 15–17)
+### 1998 Sega Dreamcast VMU
 
 | Ex. | Exhibit | Live Demo | Hardware Target | Summary |
 | :--- | :--- | :--- | :--- | :--- |
@@ -42,6 +48,7 @@ Seventeen interactive browser exhibits running modern generative models, 3D Gaus
 
 | Platform & Track | Clock & CPU | Memory & Cache | Display & Audio |
 | :--- | :--- | :--- | :--- |
+| **1991 Intel 80386 · MS-DOS** | `33 MHz` 32-bit 80386DX · No 80387 FPU | `8 MB` RAM · Static activation pool | `320×200` VGA Mode 13h (256 colors) |
 | **1993 SNES SuperFX · Visuals & Audio** | `21.47 MHz` 16-bit GSU-2 · `3.58 MHz` 65C816 · `1.024 MHz` Sony SPC700 | `64 KB` Cart SRAM · `512 B` GSU I-Cache · `64 KB` Audio RAM | `256×224` Mode 3 (256 colors) · 8-channel BRR S-DSP stereo |
 | **1993 SNES SuperFX · Code-Gen** | `21.47 MHz` 16-bit GSU-2 · `3.58 MHz` 65C816 | `64 KB` Cart SRAM · `128 KB` LoROM · `512 B` GSU I-Cache | Mode 1 / Mode 3 · `15–60 FPS` |
 | **1998 Dreamcast VMU** | `~600 kHz` 8-bit Sanyo LC8670 | `512 B` Work RAM · `<= 64 KB` single-bank Flash | `48×32` 1-bit monochrome LCD · Timer-1 piezo buzzer |
@@ -51,7 +58,7 @@ Seventeen interactive browser exhibits running modern generative models, 3D Gaus
 Each exhibit folder is self-contained with its own `ml/` training/export scripts, `rom/` assembly & verification tools, and `web/` browser demo:
 
 ```bash
-# Serve the full gallery + all 17 interactive browser exhibits locally
+# Serve the full gallery and interactive browser exhibits locally
 uv run python -m http.server 8000
 # Open http://localhost:8000/
 
