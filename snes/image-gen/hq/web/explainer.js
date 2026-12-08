@@ -192,7 +192,10 @@ function renderFeatureMapCanvas(canvas, tensorU8, res, ch, rawRgb) {
   ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
 }
 
-export function createExplainer() {
+export function createExplainer(opts = {}) {
+  const notifyInteract = () => {
+    opts.onInteract?.();
+  };
   const el = {
     zBars: document.getElementById("exp-z-bars"),
     stage0: document.getElementById("exp-stage-0"),
@@ -247,6 +250,7 @@ export function createExplainer() {
       btn.textContent = String(s + 1);
       btn.setAttribute("aria-label", `Inspect strip ${s + 1} of 8`);
       btn.addEventListener("click", () => {
+        notifyInteract();
         stopStripPlay();
         setActiveStrip(s);
       });
@@ -584,6 +588,7 @@ export function createExplainer() {
     };
     canvas.addEventListener("pointermove", updateFromEvent);
     canvas.addEventListener("pointerdown", (e) => {
+      notifyInteract();
       canvas.setPointerCapture?.(e.pointerId);
       updateFromEvent(e);
     });
@@ -591,16 +596,21 @@ export function createExplainer() {
 
   // Bind controls once
   if (el.stripPlay) {
-    el.stripPlay.addEventListener("click", toggleStripPlay);
+    el.stripPlay.addEventListener("click", () => {
+      notifyInteract();
+      toggleStripPlay();
+    });
   }
   if (el.stripRange) {
     el.stripRange.addEventListener("input", () => {
+      notifyInteract();
       stopStripPlay();
       setActiveStrip(Number(el.stripRange.value));
     });
   }
   el.cropBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
+      notifyInteract();
       const preset = CROP_PRESETS[btn.dataset.cropRegion];
       if (!preset) return;
       state.cropX0 = preset.x0;

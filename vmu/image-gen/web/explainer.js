@@ -326,7 +326,7 @@ function drawOlive48x32(canvas, pixels, opts = {}) {
   }
 }
 
-export function initVisualExplainer(rootEl) {
+export function initVisualExplainer(rootEl, opts = {}) {
   if (!rootEl) return { attachRom() {} };
 
   const st = {
@@ -1186,6 +1186,7 @@ export function initVisualExplainer(rootEl) {
     renderCodebook4x2();
   });
   cbGridCanvas?.addEventListener('click', (e) => {
+    opts.onInspectCodebook?.();
     cbState.selectedTok = gridEventToTok(e);
     cbState.hoverTok = cbState.selectedTok;
     cbState.hoverCell = -1;
@@ -1206,6 +1207,7 @@ export function initVisualExplainer(rootEl) {
     renderCodebook4x2();
   });
   cbCatCanvas?.addEventListener('click', (e) => {
+    opts.onInspectCodebook?.();
     const cell = catEventToCell(e);
     cbState.hoverCell = cell;
     cbState.selectedTok = cbState.cellTokens[cell];

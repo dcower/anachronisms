@@ -1025,6 +1025,7 @@
           <button class="random-cap" id="random-btn" title="Shortcut: R or Space">RANDOM</button>
           <button class="hw-btn" id="gen-btn">Run</button>
           <button class="hw-btn" id="burst-btn">Burst 4x</button>
+          <button class="hw-btn active" id="auto-btn" aria-pressed="true" title="Toggle continuous auto-generation">Auto: ON</button>
           <button class="hw-btn" id="stop-btn" disabled>Stop</button>
         </div>
         <div class="row" id="disp-mode-btns">
@@ -1574,6 +1575,44 @@
       let pinA = null, pinB = null;
       let raceAbort = false;
       let raceTargetCanvas = null;
+      let autoMode = true;
+      let autoTimer = null;
+      const autoBtn = document.getElementById('auto-btn');
+
+      function syncAutoBtn() {
+        if (!autoBtn) return;
+        autoBtn.classList.toggle('active', autoMode);
+        autoBtn.setAttribute('aria-pressed', String(autoMode));
+        autoBtn.textContent = autoMode ? 'Auto: ON' : 'Auto: OFF';
+      }
+
+      function clearAutoTimer() {
+        if (autoTimer) {
+          clearTimeout(autoTimer);
+          autoTimer = null;
+        }
+      }
+
+      function pauseAutoMode() {
+        clearAutoTimer();
+        if (!autoMode) return;
+        autoMode = false;
+        syncAutoBtn();
+      }
+
+      function scheduleNextAutoJob() {
+        clearAutoTimer();
+        if (!autoMode || benchMode !== 'crt' || isRaceRun || document.hidden) return;
+        autoTimer = setTimeout(() => {
+          autoTimer = null;
+          if (!autoMode || benchMode !== 'crt' || isRaceRun || document.hidden) return;
+          if (document.getElementById('status-led').classList.contains('busy')) return;
+          const cur = Number(seedInput.value) || 20;
+          const nextSeed = cur >= 999999 ? 1 : cur + 1;
+          seedInput.value = nextSeed;
+          startSingleJob(modelSelect.value, nextSeed, null);
+        }, 2500);
+      }
 
       const params = new URLSearchParams(location.search);
       const paramModel = params.get('model') || params.get('v');
@@ -1889,7 +1928,7 @@
         filmstripEl.querySelectorAll('.film-cell').forEach(el => {
           const idx = Number(el.dataset.idx);
           drawRgbToCanvas(el.querySelector('canvas'), stepFrames[idx].rgb, stepFrames[idx].size);
-          el.addEventListener('click', () => { stopPlayback(); scrubIdx = idx; updateScrubberUI(); });
+          el.addEventListener('click', () => { pauseAutoMode(); stopPlayback(); scrubIdx = idx; updateScrubberUI(); });
         });
       }
 
@@ -1984,6 +2023,7 @@
 
       function restoreFromTray(i) {
         if (i < 0 || i >= tray.length) return;
+        pauseAutoMode();
         stopPlayback();
         trayCursor = i;
         const item = tray[i];
@@ -2109,6 +2149,7 @@
             pinned: false
           });
           if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(m); }
+          scheduleNextAutoJob();
           return;
         }
         if (m.type === 'cancelled') {
@@ -2135,6 +2176,7 @@
       }
 
       async function startSingleJob(url, seed, preemptFrom) {
+        clearAutoTimer();
         stopPlayback();
         syncUrl();
         const dosCmdEl = document.getElementById('dos-cmd-pre');
@@ -2171,6 +2213,7 @@
       }
 
       function setBenchMode(mode) {
+        if (mode !== 'crt') pauseAutoMode();
         benchMode = mode;
         document.getElementById('mode-crt-btn').classList.toggle('active', mode === 'crt');
         document.getElementById('mode-race-btn').classList.toggle('active', mode === 'race');
@@ -2240,6 +2283,7 @@
       });
       document.querySelectorAll('.golden-seed').forEach(b => {
         b.addEventListener('click', () => {
+          pauseAutoMode();
           seedInput.value = b.dataset.seed;
           setBenchMode('crt');
           startSingleJob(modelSelect.value, Number(b.dataset.seed), null);
@@ -2287,7 +2331,31 @@
         document.getElementById('xray-line').style.left = pct + '%';
       });
 
+      if (autoBtn) {
+        autoBtn.addEventListener('click', () => {
+          autoMode = !autoMode;
+          syncAutoBtn();
+          if (autoMode) {
+            if (benchMode !== 'crt') setBenchMode('crt');
+            if (!document.getElementById('status-led').classList.contains('busy') && !isRaceRun) {
+              scheduleNextAutoJob();
+            }
+          } else {
+            clearAutoTimer();
+          }
+        });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clearAutoTimer();
+        } else if (autoMode && benchMode === 'crt' && !isRaceRun && !document.getElementById('status-led').classList.contains('busy')) {
+          scheduleNextAutoJob();
+        }
+      });
+
       document.getElementById('stop-btn').addEventListener('click', () => {
+        pauseAutoMode();
         raceAbort = true;
         currentJobId++;
         if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(null); }
@@ -2467,10 +2535,10 @@
       liveCanvas.addEventListener('mouseleave', () => { if (showDac) { hoverDacIdx = -1; renderDacSwatch(); } });
 
       /* Step Scrubber */
-      stepSlider.addEventListener('input', () => { stopPlayback(); scrubIdx = Number(stepSlider.value); updateScrubberUI(); });
-      document.getElementById('play-btn').addEventListener('click', startPlayback);
-      document.getElementById('prev-step-btn').addEventListener('click', () => { stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); } });
-      document.getElementById('next-step-btn').addEventListener('click', () => { stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); } });
+      stepSlider.addEventListener('input', () => { pauseAutoMode(); stopPlayback(); scrubIdx = Number(stepSlider.value); updateScrubberUI(); });
+      document.getElementById('play-btn').addEventListener('click', () => { pauseAutoMode(); startPlayback(); });
+      document.getElementById('prev-step-btn').addEventListener('click', () => { pauseAutoMode(); stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); } });
+      document.getElementById('next-step-btn').addEventListener('click', () => { pauseAutoMode(); stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); } });
       document.getElementById('speed-btn').addEventListener('click', (e) => {
         playSpeed = playSpeed === 1 ? 0.25 : 1;
         e.target.textContent = playSpeed === 1 ? '1x' : '0.25x';
@@ -2483,8 +2551,8 @@
         if (e.key === 'r' || e.key === 'R' || e.code === 'Space') { e.preventDefault(); triggerRandom(); }
         else if (e.key === '[') { if (trayCursor < tray.length - 1) restoreFromTray(trayCursor + 1); }
         else if (e.key === ']') { if (trayCursor > 0) restoreFromTray(trayCursor - 1); }
-        else if (e.code === 'ArrowLeft') { e.preventDefault(); stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); } }
-        else if (e.code === 'ArrowRight') { e.preventDefault(); stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); } }
+        else if (e.code === 'ArrowLeft') { e.preventDefault(); pauseAutoMode(); stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); } }
+        else if (e.code === 'ArrowRight') { e.preventDefault(); pauseAutoMode(); stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); } }
         else if (e.key === 'v' || e.key === 'V') {
           const btn = document.querySelector('#disp-mode-btns .hw-btn[data-disp="' + (dispMode === 'vga256' ? 'rgb' : 'vga256') + '"]');
           if (btn) btn.click();

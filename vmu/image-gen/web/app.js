@@ -130,8 +130,12 @@ class VMUCatApp {
     this.booted = false;
     this.lastFrameTime = 0;
     this.cycleCarry = 0;
+    this.autoMode = true;
+    this.autoTimer = null;
+    this._awaitingCatFinish = false;
 
     // DOM references
+    this.autoBtn = document.getElementById('btn-auto-toggle');
     this.lcdCanvas = document.getElementById('vmu-lcd-canvas');
     this.lcdCtx = this.lcdCanvas.getContext('2d');
     this.iconEls = {
@@ -167,8 +171,11 @@ class VMUCatApp {
 
     this._initLcdCanvas();
     this._bindControls();
+    this._syncAutoBtn();
     this._renderSampleSeeds();
-    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'));
+    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'), {
+      onInspectCodebook: () => this.pauseAutoMode(),
+    });
     this.codeTour = createCatCodeTour(document.getElementById('code-tour-root'));
     this._bindArchTabs();
   }
@@ -249,9 +256,80 @@ class VMUCatApp {
     this.statusBadge.dataset.state = state;
   }
 
+  _syncAutoBtn() {
+    if (!this.autoBtn) return;
+    this.autoBtn.classList.toggle('is-muted', !this.autoMode);
+    this.autoBtn.setAttribute('aria-pressed', String(this.autoMode));
+    const lbl = this.autoBtn.querySelector('.audio-label');
+    if (lbl) lbl.textContent = this.autoMode ? 'Auto ON' : 'Auto OFF';
+  }
+
+  _clearAutoTimer() {
+    if (this.autoTimer) {
+      clearTimeout(this.autoTimer);
+      this.autoTimer = null;
+    }
+  }
+
+  pauseAutoMode() {
+    this._clearAutoTimer();
+    if (!this.autoMode) return;
+    this.autoMode = false;
+    this._syncAutoBtn();
+  }
+
+  toggleAutoMode() {
+    this.autoMode = !this.autoMode;
+    this._syncAutoBtn();
+    if (this.autoMode) {
+      if (this.booted) {
+        const app = this.emu.readAppState();
+        if (app.romStatus === 2 && app.halted) {
+          this._scheduleAutoCat();
+        }
+      }
+    } else {
+      this._clearAutoTimer();
+    }
+  }
+
+  _scheduleAutoCat() {
+    this._clearAutoTimer();
+    if (!this.autoMode || !this.booted || document.hidden) return;
+    this.autoTimer = setTimeout(() => {
+      this.autoTimer = null;
+      if (!this.autoMode || !this.booted || document.hidden) return;
+      const app = this.emu.readAppState();
+      if (app.romStatus === 1 && !app.halted) return;
+      this._triggerAutoNextCat();
+    }, 2500);
+  }
+
+  _triggerAutoNextCat() {
+    if (!this.booted) return;
+    const btnA = document.getElementById('btn-a');
+    if (btnA) btnA.classList.add('is-pressed');
+    setTimeout(() => {
+      if (btnA) btnA.classList.remove('is-pressed');
+    }, 110);
+
+    if (this.emu.halted) {
+      if (this.emu.p3Buttons !== 0xFF) {
+        this.emu.setButtons(0);
+        this.emu.run(200);
+      }
+      this._awaitingCatFinish = true;
+      this.emu.setButtons(BTN_A);
+    } else {
+      this._awaitingCatFinish = true;
+      this.pendingTap = BTN_A;
+    }
+  }
+
   pressButton(bit, btnEl = null) {
     if (!this.booted) return;
     this.audio.unlock();
+    this._clearAutoTimer();
 
     if (bit === BTN_SLEEP) {
       this.hardReset();
@@ -261,6 +339,12 @@ class VMUCatApp {
     if (bit === BTN_MODE && !this.emu.halted) {
       this.hardReset();
       return;
+    }
+
+    if (bit === BTN_MODE) {
+      this.pauseAutoMode();
+    } else if (bit !== BTN_UP) {
+      this._awaitingCatFinish = true;
     }
 
     this.heldButtons |= bit;
@@ -291,6 +375,10 @@ class VMUCatApp {
   tapButton(bit, hwBtnEl = null, chipEl = null) {
     if (!this.booted) return;
     this.audio.unlock();
+    this._clearAutoTimer();
+    if (bit !== BTN_UP && bit !== BTN_SLEEP && bit !== BTN_MODE) {
+      this._awaitingCatFinish = true;
+    }
 
     if (hwBtnEl) hwBtnEl.classList.add('is-pressed');
     if (chipEl) chipEl.classList.add('is-pressed');
@@ -314,6 +402,8 @@ class VMUCatApp {
   hardReset() {
     if (!this.romBytes) return;
     this.audio.unlock();
+    this._awaitingCatFinish = false;
+    this.pauseAutoMode();
     this.heldButtons = 0;
     this.pendingTap = 0;
     this.emu.loadRom(this.romBytes);
@@ -327,7 +417,12 @@ class VMUCatApp {
    */
   loadSampleSeed(sample, opts = { scroll: true, unlockAudio: true }) {
     if (!this.romBytes) return;
-    if (opts.unlockAudio !== false) this.audio.unlock();
+    this._clearAutoTimer();
+    if (opts.unlockAudio !== false) {
+      this.audio.unlock();
+      this.pauseAutoMode();
+    }
+    this._awaitingCatFinish = true;
     this.heldButtons = 0;
     this.pendingTap = 0;
 
@@ -469,6 +564,25 @@ class VMUCatApp {
 
     // Color theme toggle (Light = Pearl VMU, Dark = Smoke VMU)
     this._initThemeToggle();
+
+    // Auto-generation toggle
+    if (this.autoBtn) {
+      this.autoBtn.addEventListener('click', () => {
+        this.toggleAutoMode();
+      });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!this.booted) return;
+      if (document.hidden) {
+        this._clearAutoTimer();
+      } else if (this.autoMode) {
+        const app = this.emu.readAppState();
+        if (app.romStatus === 2 && app.halted && !this.autoTimer) {
+          this._scheduleAutoCat();
+        }
+      }
+    });
 
     // Piezo Audio Mute toggle
     const muteBtn = document.getElementById('btn-audio-toggle');
@@ -672,10 +786,16 @@ class VMUCatApp {
     if (this.stateStripEls.hud) this.stateStripEls.hud.textContent = app.hudOn ? 'ON' : 'OFF';
 
     if (app.romStatus === 1 && !app.halted) {
+      this._awaitingCatFinish = true;
       this._setStatus(`Tile ${app.tilePos + 1}/24 · L${app.curLayer + 1}`, 'busy');
     } else if (app.romStatus === 0) {
+      this._awaitingCatFinish = false;
       this._setStatus('Press A', 'ready');
     } else {
+      if (this._awaitingCatFinish) {
+        this._awaitingCatFinish = false;
+        if (this.autoMode) this._scheduleAutoCat();
+      }
       this._setStatus(`${app.coatFull} · 24/24`, 'ready');
     }
   }

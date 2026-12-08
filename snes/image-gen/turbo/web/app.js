@@ -41,7 +41,7 @@ const state = {
   coatId: 0,
   paceMode: "sweep", // "sweep" | "instant" | "hw"
   crtOn: false,
-  autoMode: false,
+  autoMode: true,
 
   // Active render session & animation handles
   renderToken: 0,
@@ -267,6 +267,7 @@ function syncControlsUI() {
   el.btnCrtToggle.setAttribute("aria-pressed", String(state.crtOn));
   el.viewportFrame.classList.toggle("crt-on", state.crtOn);
   el.padStart.classList.toggle("active", state.autoMode);
+  el.padStart.setAttribute("aria-pressed", String(state.autoMode));
 
   el.btnInspectSplit.classList.toggle("active", state.inspectMode === "split");
   el.btnInspectSlices.classList.toggle("active", state.inspectMode === "slices");
@@ -287,15 +288,27 @@ function syncControlsUI() {
   }
 }
 
-function scheduleNextAutoCat() {
+function pauseAutoMode() {
   if (state.autoTimer) {
     clearTimeout(state.autoTimer);
     state.autoTimer = null;
   }
   if (!state.autoMode) return;
-  const delayMs = state.paceMode === "instant" ? 2200 : 2400;
+  state.autoMode = false;
+  syncControlsUI();
+  redrawScreen();
+}
+
+function scheduleNextAutoCat() {
+  if (state.autoTimer) {
+    clearTimeout(state.autoTimer);
+    state.autoTimer = null;
+  }
+  if (!state.autoMode || document.hidden) return;
+  const delayMs = 2000;
   state.autoTimer = setTimeout(() => {
-    if (!state.autoMode) return;
+    state.autoTimer = null;
+    if (!state.autoMode || document.hidden) return;
     state.seed = (state.seed + 1) & 0xffff;
     generateCat();
   }, delayMs);
@@ -440,6 +453,7 @@ function buildCuratedGallery() {
     btn.appendChild(cvs);
     btn.appendChild(lbl);
     btn.addEventListener("click", () => {
+      pauseAutoMode();
       state.seed = item.seed;
       state.coatId = item.coatId;
       generateCat();
@@ -458,6 +472,7 @@ function generateRandomCat() {
 }
 
 function stepSeed(delta) {
+  pauseAutoMode();
   state.seed = (state.seed + delta + 65536) & 0xffff;
   generateCat();
 }
@@ -563,10 +578,17 @@ function wireControls() {
     generateCat(state.paceMode === "instant" ? "sweep" : state.paceMode);
   });
 
-  el.btnInspectSplit?.addEventListener("click", () => setInspectMode("split"));
-  el.btnInspectSlices?.addEventListener("click", () => setInspectMode("slices"));
+  el.btnInspectSplit?.addEventListener("click", () => {
+    pauseAutoMode();
+    setInspectMode("split");
+  });
+  el.btnInspectSlices?.addEventListener("click", () => {
+    pauseAutoMode();
+    setInspectMode("slices");
+  });
 
   el.revealRange?.addEventListener("input", () => {
+    pauseAutoMode();
     const v = Number(el.revealRange.value);
     if (state.inspectMode === "split") {
       state.splitPct = v;
@@ -593,6 +615,7 @@ function wireControls() {
       renderRevealInspector();
     };
     el.revealStage.addEventListener("pointerdown", (e) => {
+      pauseAutoMode();
       dragging = true;
       el.revealStage.setPointerCapture?.(e.pointerId);
       handlePointer(e);
@@ -644,6 +667,15 @@ function wireControls() {
     } else if (e.key >= "1" && e.key <= "6") {
       state.coatId = Number(e.key) - 1;
       generateCat();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.autoMode && state.stateCode === 3 && !state.autoTimer) {
+      scheduleNextAutoCat();
+    } else if (document.hidden && state.autoTimer) {
+      clearTimeout(state.autoTimer);
+      state.autoTimer = null;
     }
   });
 }

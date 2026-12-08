@@ -33,7 +33,7 @@ const state = {
   paceMode: "sweep", // "sweep" | "instant" | "hw"
   viewMode: "state", // "state" | "velocity" | "pred"
   crtOn: false,
-  autoMode: false,
+  autoMode: true,
 
   traj: null,
   lastComputeMs: 0,
@@ -348,6 +348,7 @@ function syncControlsUI() {
   el.btnCrtToggle.setAttribute("aria-pressed", String(state.crtOn));
   el.viewportFrame.classList.toggle("crt-on", state.crtOn);
   el.padStart.classList.toggle("active", state.autoMode);
+  el.padStart.setAttribute("aria-pressed", String(state.autoMode));
 
   el.viewModeBtns.forEach((b) => {
     b.classList.toggle("active", b.dataset.viewMode === state.viewMode);
@@ -361,23 +362,36 @@ function syncControlsUI() {
   });
 }
 
-function scheduleNextAutoCat() {
+function pauseAutoMode() {
   if (state.autoTimer) {
     clearTimeout(state.autoTimer);
     state.autoTimer = null;
   }
   if (!state.autoMode) return;
-  const delayMs = state.paceMode === "instant" ? 2400 : 2800;
+  state.autoMode = false;
+  syncControlsUI();
+  redrawScreen();
+}
+
+function scheduleNextAutoCat() {
+  if (state.autoTimer) {
+    clearTimeout(state.autoTimer);
+    state.autoTimer = null;
+  }
+  if (!state.autoMode || document.hidden) return;
+  const delayMs = 2200;
   state.autoTimer = setTimeout(() => {
-    if (!state.autoMode) return;
+    state.autoTimer = null;
+    if (!state.autoMode || document.hidden) return;
     state.seed = (state.seed + 1) & 0xffff;
     state.coatId = (state.coatId + 1) % COAT_NAMES.length;
     runNewDiffusion();
   }, delayMs);
 }
 
-function scrubToStep(stepIdx) {
+function scrubToStep(stepIdx, { pauseAuto = true } = {}) {
   if (!state.traj) return;
+  if (pauseAuto) pauseAutoMode();
   clearTimers();
   const clamped = Math.max(0, Math.min(state.traj.nSteps, stepIdx));
   state.displayStep = clamped;
@@ -560,6 +574,7 @@ function toggleSchedule() {
 
 function setViewMode(mode) {
   if (state.viewMode === mode) return;
+  pauseAutoMode();
   if (state.isSweeping) {
     // Freeze cleanly on current step when switching into Velocity / Clean inspection
     const freezeStep = state.displayStep;
@@ -648,7 +663,8 @@ function wireControls() {
   el.btnPaceInstant.addEventListener("click", () => {
     state.paceMode = "instant";
     syncControlsUI();
-    scrubToStep(state.nSteps);
+    scrubToStep(state.nSteps, { pauseAuto: false });
+    if (state.autoMode) scheduleNextAutoCat();
   });
   el.btnPaceHw.addEventListener("click", () => {
     state.paceMode = "hw";
@@ -716,6 +732,15 @@ function wireControls() {
     } else if (e.key >= "1" && e.key <= "6") {
       state.coatId = Number(e.key) - 1;
       runNewDiffusion();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.autoMode && !state.isSweeping && !state.autoTimer) {
+      scheduleNextAutoCat();
+    } else if (document.hidden && state.autoTimer) {
+      clearTimeout(state.autoTimer);
+      state.autoTimer = null;
     }
   });
 }

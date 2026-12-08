@@ -28,7 +28,7 @@ const state = {
   coatId: 0,
   speedMode: "turbo", // "turbo" | "superfx"
   crtOn: false,
-  autoMode: false,
+  autoMode: true,
 
   // Active render session & animation handles
   renderToken: 0,
@@ -48,7 +48,7 @@ const state = {
   userPickedSwatch: false,
 };
 
-const explainer = createExplainer();
+const explainer = createExplainer({ onInteract: pauseAutoMode });
 const codeTour = createCatCodeTour(document.getElementById("code-tour-root"));
 
 const el = {
@@ -178,6 +178,7 @@ function syncControlsUI() {
   el.btnCrtToggle.setAttribute("aria-pressed", String(state.crtOn));
   el.viewportFrame.classList.toggle("crt-on", state.crtOn);
   el.padStart.classList.toggle("active", state.autoMode);
+  el.padStart.setAttribute("aria-pressed", String(state.autoMode));
 
   const btns = el.coatBar.querySelectorAll(".coat-btn");
   btns.forEach((b, i) => {
@@ -187,15 +188,27 @@ function syncControlsUI() {
   });
 }
 
-function scheduleNextAutoCat() {
+function pauseAutoMode() {
   if (state.autoTimer) {
     clearTimeout(state.autoTimer);
     state.autoTimer = null;
   }
   if (!state.autoMode) return;
-  const delayMs = state.speedMode === "turbo" ? 2600 : 2800;
+  state.autoMode = false;
+  syncControlsUI();
+  redrawScreen();
+}
+
+function scheduleNextAutoCat() {
+  if (state.autoTimer) {
+    clearTimeout(state.autoTimer);
+    state.autoTimer = null;
+  }
+  if (!state.autoMode || document.hidden) return;
+  const delayMs = 2000;
   state.autoTimer = setTimeout(() => {
-    if (!state.autoMode) return;
+    state.autoTimer = null;
+    if (!state.autoMode || document.hidden) return;
     state.seed = (state.seed + 1) & 0xffff;
     generateCat();
   }, delayMs);
@@ -361,6 +374,7 @@ function buildCgramPalette() {
       inspectCgramSwatch(i);
     });
     sw.addEventListener("click", () => {
+      pauseAutoMode();
       state.userPickedSwatch = true;
       inspectCgramSwatch(i);
     });
@@ -379,6 +393,7 @@ function generateRandomCat() {
 }
 
 function stepSeed(delta) {
+  pauseAutoMode();
   state.seed = (state.seed + delta + 65536) & 0xffff;
   generateCat();
 }
@@ -505,6 +520,15 @@ function wireControls() {
     } else if (e.key >= "1" && e.key <= "6") {
       state.coatId = Number(e.key) - 1;
       generateCat();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.autoMode && state.stateCode === 2 && !state.autoTimer) {
+      scheduleNextAutoCat();
+    } else if (document.hidden && state.autoTimer) {
+      clearTimeout(state.autoTimer);
+      state.autoTimer = null;
     }
   });
 }
