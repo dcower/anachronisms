@@ -1,7 +1,175 @@
 /**
- * Interactive Training Progression Explorer & Architecture Diagram.
+ * Interactive Training & Distillation Pipeline, Progression Explorer & Architecture Diagram.
  * Reads `./ml/out/experiments.json` directly — zero external dependencies.
  */
+
+const TRAIN_PIPELINE_STAGES = [
+  {
+    id: 'corpus',
+    num: '01',
+    shortName: 'Corpus & BPE',
+    title: 'Leak-Free Reddit Corpus & 448-Token Pruned-BPE Viterbi',
+    script: 'ml/build_v4_corpus.py · ml/corpus.py',
+    tone: 'blue',
+    badgeRight: '2.21 chars/tok',
+    svgLines: ['223.7K Reddit titles', '4 subs · leak-free', '448 pruned-BPE', 'Viterbi EM (2.21 c/t)'],
+    pillTop: '3,584 B vocab',
+    pillBot: '1,199 test excluded',
+    mobileLines: [
+      '223,700 clean titles (4 subreddits)',
+      '496→448 pruned BPE + Viterbi EM',
+      '3,584 B vocab · 1,199 test excluded',
+    ],
+    flowLabel: '223.7K + 448 BPE',
+    summary:
+      'Streams four HuggingFace Reddit datasets (r/AskReddit, r/AITA, r/ELI5, r/DadJokes) into 223,700 dictionary-cleaned titles, strictly excluding the frozen 1,199-title benchmark_test.json (41,583 chars) and both validation splits via whitespace-normalized deduplication. Fits a 496-merge BPE table on 150K balanced titles, prunes 48 dead absorbed merges back to 448 slots, and runs 3 iterations of Unigram EM Viterbi segmentation.',
+    specs: [
+      { k: 'Inputs', v: '4 HF datasets + 137.4K v3 train' },
+      { k: 'Split Hygiene', v: '0 overlap w/ 1,199 test, val_v2, val_v3' },
+      { k: 'Tokenizer', v: 'V=448 (8 ctrl, 44 ASCII, 396 BPE)' },
+      { k: 'Density / ROM', v: '2.21 chars/tok · 3,584 B @ off_vocab' },
+    ],
+    formula:
+      'Filter: every word ∈ (/usr/share/dict/words ∪ train_v3) OR doc_freq ≥ 8  (val_v2 OOV: 2.98% → 2.03%)\n' +
+      'Epoch balance: 56,000 × 4 = 224,000 titles/epoch (exact 25% per subreddit, 5% <ANY> dropout)\n' +
+      'Pruned-BPE: train(448 + 48) → drop dead merges (WIB=0, WIBT, AVOR, GIR, FAM) → 3× Viterbi EM (2.14 → 2.21 c/t)',
+    takeawayTitle: 'Why prune BPE + add Viterbi?',
+    takeaway:
+      'Standard greedy BPE leaves intermediate bridge tokens in the table even after later merges absorb every occurrence (for example, WIB had zero remaining occurrences once WIBTA formed). Oversampling by 48, dropping dead merges, and switching to Viterbi DP cut sequence length by 3.2% with zero extra ROM bytes.',
+  },
+  {
+    id: 'teacher',
+    num: '02',
+    shortName: 'Teacher Ensemble',
+    title: '2×9.1M FP32 Causal Transformer Teacher Ensemble',
+    script: 'ml/train_v35_v36.py (run_teacher_stage)',
+    tone: 'purple',
+    badgeRight: '1.3788 BPC',
+    svgLines: ['2 × 9.1M FP32', 'L=5, d=384, h=6', 'Softmax prob average', 'Top-24 + tail mass'],
+    pillTop: '1.3788 test BPC',
+    pillBot: '7.148 PPL (−0.36 v3)',
+    mobileLines: [
+      '2× (L=5, d=384, h=6) = 18.14M FP32',
+      'Softmax avg → 1.3788 BPC / 7.15 PPL',
+      'Top-24 fp16 cache + 18.1% tail mass',
+    ],
+    flowLabel: 'Top-24 + tail cache',
+    summary:
+      'Trains two independently seeded FP32 Causal Transformers (seeds 1998 and 2026; L=5, d=384, 6 heads, d_ff=1536; 18,139,392 combined parameters, ~72.6 MB) on the 223.7K corpus with V=448 pruned-BPE Viterbi tokens. Softmax-averaging their output distributions cuts held-out test BPC to 1.3788 (7.148 PPL)—0.3595 BPC sharper than the old v3 single 3.29M teacher (1.7383 BPC).',
+    specs: [
+      { k: 'Architecture', v: '2× (L=5, d=384, h=6, d_ff=1536)' },
+      { k: 'Schedule', v: '12 ep · AdamW lr=1.5e-3 · wd=0.05' },
+      { k: 'Ensemble Score', v: '1.3788 test BPC · 7.148 PPL' },
+      { k: 'KD Artifact', v: 'Top-24 int16/fp16 + exact tail mass' },
+    ],
+    formula:
+      'p_ens(v | x_<t) = 0.5 · softmax(z_1 / 1.0) + 0.5 · softmax(z_2 / 1.0)\n' +
+      'Cache per (title, pos): top_ids[24] (int16), top_logp[24] (fp16), p_tail = 1 − Σ_{k=1..24} exp(top_logp[k])\n' +
+      'Measured mass outside Top-24: 18.1% median probability mass preserved via explicit tail bucket',
+    takeawayTitle: 'Why cache Top-24 + tail mass instead of full 448 logits?',
+    takeaway:
+      'Evaluating two 9.1M Transformers live inside a 60-epoch QAT loop slows student experiments by >6×. Caching Top-24 fp16 log-probs keeps student training fast on MPS, while tracking the exact residual probability p_tail = 1 − Σ p_k avoids truncating the 18.1% probability mass sitting outside Top-24.',
+  },
+  {
+    id: 'qat',
+    num: '03',
+    shortName: 'KD + INT4 QAT',
+    title: 'Annealed KD, Progressive INT4 QAT & Logit Stability',
+    script: 'ml/train_v4.py · ml/polish_v4_champion.py',
+    tone: 'orange',
+    badgeRight: '1.7441 PyT',
+    svgLines: ['105,632-param VSSM', 'qb: 0 → 1 + LSQ', 'Annealed KL + Z-loss', 'Tail polish + EMA'],
+    pillTop: '1.7441 PyT BPC',
+    pillBot: 'ALL-INT4 · tied Emb',
+    mobileLines: [
+      '105.6K VSSM · qb 0→1 + LSQ + LUT',
+      'Annealed KL + Z-loss → tail polish',
+      'Micro-LR cool + EMA → 1.7441 PyT',
+    ],
+    flowLabel: '1.7441 PyT ckpt',
+    summary:
+      'Trains the 105,632-parameter ALL-INT4 weight-tied student with progressive quantization (qb: 0→1: 4 ep FP32 warmup → LSQ + 15-level tied EMB_LUT init → 6 ep soft ramp → 50 ep hard STE matching LC8670 |x|>>1 and mul_i8_q7). Pairs annealed Teacher-Student KL + Hard CE + Logit-Centering Z-loss with an 18-epoch exact tail-mass T=1.0 polish and micro-LR cooling + EMA.',
+    specs: [
+      { k: 'Student', v: '105,632 params (−20.4% vs v3.4)' },
+      { k: 'QAT Schedule', v: 'qb 0→1 · LSQ · tied EMB_LUT[16]' },
+      { k: 'Main KD + Z', v: 'T: 1.4→1.0 · α: 0.70→0 · Z-loss' },
+      { k: 'Tail Polish', v: 'T=1.0 + p_tail · 1.7441 PyT BPC' },
+    ],
+    formula:
+      'Main (60 ep): L = (1−α)·CE + α·(0.80·FwdKL + 0.20·RevKL)·T² + 5e-3·(LSE(z) − 6.8)²   [EMA 0.997 → 1.7517 int]\n' +
+      'Polish (18 ep): L_KD = −Σ_{k∈Top24} p_t(k)·log p_s(k) − p_{t,tail}·log(1 − Σ p_s(k))   [T = 1.0, α: 0.65 → 0.45]\n' +
+      'Range guard: L_range = 5e-4·ReLU(|z| − 7.5)²   (0 distortion in [−7.5, +7.5], cushions ±7.94 int8 wall)',
+    takeawayTitle: 'Why naive v3.3 KD failed—and what fixed both drift and flattening',
+    takeaway:
+      'In v3.3, fixed T=2.0 full-vocab KD flattened 8-bit Q4.4 logits and hurt BPC (1.9309 → 1.9882); meanwhile unconstrained CE let int8 logits drift to a −56.5 mean with 17% clipped at −127. Centering LSE near 6.8 during main QAT stopped −127 clipping, and then switching to exact Top-24 + 18.1% tail-mass T=1.0 KL with a zero-distortion |z|>7.5 hinge and micro-LR cooling (2.5e-4 → 3e-6, EMA 0.998) stopped INT4 boundary chatter and dropped BPC to 1.7441 PyT.',
+  },
+  {
+    id: 'polish',
+    num: '04',
+    shortName: 'Integer Polish',
+    title: '2-Pass Discrete Integer Coordinate Post-Polish',
+    script: 'ml/export_final_v4.py (deep_discrete_polish_v4)',
+    tone: 'teal',
+    badgeRight: '1.7460 Int',
+    svgLines: ['Freeze INT4 nibbles', '2-pass ref_infer.py', 'Tune scale_u8, bias', 'EMB_LUT + pos_lut'],
+    pillTop: '1.7460 int BPC',
+    pillBot: '+0.0019 quant gap',
+    mobileLines: [
+      'Freeze INT4 nibbles · ref_infer.py',
+      '2-pass scale_u8, bias, EMB & pos LUT',
+      '1.7460 int test BPC (+0.0019 gap)',
+    ],
+    flowLabel: '59,339 B .bin',
+    summary:
+      'Freezes every discrete 4-bit weight nibble and exports directly into the pure-integer VSSMModel (ref_infer.py). Runs 2-pass coordinate descent on bit-exact integer NLL over 2,400 training calibration titles—optimizing per-row lm_head scales, global logit bias offset, per-layer scale_u8, EMB_LUT[16], and pos_lut[16]—accepting updates only when disjoint val_v2 improves.',
+    specs: [
+      { k: 'Frozen State', v: 'All sign-mag INT4 nibbles locked' },
+      { k: 'Tuned Params', v: 'scale_u8 (per-row LM), bias, LUTs' },
+      { k: 'Calibration', v: '2,400 train titles · gated on val_v2' },
+      { k: 'Exact Int BPC', v: '1.7460 (+0.0019 vs 1.7441 PyT)' },
+    ],
+    formula:
+      '1. lm_head row_scales[448] × {0.95..1.05}  +  lm_head bias_i8 shift ±{1,2,4,6}\n' +
+      '2. Layer scale_u8 ±{1,2,3} across W_z, W_h, W_o, 2×(W_up, W_dn) in all 3 layers\n' +
+      '3. EMB_LUT[16] ±{1,3} (keeping LUT[8] == LUT[0])  +  pos_lut[16] ±{1,2}  →  1.7470 → 1.7460 int BPC (12.069 PPL)',
+    takeawayTitle: 'Why polish directly on integer silicon math?',
+    takeaway:
+      'Even with STE matching |x|>>1 and scale_u8 >> shift_u8, exporting continuous weights to discrete power-of-two shifts and int8 clamps introduces tiny rounding bias across 3 recurrent layers. Two fast coordinate passes against exact integer NLL eliminate almost the entire PyTorch-to-hardware gap (+0.0019 BPC) without ever touching benchmark_test.json.',
+  },
+  {
+    id: 'rom',
+    num: '05',
+    shortName: '64 KB VMU ROM',
+    title: '64 KB Dreamcast .vms Image & 3-Way Bit-Exact Verification',
+    script: 'rom/build_rom.py · rom/verify_golden.py · web/verify_lc8670.mjs',
+    tone: 'amber',
+    badgeRight: '0xC8DA',
+    svgLines: ['59,339 B + 5,744 B', 'LC8670 65,536 B .vms', '491/512 B · 0 VTRBF', 'decode_cfg = 0x03'],
+    pillTop: 'CRC-16 0xC8DA',
+    pillBot: '10/10 golden exact',
+    mobileLines: [
+      '59,339 B wts (0x6D1B) + 5,744 B ASM',
+      '491/512 B · 0 VTRBF · decode 0x03',
+      '100% 4×12 · 99.6% wrd · 10/10 exact',
+    ],
+    flowLabel: '',
+    summary:
+      'Packs 59,339 B of weights (CRC-16 0x6D1B, +53 B under $1800) together with the 5,744 B waterbear-assembled LC8670 kernel (+400 B free below $1800) into a bootable 65,536 B (128-block) Dreamcast VMU image (CRC-16 0xC8DA). Enables decode_cfg=0x03 inside Top-12 selection and verifies all 10 golden traces (143 steps) bit-for-bit across Python, C, and browser JS.',
+    specs: [
+      { k: 'ROM Packing', v: '5,744 B ASM + 59,339 B wts = 65,536 B' },
+      { k: 'WRAM / Speed', v: '491/512 B · 0 B VTRBF · 3.79M cyc/tok' },
+      { k: 'Output Quality', v: '100% 4×12 · 97.8% BAL / 99.6% CALM' },
+      { k: 'Verification', v: '10/10 golden (143 steps) Py = C = JS' },
+    ],
+    formula:
+      'vmu_ssm.vms (65,536 B, VMS CRC-16 0xC8DA): $0050 font/assets | $0200 VMS hdr | $0480 kernel | $1800 weights (0x6D1B)\n' +
+      'decode_cfg = 0x03: b0 = 4×12 wrap & blank-line guard (CUR_COL + len ≤ 12), b1 = 4-tok BPE rep penalty (−24 = −1.5 nats)\n' +
+      'Per-subreddit int test BPC: AITA 1.2719 · ASKRED 1.7372 · DADJOK 2.0035 · ELI5 2.0115  (overall 1.7460)',
+    takeawayTitle: 'Zero-BPC-distortion formatting guard in < 1,500 cycles/token',
+    takeaway:
+      'Because decode_cfg=0x03 runs only inside filter_and_insert_topk after a single fast-reject comparison against TOP_LOG[11], ~95% of vocabulary rows skip it completely (<0.04% cycle cost). Raw lm_head logits stay completely untouched for honest BPC measurement while real VMU output hits 100.0% valid 4×12 layout.',
+  },
+];
 
 const STAGE_ORDER = [
   'exp0_v2_baseline',
@@ -77,6 +245,318 @@ function escHtml(s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+export function initTrainingPipeline(container) {
+  if (!container) return;
+
+  let activeIdx = 2; // Default to Stage 03 (Annealed KD + INT4 QAT)
+  let isMobile = window.matchMedia ? window.matchMedia('(max-width: 720px)').matches : false;
+
+  container.innerHTML = `
+    <div class="explorer-head tp-head">
+      <div>
+        <div class="eyebrow">Training &amp; Distillation Recipe &middot; 5 Stages</div>
+        <h3>How r/VMU v4.0 Is Trained</h3>
+      </div>
+      <div class="tp-step-pills" role="tablist" aria-label="Training pipeline stages">
+        ${TRAIN_PIPELINE_STAGES.map(
+          (st, idx) => `
+          <button type="button" class="tp-pill${idx === activeIdx ? ' is-active' : ''}"
+                  data-tp-idx="${idx}" role="tab" aria-selected="${idx === activeIdx}">
+            <span>${st.num}</span>${escHtml(st.shortName)}
+          </button>`
+        ).join('')}
+      </div>
+    </div>
+    <div class="tp-svg-wrap" id="tp-svg-wrap"></div>
+    <div class="tp-detail" id="tp-detail" aria-live="polite"></div>
+  `;
+
+  const svgWrap = container.querySelector('#tp-svg-wrap');
+  const detailEl = container.querySelector('#tp-detail');
+  const pills = Array.from(container.querySelectorAll('[data-tp-idx]'));
+
+  function toneTokens(tone) {
+    switch (tone) {
+      case 'blue':
+        return { stroke: '#2B6CB0', hdr: 'var(--svg-hdr-blue)', hdrT: 'var(--svg-hdr-blue-t)', sub: 'var(--svg-sub-blue)', subB: 'var(--svg-sub-blue-b)' };
+      case 'purple':
+        return { stroke: '#7C3AED', hdr: 'var(--svg-hdr-purple)', hdrT: 'var(--svg-hdr-purple-t)', sub: 'var(--svg-sub-purple)', subB: 'var(--svg-sub-purple-b)' };
+      case 'orange':
+        return { stroke: 'var(--accent)', hdr: 'var(--svg-hdr-orange)', hdrT: 'var(--svg-hdr-orange-t)', sub: 'var(--svg-sub-orange)', subB: 'var(--svg-sub-orange-b)' };
+      case 'teal':
+        return { stroke: 'var(--svg-teal)', hdr: 'var(--svg-hdr-teal)', hdrT: 'var(--svg-hdr-teal-t)', sub: 'var(--svg-sub-teal)', subB: 'var(--svg-sub-teal-b)' };
+      default:
+        return { stroke: '#D97706', hdr: 'var(--svg-hdr-amber)', hdrT: 'var(--svg-hdr-amber-t)', sub: 'var(--svg-sub-amber)', subB: 'var(--svg-sub-amber-b)' };
+    }
+  }
+
+  function buildDesktopSvg() {
+    const W = 980;
+    const H = 296;
+    const cardW = 168;
+    const cardH = 168;
+    const cardY = 38;
+    const xs = [16, 211, 406, 601, 796];
+
+    const bypassActive = activeIdx === 0 || activeIdx === 2;
+    const bypassStroke = bypassActive ? 'var(--accent)' : 'var(--svg-oracle-line)';
+    const bypassMarker = bypassActive ? 'url(#tp-arr-hi)' : 'url(#tp-arr)';
+
+    let arrowsSvg = '';
+    for (let i = 0; i < 4; i++) {
+      const x1 = xs[i] + cardW + 2;
+      const x2 = xs[i + 1] - 3;
+      const y = cardY + 84;
+      const isHi = activeIdx === i || activeIdx === i + 1;
+      arrowsSvg += `
+        <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"
+              stroke="${isHi ? 'var(--accent)' : 'var(--svg-oracle-line)'}"
+              stroke-width="${isHi ? '2.2' : '1.6'}"
+              marker-end="${isHi ? 'url(#tp-arr-hi)' : 'url(#tp-arr)'}" />`;
+    }
+
+    const cardsSvg = TRAIN_PIPELINE_STAGES.map((st, idx) => {
+      const x = xs[idx];
+      const isSel = idx === activeIdx;
+      const tk = toneTokens(st.tone);
+      const borderStroke = isSel ? 'var(--accent)' : tk.stroke;
+      const borderW = isSel ? '2.4' : '1.5';
+      const glowRect = isSel
+        ? `<rect x="-3" y="-3" width="${cardW + 6}" height="${cardH + 6}" rx="10" fill="none" stroke="var(--accent)" stroke-width="1.4" opacity="0.32" />`
+        : '';
+
+      return `
+        <g class="tp-node${isSel ? ' is-selected' : ''}" data-tp-node="${idx}"
+           transform="translate(${x}, ${cardY})" tabindex="0" role="button"
+           aria-pressed="${isSel}" aria-label="Stage ${st.num}: ${escHtml(st.title)}">
+          ${glowRect}
+          <rect x="0" y="0" width="${cardW}" height="${cardH}" rx="8"
+                fill="var(--svg-card-bg)" stroke="${borderStroke}" stroke-width="${borderW}" />
+          <rect x="1" y="1" width="${cardW - 2}" height="26" rx="7" fill="${tk.hdr}" />
+          <text x="${cardW / 2}" y="18" text-anchor="middle" class="tp-box-t" fill="${tk.hdrT}">
+            ${st.num} &middot; ${escHtml(st.shortName)}
+          </text>
+          <text x="${cardW / 2}" y="46" text-anchor="middle" class="tp-box-m">${escHtml(st.svgLines[0])}</text>
+          <text x="${cardW / 2}" y="65" text-anchor="middle" class="tp-box-s">${escHtml(st.svgLines[1])}</text>
+          <text x="${cardW / 2}" y="82" text-anchor="middle" class="tp-box-s">${escHtml(st.svgLines[2])}</text>
+          <text x="${cardW / 2}" y="99" text-anchor="middle" class="tp-box-s">${escHtml(st.svgLines[3])}</text>
+          <rect x="10" y="112" width="${cardW - 20}" height="46" rx="5" fill="${tk.sub}" stroke="${tk.subB}" />
+          <text x="${cardW / 2}" y="131" text-anchor="middle" class="tp-pill-top" fill="${tk.hdrT}">${escHtml(st.pillTop)}</text>
+          <text x="${cardW / 2}" y="148" text-anchor="middle" class="tp-pill-bot">${escHtml(st.pillBot)}</text>
+        </g>`;
+    }).join('');
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" class="tp-svg" role="img"
+           aria-label="Five-stage VSSM v4.0 training and distillation pipeline from Reddit corpus to 64 KB VMU ROM">
+        <defs>
+          <marker id="tp-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-oracle-line)" />
+          </marker>
+          <marker id="tp-arr-hi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+          </marker>
+        </defs>
+
+        <text x="16" y="21" class="tp-kicker">CLICK OR HOVER ANY STAGE TO INSPECT LOSS TERMS, SCHEDULES &amp; ARTIFACTS</text>
+        <text x="964" y="21" text-anchor="end" class="tp-kicker-r">223.7K train &middot; 18.2M teacher &rarr; 105.6K int4 ROM</text>
+
+        ${arrowsSvg}
+        ${cardsSvg}
+
+        <!-- Direct Hard-CE + 2D Cursor Target Flow: Stage 1 -> Stage 3 -->
+        <path d="M 100 206 L 100 236 L 462 236 L 462 210"
+              fill="none" stroke="${bypassStroke}" stroke-width="${bypassActive ? '1.9' : '1.4'}"
+              stroke-dasharray="4 3" marker-end="${bypassMarker}" />
+        <rect x="184" y="226" width="194" height="20" rx="10"
+              fill="var(--svg-card-bg)" stroke="${bypassActive ? 'var(--accent)' : 'var(--border-strong)'}" stroke-width="1" />
+        <text x="281" y="239.5" text-anchor="middle" class="tp-arc-lbl${bypassActive ? ' is-hi' : ''}">
+          Hard CE + 2D cursor pos
+        </text>
+
+        <!-- Frozen Test Audit Guardrail Bar -->
+        <rect x="16" y="258" width="948" height="26" rx="5" fill="var(--svg-rom-bg)" stroke="var(--border)" />
+        <text x="28" y="274.5" class="tp-audit-l">
+          FROZEN AUDIT: 1,199-title benchmark_test.json (41,583 chars) strictly excluded from stages 1&ndash;4
+        </text>
+        <text x="952" y="274.5" text-anchor="end" class="tp-audit-r">
+          97.8% / 99.6% words &middot; 100% 4&times;12 &middot; Py/C/JS exact
+        </text>
+      </svg>`;
+  }
+
+  function buildMobileSvg() {
+    const W = 330;
+    const H = 660;
+    const cardX = 28;
+    const cardW = 292;
+    const cardH = 96;
+    const ys = [26, 148, 270, 392, 514];
+
+    const bypassActive = activeIdx === 0 || activeIdx === 2;
+    const bypassStroke = bypassActive ? 'var(--accent)' : 'var(--svg-oracle-line)';
+    const bypassMarker = bypassActive ? 'url(#tp-m-arr-hi)' : 'url(#tp-m-arr)';
+
+    let arrowsSvg = '';
+    for (let i = 0; i < 4; i++) {
+      const y1 = ys[i] + cardH + 2;
+      const y2 = ys[i + 1] - 3;
+      const midY = (y1 + y2) / 2 + 3;
+      const isHi = activeIdx === i || activeIdx === i + 1;
+      arrowsSvg += `
+        <line x1="150" y1="${y1}" x2="150" y2="${y2}"
+              stroke="${isHi ? 'var(--accent)' : 'var(--svg-oracle-line)'}"
+              stroke-width="${isHi ? '2' : '1.5'}"
+              marker-end="${isHi ? 'url(#tp-m-arr-hi)' : 'url(#tp-m-arr)'}" />
+        <text x="162" y="${midY.toFixed(1)}" class="tp-m-flow${isHi ? ' is-hi' : ''}">
+          ${escHtml(TRAIN_PIPELINE_STAGES[i].flowLabel)}
+        </text>`;
+    }
+
+    const cardsSvg = TRAIN_PIPELINE_STAGES.map((st, idx) => {
+      const y = ys[idx];
+      const isSel = idx === activeIdx;
+      const tk = toneTokens(st.tone);
+      const borderStroke = isSel ? 'var(--accent)' : tk.stroke;
+      const borderW = isSel ? '2.2' : '1.4';
+      return `
+        <g class="tp-node${isSel ? ' is-selected' : ''}" data-tp-node="${idx}"
+           transform="translate(${cardX}, ${y})" tabindex="0" role="button"
+           aria-pressed="${isSel}" aria-label="Stage ${st.num}: ${escHtml(st.title)}">
+          <rect x="0" y="0" width="${cardW}" height="${cardH}" rx="8"
+                fill="var(--svg-card-bg)" stroke="${borderStroke}" stroke-width="${borderW}" />
+          <rect x="1" y="1" width="${cardW - 2}" height="24" rx="7" fill="${tk.hdr}" />
+          <text x="10" y="16.5" class="tp-box-t" fill="${tk.hdrT}">
+            ${st.num} &middot; ${escHtml(st.shortName)}
+          </text>
+          <text x="${cardW - 10}" y="16.5" text-anchor="end" class="tp-m-badge" fill="${tk.hdrT}">
+            ${escHtml(st.badgeRight)}
+          </text>
+          <text x="10" y="44" class="tp-m-line1">${escHtml(st.mobileLines[0])}</text>
+          <text x="10" y="63" class="tp-m-line2">${escHtml(st.mobileLines[1])}</text>
+          <text x="10" y="82" class="tp-m-line3">${escHtml(st.mobileLines[2])}</text>
+        </g>`;
+    }).join('');
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" class="tp-svg tp-svg-mobile" role="img"
+           aria-label="Five-stage VSSM v4.0 training and distillation pipeline">
+        <defs>
+          <marker id="tp-m-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-oracle-line)" />
+          </marker>
+          <marker id="tp-m-arr-hi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+          </marker>
+        </defs>
+
+        <text x="10" y="15" class="tp-kicker">TAP ANY STAGE TO INSPECT THE v4.0 RECIPE</text>
+
+        <!-- Hard-CE Bypass Rail: Stage 1 -> Stage 3 -->
+        <path d="M 28 74 L 11 74 L 11 318 L 24 318"
+              fill="none" stroke="${bypassStroke}" stroke-width="${bypassActive ? '1.9' : '1.4'}"
+              stroke-dasharray="4 3" marker-end="${bypassMarker}" />
+
+        ${arrowsSvg}
+        ${cardsSvg}
+
+        <rect x="10" y="624" width="310" height="26" rx="5" fill="var(--svg-rom-bg)" stroke="var(--border)" />
+        <text x="165" y="640.5" text-anchor="middle" class="tp-audit-m">
+          1,199 test titles excluded &middot; 10/10 golden exact
+        </text>
+      </svg>`;
+  }
+
+  function renderDetail() {
+    const st = TRAIN_PIPELINE_STAGES[activeIdx];
+    detailEl.innerHTML = `
+      <div class="tp-detail-head">
+        <div>
+          <span class="stage-tag">Stage ${st.num} / 05</span>
+          <span class="tp-script-chip">${escHtml(st.script)}</span>
+          <h4>${escHtml(st.title)}</h4>
+        </div>
+        <div class="tp-nav-btns">
+          <button type="button" class="vexp-mini-btn" id="tp-prev" aria-label="Previous stage">&larr; Prev</button>
+          <button type="button" class="vexp-mini-btn" id="tp-next" aria-label="Next stage">Next &rarr;</button>
+        </div>
+      </div>
+
+      <p class="tp-summary">${escHtml(st.summary)}</p>
+
+      <div class="tp-specs-grid">
+        ${st.specs.map((sp) => `
+          <div class="sm-item">
+            <span>${escHtml(sp.k)}</span>
+            <strong>${escHtml(sp.v)}</strong>
+          </div>`).join('')}
+      </div>
+
+      <div class="tp-formula-box">
+        <div class="tp-formula-lbl">Exact v4.0 Equations &amp; Schedule</div>
+        <pre class="tp-formula-pre">${escHtml(st.formula)}</pre>
+      </div>
+
+      <div class="tp-takeaway">
+        <strong>${escHtml(st.takeawayTitle)}:</strong> ${escHtml(st.takeaway)}
+      </div>
+    `;
+
+    detailEl.querySelector('#tp-prev')?.addEventListener('click', () => {
+      setActive((activeIdx + TRAIN_PIPELINE_STAGES.length - 1) % TRAIN_PIPELINE_STAGES.length);
+    });
+    detailEl.querySelector('#tp-next')?.addEventListener('click', () => {
+      setActive((activeIdx + 1) % TRAIN_PIPELINE_STAGES.length);
+    });
+  }
+
+  function drawSvg() {
+    svgWrap.innerHTML = isMobile ? buildMobileSvg() : buildDesktopSvg();
+    svgWrap.querySelectorAll('[data-tp-node]').forEach((node) => {
+      const idx = Number(node.getAttribute('data-tp-node'));
+      node.addEventListener('click', () => setActive(idx));
+      node.addEventListener('mouseenter', () => {
+        if (!isMobile && idx !== activeIdx) setActive(idx);
+      });
+      node.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setActive(idx);
+        }
+      });
+    });
+  }
+
+  function setActive(idx) {
+    activeIdx = Math.max(0, Math.min(TRAIN_PIPELINE_STAGES.length - 1, idx));
+    pills.forEach((btn, i) => {
+      const on = i === activeIdx;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', String(on));
+    });
+    drawSvg();
+    renderDetail();
+  }
+
+  pills.forEach((btn) => {
+    btn.addEventListener('click', () => setActive(Number(btn.getAttribute('data-tp-idx'))));
+  });
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(max-width: 720px)');
+    const onBp = (e) => {
+      if (e.matches !== isMobile) {
+        isMobile = e.matches;
+        drawSvg();
+      }
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onBp);
+    else if (mq.addListener) mq.addListener(onBp);
+  }
+
+  setActive(activeIdx);
 }
 
 export async function initExperimentExplorer(container) {
@@ -183,9 +663,9 @@ function buildBpcSvg(stages, oracleV3, oracleV4, selectedKey) {
     oracleSvg = `
       <line x1="${pad.left}" y1="${oy.toFixed(1)}" x2="${W - pad.right}" y2="${oy.toFixed(1)}"
             stroke="var(--svg-oracle-line)" stroke-width="1.5" stroke-dasharray="5 4" />
-      <rect x="${pad.left + 8}" y="${(oy - 23).toFixed(1)}" width="256" height="19" rx="3" fill="var(--svg-oracle-bg)" opacity="0.95" />
+      <rect x="${pad.left + 8}" y="${(oy - 23).toFixed(1)}" width="248" height="19" rx="3" fill="var(--svg-oracle-bg)" opacity="0.95" />
       <text x="${pad.left + 13}" y="${(oy - 10).toFixed(1)}" class="svg-oracle">
-        3.29M FP32 Transformer: ${oracleV3.test_bpc_pytorch.toFixed(3)} BPC
+        v3 3.29M FP32 Oracle: ${oracleV3.test_bpc_pytorch.toFixed(3)} BPC
       </text>`;
   }
 
@@ -212,8 +692,8 @@ function buildBpcSvg(stages, oracleV3, oracleV4, selectedKey) {
     const isFinal = s.key === 'v40_final';
     const [l1, l2] = (SHORT_LABELS[s.key] || s.exp_id).split('\n');
     const valText = isFinal ? s.test_bpc_int_exact.toFixed(3) : s.test_bpc_int_exact.toFixed(2);
-    // Offset v3.6a slightly below dot so v3.5 / v3.6a / v3.6b labels never crowd
-    const labelDy = s.key === 'v36a_nffn3' ? 20 : -13;
+    // Offset v3.2 & v3.6a below their dots so connecting slopes and neighbors never crowd
+    const labelDy = (s.key === 'v36a_nffn3' || s.key === 'exp2_v3_arch') ? 20 : -13;
 
     nodesSvg += `
       <g class="hc-pt${isSel ? ' is-selected' : ''}" data-stage-key="${s.key}" style="cursor:pointer">
@@ -339,7 +819,7 @@ function renderDetail(el, stage, key, oracleV3, oracleV4) {
 
   let gapNote = '';
   if (key === 'v40_final' && oracleV3) {
-    gapNote = `<span class="badge-accent">Closes 95.6% of gap to 3.29M Transformer</span>`;
+    gapNote = `<span class="badge-accent">Closes 95.6% of gap to v3 3.29M FP32 Oracle</span>`;
   } else if (key === 'exp4_final_v3' && oracleV3) {
     gapNote = `<span class="stage-tag">Prior shipped ROM</span>`;
   } else if (key === 'v35_zero_asm_lift' && oracleV4) {

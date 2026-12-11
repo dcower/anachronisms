@@ -86,7 +86,7 @@ Byte-level map: [`rom/WRAM_MAP.md`](rom/WRAM_MAP.md) · Binary format: [`ml/SPEC
 
 ## Layout & Quick Start
 
-- [`index.html`](index.html) / [`web/`](web/) — Browser LC8670 emulator, live 512-byte WRAM X-Ray, interactive `VSSM v4.0` pipeline & BPE playground, LC8670 assembly walkthrough, and training progression explorer.
+- [`index.html`](index.html) / [`web/`](web/) — Browser LC8670 emulator, live 512-byte WRAM X-Ray, interactive `VSSM v4.0` pipeline & BPE playground, LC8670 assembly walkthrough, and interactive training & distillation pipeline diagram + progression explorer.
 - [`EXPERIMENTS.md`](EXPERIMENTS.md) — `v2.0` → `v4.0` experiment & ablation log.
 - [`ml/`](ml/README.md) — Corpus curation (`corpus.py`, `build_v4_corpus.py`), `VSSM v4.0` model & training (`model_v4.py`, `train_v4.py`, `polish_v4_champion.py`, `export_final_v4.py`), pure-integer reference engine (`ref_infer.py`), and `out/ssm_weights.bin`.
 - [`rom/`](rom/README.md) — LC8670 assembly (`vmu_ssm.asm`), C/Python emulator (`lc8670_emu.c`, `vmu_emu.py`), ROM builder (`build_rom.py`), GIF recorder (`make_gifs.py`), and golden verification (`verify_golden.py`, `verify_bitexact.py`).

@@ -20,7 +20,7 @@ import {
 import { VMUPiezoAudio } from './audio.js';
 import { initThemeToggle } from './theme.js';
 import { WramXrayView } from './wram_xray.js';
-import { initExperimentExplorer, renderArchitectureDiagram } from './charts.js';
+import { initTrainingPipeline, initExperimentExplorer, renderArchitectureDiagram } from './charts.js';
 import { initVisualExplainer } from './explainer.js';
 import { createVmuCodeTour } from './code_tour.js';
 
@@ -188,6 +188,7 @@ class VMULiveApp {
     this.codeTour = createVmuCodeTour(document.getElementById('code-tour-root'));
     this._bindArchTabs();
     renderArchitectureDiagram(document.getElementById('arch-diagram-wrap'));
+    initTrainingPipeline(document.getElementById('training-pipeline'));
     initExperimentExplorer(document.getElementById('experiment-explorer'));
   }
 

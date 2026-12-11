@@ -990,8 +990,9 @@ function bytesToTrackPct(bytes) {
 }
 
 function blendInt8(hPrev, hCand, z) {
-  const num = (255 - z) * hPrev + z * hCand;
-  return Math.max(-127, Math.min(127, Math.round(num / 255)));
+  const hu = (hPrev & 0xFF) ^ 0x80;
+  const htu = (hCand & 0xFF) ^ 0x80;
+  return toI8((((255 - z) * hu + z * htu + 128) >> 8) ^ 0x80);
 }
 
 export function initVisualExplainer(container, opts = {}) {
@@ -2011,7 +2012,7 @@ export function initVisualExplainer(container, opts = {}) {
     const hOut = blended[activeLane];
     gateMathEl.innerHTML = `
       <span class="vexp-math-lbl">Lane ${activeLane}</span>
-      <code>((255&minus;${z})&middot;(${fmtSigned(hOld)}) + ${z}&middot;(${fmtSigned(hNew)})) / 255 = <strong>${fmtSigned(hOut)}</strong></code>
+      <code>(((255&minus;${z})&middot;(${fmtSigned(hOld)}^$80) + ${z}&middot;(${fmtSigned(hNew)}^$80) + 128) &gt;&gt; 8) ^ $80 = <strong>${fmtSigned(hOut)}</strong></code>
     `;
   }
 
@@ -2066,6 +2067,9 @@ export function initVisualExplainer(container, opts = {}) {
   let bpeVocab = [];
   let bpeMergeSorted = [];
   let bpeCharMap = new Map();
+  let bpePieceToId = new Map();
+  let bpeViterbiScores = null;
+  let bpeTokBytes = 8;
   let bpeFilter = 'all';
   let bpeSearch = '';
   let bpeSelectedId = -1;
@@ -2075,15 +2079,31 @@ export function initVisualExplainer(container, opts = {}) {
     return raw.replace(/ /g, '␣').replace(/\n/g, '\\n');
   }
 
+  async function loadViterbiScores() {
+    try {
+      const res = await fetch('./ml/out/tokenizer.json');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.mode === 'unigram' && Array.isArray(data.scores) && data.scores.length === bpeVocab.length) {
+        bpeViterbiScores = data.scores;
+        renderBpePlayground();
+      }
+    } catch (_) {
+      // Greedy longest-match fallback remains active when tokenizer.json is unavailable
+    }
+  }
+
   function loadBpeVocabFromRom(romBytes, weightsMeta) {
     const base = weightsMeta.base || 0x1800;
     const u16 = (off) => romBytes[base + off] | (romBytes[base + off + 1] << 8);
     const V = weightsMeta.V || u16(8);
     const offVocab = weightsMeta.offVocab || u16(10);
     const tokBytes = weightsMeta.tokBytes || romBytes[base + 0x19] || 8;
+    bpeTokBytes = tokBytes;
 
     bpeVocab = [];
     bpeCharMap = new Map([[' ', 3], ['\n', 2]]);
+    bpePieceToId = new Map([[' ', 3], ['\n', 2]]);
     const merges = [];
 
     for (let v = 0; v < V; v++) {
@@ -2102,8 +2122,10 @@ export function initVisualExplainer(container, opts = {}) {
         kind = v <= 51 ? 'char' : 'bpe';
         if (v <= 51 && raw.length === 1) {
           bpeCharMap.set(raw, v);
+          bpePieceToId.set(raw, v);
         } else if (v >= 52 && raw.length > 0) {
           merges.push({ id: v, raw });
+          bpePieceToId.set(raw, v);
         }
       }
       bpeVocab.push({
@@ -2118,6 +2140,56 @@ export function initVisualExplainer(container, opts = {}) {
     bpeMergeSorted = merges;
     renderBpePlayground();
     renderBpeVocabTable();
+    loadViterbiScores();
+  }
+
+  function tokenizeChunkViterbi(chunk) {
+    const n = chunk.length;
+    if (!n) return [];
+    const dp = new Array(n + 1).fill(-1e18);
+    const bp = new Array(n + 1).fill(0);
+    const bi = new Array(n + 1).fill(-1);
+    dp[0] = 0;
+    for (let i = 0; i < n; i++) {
+      const baseSc = dp[i];
+      if (baseSc <= -1e17) continue;
+      let matchedAny = false;
+      const lim = Math.min(n, i + bpeTokBytes);
+      for (let j = i + 1; j <= lim; j++) {
+        const sub = chunk.slice(i, j);
+        const tid = bpePieceToId.get(sub);
+        if (tid !== undefined) {
+          const sc = bpeViterbiScores[tid];
+          if (sc > -1e8 && baseSc + sc > dp[j]) {
+            dp[j] = baseSc + sc;
+            bp[j] = i;
+            bi[j] = tid;
+            matchedAny = true;
+          }
+        }
+      }
+      if (!matchedAny && baseSc - 1e6 > dp[i + 1]) {
+        dp[i + 1] = baseSc - 1e6;
+        bp[i + 1] = i;
+        bi[i + 1] = -1;
+      }
+    }
+    const out = [];
+    let cur = n;
+    while (cur > 0) {
+      const prev = bp[cur];
+      const tid = bi[cur];
+      const raw = chunk.slice(prev, cur);
+      if (tid >= 0) {
+        const kind = tid <= 7 ? 'ctrl' : (tid <= 51 ? 'char' : 'bpe');
+        out.push({ id: tid, display: formatTokDisplay(raw, tid), raw, kind });
+      } else {
+        out.push({ id: -1, display: raw, raw, kind: 'oov' });
+      }
+      cur = prev;
+    }
+    out.reverse();
+    return out;
   }
 
   function tokenizeBpe(inputText) {
@@ -2125,6 +2197,51 @@ export function initVisualExplainer(container, opts = {}) {
     const upper = (inputText || '').toUpperCase();
     const out = [];
     let i = 0;
+    let bufStart = 0;
+
+    const flushBuf = (endIdx) => {
+      if (endIdx <= bufStart) return;
+      const chunk = upper.slice(bufStart, endIdx);
+      if (bpeViterbiScores) {
+        out.push(...tokenizeChunkViterbi(chunk));
+        return;
+      }
+      let p = 0;
+      while (p < chunk.length) {
+        let matchedMerge = null;
+        for (let m = 0; m < bpeMergeSorted.length; m++) {
+          const entry = bpeMergeSorted[m];
+          if (chunk.startsWith(entry.raw, p)) {
+            matchedMerge = entry;
+            break;
+          }
+        }
+        if (matchedMerge) {
+          out.push({
+            id: matchedMerge.id,
+            display: formatTokDisplay(matchedMerge.raw, matchedMerge.id),
+            raw: matchedMerge.raw,
+            kind: 'bpe',
+          });
+          p += matchedMerge.raw.length;
+          continue;
+        }
+        const ch = chunk[p];
+        if (bpeCharMap.has(ch)) {
+          const cid = bpeCharMap.get(ch);
+          out.push({
+            id: cid,
+            display: formatTokDisplay(ch, cid),
+            raw: ch,
+            kind: cid <= 7 ? 'ctrl' : 'char',
+          });
+        } else {
+          out.push({ id: -1, display: ch, raw: ch, kind: 'oov' });
+        }
+        p += 1;
+      }
+    };
+
     while (i < upper.length) {
       let matchedCtrl = null;
       if (upper[i] === '<') {
@@ -2136,47 +2253,16 @@ export function initVisualExplainer(container, opts = {}) {
         }
       }
       if (matchedCtrl) {
+        flushBuf(i);
         out.push({ id: matchedCtrl.id, display: matchedCtrl.label, raw: matchedCtrl.raw, kind: 'ctrl' });
         i += matchedCtrl.raw.length;
         if (upper[i] === ' ') i += 1;
+        bufStart = i;
         continue;
       }
-
-      let matchedMerge = null;
-      for (let m = 0; m < bpeMergeSorted.length; m++) {
-        const entry = bpeMergeSorted[m];
-        if (upper.startsWith(entry.raw, i)) {
-          matchedMerge = entry;
-          break;
-        }
-      }
-      if (matchedMerge) {
-        out.push({
-          id: matchedMerge.id,
-          display: formatTokDisplay(matchedMerge.raw, matchedMerge.id),
-          raw: matchedMerge.raw,
-          kind: 'bpe',
-        });
-        i += matchedMerge.raw.length;
-        continue;
-      }
-
-      const ch = upper[i];
-      if (bpeCharMap.has(ch)) {
-        const cid = bpeCharMap.get(ch);
-        out.push({
-          id: cid,
-          display: formatTokDisplay(ch, cid),
-          raw: ch,
-          kind: cid <= 7 ? 'ctrl' : 'char',
-        });
-        i += 1;
-        continue;
-      }
-
-      out.push({ id: -1, display: ch, raw: ch, kind: 'oov' });
       i += 1;
     }
+    flushBuf(upper.length);
     return out;
   }
 

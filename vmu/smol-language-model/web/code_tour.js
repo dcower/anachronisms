@@ -420,7 +420,7 @@ export function createVmuCodeTour(container) {
           <div class="vct-editor-head">
             <span class="vct-dots" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="vct-editor-file">vmu_ssm.asm</span>
-            <span class="vct-editor-range" id="vmu-ct-range">L938–960, L975–990</span>
+            <span class="vct-editor-range" id="vmu-ct-range">L938–960, L975–990, L1048–1054</span>
           </div>
           <div class="vct-code-body" id="vmu-ct-code">
             ${STEPS.map(
@@ -725,7 +725,7 @@ export function createVmuCodeTour(container) {
   function renderStep0() {
     const bi = st.embByteIdx & 31;
     let packed = DEFAULT_EMB_BYTES[bi % DEFAULT_EMB_BYTES.length];
-    let romAddr = 0x1800 + 0xA9A6 + st.embTokId * 32 + bi;
+    let romAddr = 0x1800 + 0xA9BA + st.embTokId * 32 + bi;
 
     if (st.rom && st.embPackedOff > 0) {
       const addr = st.embPackedOff + st.embTokId * 32 + bi;
