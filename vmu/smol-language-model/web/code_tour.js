@@ -1,13 +1,13 @@
 /**
- * Interactive Code-to-Visual Assembly Walkthrough for r/VMU.
+ * Interactive Code-to-Visual Assembly Walkthrough for r/VMU (VSSM v4.0).
  *
  * Shows verbatim excerpts from rom/vmu_ssm.asm paired via a dynamic SVG brace &
  * connector with live Sanyo LC8670 visualizations backed by the loaded ROM:
- *   01. 4-Bit Flash Embedding (LDC + EMB_LUT)    — lines 917–958
- *   02. 1.58-Bit Ternary Dot Product (Zero MUL!) — lines 1153–1192
- *   03. MinGRU State Update (h_t in 192 B WRAM)  — lines 1665–1719
- *   04. 4-Bit lm_head & Top-12 Insert            — lines 980–986, 1100–1115, 1973–1978
- *   05. 4×6 Glyph Stamp to Olive XRAM            — lines 2335–2352, 2381–2405
+ *   01. Tied INT4 Emb + k=3 Conv + Pos   — L938–960, L975–990, L1048–1054
+ *   02. Lossless Pack & INT4 Dot Loop    — L1388–1407, L1469–1493, L1541–1542
+ *   03. L1 Pre-Norm & MinGRU State Blend — L1269–1316, L1320–1336, L1985–2054
+ *   04. 4×12 Decode Guard & Top-12       — L2516–2534, L2551–2602, L2620–2653
+ *   05. 4×6 Glyph Stamp to Olive XRAM    — L2867–2885, L2889–2913
  */
 
 // Exact 4x6 monochrome bitmap font from rom/font_4x6.inc (ASCII 0x20..0x5F, 192 bytes)
@@ -65,6 +65,16 @@ function fmtHex4(v) {
   return "$" + ((v & 0xffff) >>> 0).toString(16).toUpperCase().padStart(4, "0");
 }
 
+function decodeSignMagNibble(n) {
+  const mag = n & 0x07;
+  if (mag === 0) return 0;
+  return (n & 0x08) ? -mag : mag;
+}
+
+function symRshift1(v) {
+  return v < 0 ? -((-v) >> 1) : (v >> 1);
+}
+
 function highlightLc8670Line(raw) {
   const commentIdx = raw.indexOf(";");
   const codePart = commentIdx >= 0 ? raw.slice(0, commentIdx) : raw;
@@ -109,160 +119,145 @@ const STEPS = [
   {
     id: "emb4",
     num: "01",
-    shortTitle: "4-Bit Embedding",
-    title: "4-Bit Flash Embedding via LDC + EMB_LUT",
-    tag: "load_embedding · Bank 1 x[0..63]",
-    lineRange: "L917–958",
+    shortTitle: "Tied Emb + Conv",
+    title: "Weight-Tied INT4 Embedding + k=3 Conv + Pos",
+    tag: "load_embedding · run_v4_input_cond",
+    lineRange: "L938–960, L975–990, L1048–1054",
     summary:
-      "Every token embedding is packed at 4 bits per value in Flash (32 bytes per token). TRH:TRL reads 1 Flash byte via LDC, splits low and high nibbles, looks up each int8 in EMB_LUT[16], and writes x[2*bi] and x[2*bi+1] into Bank 1.",
+      "Input embeddings share W_lm's packed 4-bit rows via EMB_LUT[16], reclaiming 14.3 KB of Flash. run_v4_input_cond then adds Flash-fetched k=3 depthwise conv taps (from the 4-token history ring) and CUR_COL/CUR_ROW 2D cursor embeddings straight into Bank 1 x[0..63].",
     lines: [
-      [917, ".emb4_loop:"],
-      [918, "    ld CUR_PTR_L"],
-      [919, "    st TRL"],
-      [920, "    ld CUR_PTR_H"],
-      [921, "    st TRH"],
-      [922, "    ld ROW_IDX"],
-      [923, "    ldc"],
-      [924, "    st TMP16_H                  ; packed byte [hi_nib : lo_nib]"],
-      [926, "    ; Unpack low nibble -> EMB_LUT[lo_nib] -> x[2*bi]"],
-      [927, "    ld PTR_EMB_L"],
-      [928, "    st TRL"],
-      [929, "    ld PTR_EMB_H"],
-      [930, "    st TRH"],
-      [931, "    ld TMP16_H"],
-      [932, "    and #$0F"],
-      [933, "    ldc"],
-      [938, "    callf write_b1_byte"],
-      [941, "    ; Unpack high nibble -> EMB_LUT[hi_nib] -> x[2*bi + 1]"],
-      [946, "    ld TMP16_H"],
-      [947, "    ror"],
-      [948, "    ror"],
-      [949, "    ror"],
-      [950, "    ror"],
-      [951, "    and #$0F"],
-      [952, "    ldc"],
-      [957, "    callf write_b1_byte"],
+      [938, "load_embedding:"],
+      [943, "    callf calc_emb_ptr          ; tied -> off_lm_head + tok*32"],
+      [951, ".emb4_loop:"],
+      [952, "    callf read_lut4_pair        ; B = EMB_LUT[lo], C = EMB_LUT[hi]"],
+      [959, "    callf write_b1_byte         ; store x[2*bi] in Bank 1"],
+      [965, "    callf write_b1_byte         ; store x[2*bi+1] in Bank 1"],
+      [null, "···"],
+      [975, "run_v4_input_cond:"],
+      [976, "    bn CFG_FLAGS2, 1, .v4_shift_hist"],
+      [978, "    ld HIST_LEN"],
+      [979, "    bz .v4_shift_hist"],
+      [980, "    ld HIST_L0                  ; Flash-fetch emb[t-1] (0B conv state!)"],
+      [989, "    callf conv_tap_add          ; x += mul_i8_q7(conv_w1, emb[t-1])"],
+      [1006, "    callf conv_tap_add          ; x += mul_i8_q7(conv_w2, emb[t-2])"],
+      [null, "···"],
+      [1049, "    ld PRE_Z                    ; CUR_COL (0..11)"],
+      [1050, "    callf add_pos_slot_a        ; x += col_emb[c_idx]"],
+      [1051, "    ld PRE_H                    ; CUR_ROW - 1 (0..3)"],
+      [1052, "    add #12"],
+      [1053, "    callf add_pos_slot_a        ; x += row_emb[r_idx]"],
     ],
   },
   {
-    id: "ternary",
+    id: "int4dot",
     num: "02",
-    shortTitle: "1.58-Bit Ternary Dot",
-    title: "Zero-MUL Ternary Dot Product in Bank 1",
-    tag: "dot_ternary_row · 4 trits/byte",
-    lineRange: "L1153–1192",
+    shortTitle: "Pack & INT4 Dot",
+    title: "Lossless Sign-Mag Packing & 122-Byte INT4 Loop",
+    tag: "pack_vec_sm_b1 · dot_int4_row_v4",
+    lineRange: "L1388–1407, L1469–1493, L1541–1542",
     summary:
-      "Four weights live in every Flash byte (00=0, 01=+1, 10=−1). If the whole byte is zero, the pointer jumps ahead 4 slots immediately. Otherwise direct bit tests (BP/BN) branch to ADD or SUB, using zero MUL instructions across the ternary layers.",
+      "Before each ALL-INT4 matrix pass, pack_vec_sm_b1 converts x[k] in-place to (sign<<7)|(|x|>>1) and saves the 64 LSBs in SM_LSB0..7 ($08..$0F) for lossless restore. dot_int4_row_v4 then runs a 122 B short-dbnz loop using not1 sign-XOR, hardware MUL, and xch C — cutting 1.06M cycles/token.",
     lines: [
-      [1153, ".byte_loop:"],
-      [1154, "    ld DOT_IDX"],
-      [1155, "    ldc"],
-      [1156, "    bnz .do_trits"],
-      [1157, "    ld B1_R0"],
-      [1158, "    add #$04"],
-      [1159, "    st B1_R0"],
-      [1160, "    jmpf .byte_next"],
-      [1161, ".do_trits:"],
-      [1162, "    st DOT_TRITS"],
-      [1164, "    ; Trit 0 (bits 1:0)"],
-      [1165, "    bp DOT_TRITS, 0, .t0_b0"],
-      [1166, "    bn DOT_TRITS, 1, .t0_end"],
-      [1167, "    ld @R0"],
-      [1168, "    st DOT_VAL"],
-      [1169, "    ld DOT_ACC_L"],
-      [1170, "    sub DOT_VAL"],
-      [1171, "    st DOT_ACC_L"],
+      [1388, ".pv_inner:"],
+      [1390, "    ld @R0"],
+      [1391, "    bn ACC, 7, .pv_pos"],
+      [1392, "    xor #$FF"],
+      [1393, "    inc ACC"],
+      [1394, "    mov #$80, DOT_VAL"],
+      [1395, ".pv_pos:"],
+      [1396, "    clr1 PSW, 7"],
+      [1397, "    rorc                        ; ACC = |v|>>1, CY = lsb(|v|)"],
+      [1398, "    or DOT_VAL                  ; preserves CY on LC8670!"],
+      [1399, "    st @R0                      ; in-place sign-mag"],
+      [1401, "    rorc                        ; shift LSB into SM_LSB0..7"],
       [null, "···"],
-      [1179, ".t0_b0:"],
-      [1180, "    bp DOT_TRITS, 1, .t0_end"],
-      [1181, "    ld @R0"],
-      [1182, "    st DOT_VAL"],
-      [1183, "    add DOT_ACC_L"],
-      [1184, "    st DOT_ACC_L"],
-      [1191, ".t0_end:"],
-      [1192, "    inc B1_R0"],
+      [1469, ".i4v4_loop:"],
+      [1470, "    ld DOT_IDX"],
+      [1471, "    ldc                         ; packed byte [hi_nib : lo_nib]"],
+      [1472, "    st DOT_TRITS"],
+      [1475, "    and #$07                    ; lo weight magnitude (0..7)"],
+      [1476, "    bz .v4lo_skip               ; wmag == 0 -> skip MUL"],
+      [1477, "    st B"],
+      [1478, "    ld @R0                      ; pre-packed (x_sign<<7)|(|x|>>1)"],
+      [1479, "    bn ACC, 7, .v4lo_xpos"],
+      [1480, "    not1 DOT_TRITS, 3           ; flip effective sign bit"],
+      [1481, "    and #$7F"],
+      [1482, ".v4lo_xpos:"],
+      [1483, "    st C"],
+      [1484, "    xor ACC                     ; 1-cycle zero ACC"],
+      [1485, "    mul                         ; {ACC, C} = (|x|>>1) * wmag"],
+      [1486, "    bp DOT_TRITS, 3, .v4lo_sub"],
+      [1487, "    xch C                       ; fast add path"],
+      [1542, "    dbnz DOT_K4, .i4v4_loop     ; 122B short loop!"],
     ],
   },
   {
     id: "mingru",
     num: "03",
-    shortTitle: "MinGRU State Blend",
-    title: "MinGRU Gate Update into 192-Byte WRAM State",
-    tag: "run_mingru_gate · Bank 0/1 WRAM",
-    lineRange: "L1669–1719",
+    shortTitle: "Pre-Norm & Gate",
+    title: "Scale-Folded L1 Pre-Norm & MinGRU State Update",
+    tag: "compute_l1_prenorm · fold_prenorm_scale · run_mingru_gate",
+    lineRange: "L1269–1316, L1320–1336, L1985–2054",
     summary:
-      "Forget gate z and candidate h̃ come from 256-byte Flash LUTs (SIGMOID_LUT, TANH_LUT). Two unsigned hardware MULs blend ((255 − z)·h + z·h̃ + 128) >> 8 and write h_t straight back into the fixed 192-byte hidden state.",
+      "compute_l1_prenorm sums |x| and looks up gain g in INV_NORM_LUT[256] (Q2.6). fold_prenorm_scale multiplies g into the matrix scale with zero extra RAM. Inside run_mingru_gate, diagonal feedback (u_z·h, u_h·h) feeds SIGMOID/TANH LUTs and blends h_t into 192 B of WRAM.",
     lines: [
-      [1669, "    ld PRE_Z"],
-      [1670, "    xor #$80"],
-      [1671, "    ldc"],
-      [1672, "    st GATE_Z"],
+      [1269, ".l1_loop:"],
+      [1270, "    ld @R0"],
+      [1271, "    bn ACC, 7, .l1_pos"],
+      [1272, "    xor #$FF"],
+      [1273, "    inc ACC"],
+      [1275, "    add DOT_ACC_L               ; sum(|x[0..63]|)"],
+      [1315, "    ldc                         ; INV_NORM_LUT[min(255, sum>>5)]"],
+      [1316, "    st NORM_G                   ; Q2.6 gain (64 == 1.0x)"],
       [null, "···"],
-      [1678, "    ld PRE_H"],
-      [1679, "    xor #$80"],
-      [1680, "    ldc"],
-      [1681, "    st GATE_HT"],
-      [1683, "    callf read_cur_h"],
-      [1684, "    st GATE_H"],
-      [1686, "    mov #$FF, ACC"],
-      [1687, "    sub GATE_Z"],
-      [1688, "    st B"],
-      [1689, "    ld GATE_H"],
-      [1690, "    xor #$80"],
-      [1691, "    st C"],
-      [1692, "    mov #$00, ACC"],
-      [1693, "    mul"],
+      [1320, "fold_prenorm_scale:"],
+      [1326, "    mul                         ; {ACC, C} = scale_u8 * NORM_G"],
+      [1329, "    add #$06                    ; shift + 6, then normalize -> 1..255"],
       [null, "···"],
-      [1698, "    ld GATE_Z"],
-      [1699, "    st B"],
-      [1700, "    ld GATE_HT"],
-      [1701, "    xor #$80"],
-      [1702, "    st C"],
-      [1703, "    mov #$00, ACC"],
-      [1704, "    mul"],
-      [1713, "    ld MUL_LO2"],
-      [1714, "    add #$80"],
-      [1715, "    ld MUL_HI2"],
-      [1716, "    addc #$00"],
-      [1717, "    xor #$80"],
-      [1719, "    callf write_cur_h"],
+      [1986, "    callf .mg_diag_mul          ; mul_i8_q7(u_z[i], h[l][i])"],
+      [1990, "    callf add_clamp_i7          ; pre_z = clamp(pre_z + u_z*h)"],
+      [2007, "    ld PRE_Z"],
+      [2008, "    xor #$80"],
+      [2009, "    ldc                         ; GATE_Z = SIGMOID_LUT[pre_z^$80]"],
+      [2021, "    mov #$FF, ACC"],
+      [2022, "    sub GATE_Z                  ; B = 255 - z"],
+      [2028, "    mul                         ; (255 - z) * (h ^ $80)"],
+      [2039, "    mul                         ; z * (h~ ^ $80)"],
+      [2054, "    callf write_cur_h           ; store h_t in 192B state"],
     ],
   },
   {
-    id: "lmhead",
+    id: "decode",
     num: "04",
-    shortTitle: "INT4 lm_head & Top-12",
-    title: "Pre-Shifted INT4 Scoring & Streaming Top-12",
-    tag: "halve_x_s7 · dot_int4_row · insert_topk",
-    lineRange: "L980–986, L1100–1115, L1973–1978",
+    shortTitle: "4×12 Guard & Top-K",
+    title: "Fast-Reject 4×12 Format Guard & 4-Tok Rep Penalty",
+    tag: "filter_and_insert_topk · decode_cfg = $03",
+    lineRange: "L2516–2534, L2551–2602, L2620–2653",
     summary:
-      "To score all 512 words without 512 bytes of logit RAM, x is arithmetic right-shifted to [-64..+63] (guaranteeing 16-bit safety), dotted against sign-magnitude 4-bit weights via MUL, and streamed directly into Bank 0's 12-slot sorted Top-K buffer.",
+      "After scoring each per-row-scaled INT4 lm_head token, filter_and_insert_topk rejects ~95% of rows in one comparison (<0.04% cycle overhead). Surviving candidates check 4×12 line fit (CUR_COL + len <= 12) and apply a -24 (1.5 nat) penalty to BPE tokens in the 4-token history ring.",
     lines: [
-      [980, "    ld @R0"],
-      [981, "    clr1 PSW, 7"],
-      [982, "    bn ACC, 7, .hx_pos"],
-      [983, "    set1 PSW, 7                 ; sign-extend negative int8!"],
-      [984, ".hx_pos:"],
-      [985, "    rorc"],
-      [986, "    st @R0"],
+      [2516, "filter_and_insert_topk:"],
+      [2521, "    ld K_MAXM1                  ; compare against TOP_LOG[11] first"],
+      [2522, "    add #TOP_LOG0"],
+      [2529, "    bp PSW, 7, .fit_pass0       ; fast-reject ~428/448 rows!"],
+      [2530, "    ret"],
       [null, "···"],
-      [1100, ".i4_one_nib:"],
-      [1101, "    st DOT_VAL                  ; bit3 = w_sign, bits2:0 = wmag"],
-      [1102, "    and #$07"],
-      [1103, "    bz .i4_skip                 ; wmag == 0 -> skip!"],
-      [1104, "    st B                        ; B = wmag (1..7)"],
-      [1105, "    ld @R0                      ; ACC = x_s7[k] (-64..+63)"],
-      [1112, "    st C                        ; C = |x|"],
-      [1113, "    mov #$00, ACC"],
-      [1114, "    mul                         ; {ACC=hi (0..1), C=lo} = |x| * wmag"],
-      [1115, "    bp DOT_VAL, 3, .i4_sub"],
+      [2551, ".dc_chk_nl:                     ; Rule B: 4x12 wrap guard (b0)"],
+      [2552, "    ld CUR_COL"],
+      [2553, "    bz .dc_reject               ; disallow blank line at col 0"],
+      [2554, "    ld CUR_ROW"],
+      [2555, "    be #$04, .dc_reject         ; disallow 5th-line spill"],
+      [2599, "    ld CUR_COL"],
+      [2600, "    add PRE_Z                   ; CUR_COL + len(tok) <= 12"],
+      [2601, "    be #13, .dc_reject"],
+      [2602, "    bn PSW, 7, .dc_reject"],
       [null, "···"],
-      [1973, "    st CAND_LOG"],
-      [1974, "    ld ROW_IDX"],
-      [1975, "    st CAND_TOK"],
-      [1976, "    ld ROW_IDX_H"],
-      [1977, "    st CAND_TOK_H"],
-      [1978, "    callf insert_topk"],
+      [2620, ".dc_rp_loop:                    ; Rule A: 4-tok rep penalty (b1)"],
+      [2621, "    ld @R0                      ; scan HIST_L0..3 ($BB..$BE)"],
+      [2622, "    bne CAND_TOK, .dc_rp_next"],
+      [2638, "    mov #24, ACC                ; -24 ticks = -1.5 nats (Q4.4)"],
+      [2651, "    callf clamp_i16_to_i7"],
+      [2653, "    jmpf insert_topk            ; re-check & sort into Bank 0 Top-12"],
     ],
   },
   {
@@ -271,42 +266,43 @@ const STEPS = [
     shortTitle: "4×6 Glyph to XRAM",
     title: "4×6 Bitmap Font Blit into Olive LCD XRAM",
     tag: "draw_ascii_char · XBNK 0/1",
-    lineRange: "L2335–2352, L2381–2405",
+    lineRange: "L2867–2885, L2889–2913",
     summary:
-      "Each character packs 6 rows × 4 pixels into just 3 ROM bytes. The loop extracts each 4-bit row nibble, picks LCD XRAM Bank 0 (top half) or Bank 1 (bottom half) via XBNK, and merges the nibble directly into @R2.",
+      "Each character packs 6 rows × 4 pixels into 3 ROM bytes (relocated to the $0050..$01FC vector gap). The loop extracts each 4-bit row nibble, maps scanline Y to XRAM Bank 0 (top half) or Bank 1 (bottom half) via y_to_xram, and merges the nibble into @R2.",
     lines: [
-      [2335, ".row6_loop:"],
-      [2340, "    ld GLYPH_ROW"],
-      [2341, "    ror"],
-      [2342, "    and #$03"],
-      [2343, "    ldc"],
-      [2344, "    bp GLYPH_ROW, 0, .use_lo_nib"],
-      [2345, "    ror"],
-      [2346, "    ror"],
-      [2347, "    ror"],
-      [2348, "    ror"],
-      [2349, ".use_lo_nib:"],
-      [2350, "    and #$0F"],
-      [2351, "    xor HDR_INV"],
-      [2352, "    st DRAW_NIB"],
+      [2867, ".row6_loop:"],
+      [2872, "    ld GLYPH_ROW"],
+      [2873, "    ror"],
+      [2874, "    and #$03"],
+      [2875, "    ldc                         ; fetch font byte from $0050..$01FC"],
+      [2876, "    bp GLYPH_ROW, 0, .use_lo_nib"],
+      [2877, "    ror"],
+      [2878, "    ror"],
+      [2879, "    ror"],
+      [2880, "    ror"],
+      [2881, ".use_lo_nib:"],
+      [2882, "    and #$0F"],
+      [2883, "    xor HDR_INV"],
+      [2884, "    st DRAW_NIB"],
       [null, "···"],
-      [2381, "    ld DRAW_XBNK"],
-      [2382, "    st XBNK"],
-      [2383, "    ld DRAW_XADDR"],
-      [2384, "    st B0_R2"],
-      [2385, "    ld DRAW_ODD"],
-      [2386, "    bnz .write_odd_col"],
-      [2395, "    ld @R2"],
-      [2396, "    and #$0F"],
-      [2397, "    or TMP16_H"],
-      [2398, "    st @R2"],
+      [2889, "    ld GLYPH_TMP"],
+      [2890, "    callf y_to_xram             ; ACC = row base, B = XBNK (0/1)"],
+      [2892, "    ld B"],
+      [2893, "    st XBNK"],
+      [2898, "    st B0_R2"],
+      [2899, "    ld DRAW_ODD"],
+      [2900, "    bnz .write_odd_col"],
+      [2909, "    ld @R2"],
+      [2910, "    and #$0F"],
+      [2911, "    or TMP16_H"],
+      [2912, "    st @R2"],
     ],
   },
 ];
 
-// Default fallback EMB_LUT & packed bytes (overwritten immediately once vmu_ssm.vms loads)
+// Default fallback v4.0 EMB_LUT & packed bytes (overwritten immediately once vmu_ssm.vms loads)
 const DEFAULT_EMB_LUT = new Int8Array([
-  -96, -78, -62, -48, -35, -23, -12, -4, 4, 12, 23, 35, 48, 62, 78, 96,
+  -4, 14, 31, 50, 69, 90, 127, 127, -4, -23, -41, -58, -77, -96, -127, -127,
 ]);
 
 const DEFAULT_EMB_BYTES = new Uint8Array([
@@ -314,31 +310,32 @@ const DEFAULT_EMB_BYTES = new Uint8Array([
   0x48, 0xA2, 0x6E, 0x39, 0xD0, 0x75, 0xBC, 0x0F,
 ]);
 
-const TERNARY_PRESETS = [
-  { byte: 0x96, label: "$96 · mixed",   act: [28, -14, 42, -19] },
-  { byte: 0x59, label: "$59 · dense",   act: [34, 18, -26, 15] },
-  { byte: 0x00, label: "$00 · fast skip", act: [28, -14, 42, -19] },
-  { byte: 0xA4, label: "$A4 · sparse",  act: [-31, 22, 16, -24] },
+const INT4_PRESETS = [
+  { byte: 0xD5, label: "$D5 · +5, −5", act: [46, -34] },
+  { byte: 0x3A, label: "$3A · −2, +3", act: [-52, 28] },
+  { byte: 0x06, label: "$06 · +6, skip", act: [38, -44] },
+  { byte: 0xE7, label: "$E7 · +7, −6", act: [62, 50] },
 ];
 
+// Verified v4.0 vocab token IDs for the decode_cfg=0x03 Top-12 simulator (at curCol=7, curRow=1, hist=[52])
 const LM_CANDIDATES = [
-  { tokId: 118, word: "BEING",    xS7: 34, wMag: 5, wSign: 0, logit: 72 },
-  { tokId: 241, word: "TELLING",  xS7: -28, wMag: 4, wSign: 1, logit: 65 },
-  { tokId: 89,  word: "MY",       xS7: 26, wMag: 6, wSign: 0, logit: 58 },
-  { tokId: 312, word: "UPSET",    xS7: 41, wMag: 5, wSign: 0, logit: 84 },
-  { tokId: 155, word: "NOT",      xS7: -19, wMag: 3, wSign: 1, logit: 49 },
-  { tokId: 402, word: "ASKING",   xS7: 32, wMag: 4, wSign: 0, logit: 61 },
-  { tokId: 174, word: "PARTY?",   xS7: 29, wMag: 6, wSign: 0, logit: 78 },
-  { tokId: 63,  word: "SISTER",   xS7: -22, wMag: 2, wSign: 0, logit: 36 },
+  { tokId: 160, word: "FRIEND",   logit: 74, len: 6, inHist: false }, // 7+6=13 > 12 -> WRAPPED OUT!
+  { tokId: 206, word: "WORK?",    logit: 78, len: 5, inHist: false }, // 7+5=12 <= 12 -> ALLOWED -> Slot #1!
+  { tokId: 52,  word: "AITA FOR", logit: 68, len: 8, inHist: true  }, // 7+8=15 > 12 -> WRAPPED OUT!
+  { tokId: 204, word: "HELP",     logit: 72, len: 4, inHist: true  }, // in hist -> -24 pen -> 48!
+  { tokId: 173, word: "WITH",     logit: 69, len: 4, inHist: false }, // 7+4=11 -> ALLOWED!
+  { tokId: 100, word: "YOUR",     logit: 81, len: 4, inHist: false }, // 7+4=11 -> ALLOWED -> Slot #1!
+  { tokId: 2,   word: "\\n",      logit: 64, len: 0, inHist: false }, // col>0 & row<3 -> ALLOWED!
+  { tokId: 250, word: "WORK",     logit: 58, len: 4, inHist: false }, // 7+4=11 -> ALLOWED!
 ];
 
 const BASE_TOPK = [
-  { tokId: 94,  word: "GETTING", logit: 70 },
-  { tokId: 205, word: "GOING",   logit: 62 },
-  { tokId: 131, word: "HAVING",  logit: 55 },
-  { tokId: 44,  word: "SAYING",  logit: 46 },
-  { tokId: 308, word: "LEAVING", logit: 41 },
-  { tokId: 19,  word: "TAKING",  logit: 32 },
+  { tokId: 226, word: "WITH ", logit: 66 },
+  { tokId: 153, word: "WANT",  logit: 61 },
+  { tokId: 211, word: "SOME",  logit: 54 },
+  { tokId: 241, word: "FROM",  logit: 49 },
+  { tokId: 166, word: "CALL",  logit: 42 },
+  { tokId: 172, word: "REDDIT", logit: 36 },
 ];
 
 const GLYPH_CHARS = ["R", "A", "V", "M", "U", "?", "^"];
@@ -360,26 +357,27 @@ export function createVmuCodeTour(container) {
     rom: null,
     embLut: DEFAULT_EMB_LUT,
     embPackedOff: 0,
-    embTokId: 75,
+    embTokId: 52,
     embTokLabel: "AITA FOR",
     embByteIdx: 0,
     sigLut: null,
     tanLut: null,
+    invNormLut: null,
     vocab: null,
 
-    // Block 2: Ternary dot
-    ternPresetIdx: 0,
-    ternTritIdx: 0,
+    // Block 2: Lossless pack & INT4 dot
+    i4PresetIdx: 0,
+    i4NibIdx: 0,
 
-    // Block 3: MinGRU blend
+    // Block 3: Pre-Norm & MinGRU blend
     preZ: 18,
     preH: -42,
     oldH: 76,
     layerIdx: 2,
     mingruDir: 1,
 
-    // Block 4: INT4 lm_head & Top-12
-    lmStep: 3,
+    // Block 4: 4x12 Decode Guard & Top-12
+    lmStep: 2,
 
     // Block 5: 4x6 Glyph stamp
     glyphChar: "R",
@@ -396,7 +394,7 @@ export function createVmuCodeTour(container) {
       <div class="vct-toolbar">
         <div class="vct-file-meta">
           <span class="vct-file-badge">rom/vmu_ssm.asm</span>
-          <span class="vct-hw-note">Sanyo LC8670 · 8-bit · 512 B WRAM</span>
+          <span class="vct-hw-note">VSSM v4.0 · Sanyo LC8670 · 491/512 B WRAM</span>
         </div>
 
         <div class="vct-step-pills" role="tablist" aria-label="VMU assembly walkthrough steps">
@@ -422,7 +420,7 @@ export function createVmuCodeTour(container) {
           <div class="vct-editor-head">
             <span class="vct-dots" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="vct-editor-file">vmu_ssm.asm</span>
-            <span class="vct-editor-range" id="vmu-ct-range">L917–958</span>
+            <span class="vct-editor-range" id="vmu-ct-range">L938–960, L975–990</span>
           </div>
           <div class="vct-code-body" id="vmu-ct-code">
             ${STEPS.map(
@@ -474,7 +472,7 @@ export function createVmuCodeTour(container) {
 
         <div class="vct-mobile-link" aria-hidden="true">
           <span class="vct-mobile-link-line"></span>
-          <span class="vct-mobile-link-tag" id="vmu-ct-mobile-tag">L917–958 → Live LC8670 State</span>
+          <span class="vct-mobile-link-tag" id="vmu-ct-mobile-tag">L938–960 → Live LC8670 State</span>
           <span class="vct-mobile-link-line"></span>
         </div>
 
@@ -487,17 +485,17 @@ export function createVmuCodeTour(container) {
             <h4 class="vct-vis-title" id="vmu-ct-vis-title"></h4>
             <p class="vct-vis-desc" id="vmu-ct-vis-desc"></p>
 
-            <!-- Pane 0: 4-Bit Flash Embedding -->
+            <!-- Pane 0: Tied INT4 Embedding + Conv + Pos -->
             <div class="vct-pane" data-vct-pane="0">
               <div class="vct-emb-flow" id="vmu-ct-emb-flow"></div>
               <div class="vct-lut-head">
-                <span>EMB_LUT[16] (ROM int8 table)</span>
-                <span class="mono" id="vmu-ct-emb-tok">Token #75</span>
+                <span>EMB_LUT[16] (tied W_lm nibble decode)</span>
+                <span class="mono" id="vmu-ct-emb-tok">Token #52</span>
               </div>
               <div class="vct-lut-grid" id="vmu-ct-emb-lut"></div>
               <div class="vct-mini-ctrl">
                 <label class="vct-slider-lbl" for="vmu-ct-emb-bi">
-                  <span>Packed Flash Byte ROW_IDX</span>
+                  <span>Tied W_lm Byte ROW_IDX</span>
                   <span class="mono vct-accent" id="vmu-ct-emb-bi-val">byte 0 / 31 → x[0], x[1]</span>
                 </label>
                 <input type="range" class="vct-range" id="vmu-ct-emb-bi" min="0" max="31" value="0" />
@@ -505,37 +503,37 @@ export function createVmuCodeTour(container) {
               <div class="vct-reg-grid" id="vmu-ct-regs-0"></div>
             </div>
 
-            <!-- Pane 1: 1.58-Bit Ternary Dot Product -->
+            <!-- Pane 1: Lossless Sign-Mag Pack & INT4 Dot Loop -->
             <div class="vct-pane" data-vct-pane="1" hidden>
-              <div class="vct-chip-row" id="vmu-ct-tern-presets">
-                ${TERNARY_PRESETS.map(
+              <div class="vct-chip-row" id="vmu-ct-i4-presets">
+                ${INT4_PRESETS.map(
                   (p, i) => `
-                  <button type="button" class="vct-mini-chip${i === 0 ? " is-active" : ""}" data-tern-preset="${i}">${p.label}</button>
+                  <button type="button" class="vct-mini-chip${i === 0 ? " is-active" : ""}" data-i4-preset="${i}">${p.label}</button>
                 `
                 ).join("")}
               </div>
-              <div class="vct-trit-row" id="vmu-ct-trit-row"></div>
+              <div class="vct-trit-row" id="vmu-ct-trit-row" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
               <div class="vct-inline-actions">
-                <button type="button" class="vct-act-btn" id="vmu-ct-step-trit">Step Trit →</button>
-                <span class="vct-zero-mul-badge">0 Hardware MULs</span>
+                <button type="button" class="vct-act-btn" id="vmu-ct-step-nib">Step Nibble →</button>
+                <span class="vct-zero-mul-badge">−21.8% cyc/tok (3.79M)</span>
               </div>
               <div class="vct-reg-grid" id="vmu-ct-regs-1"></div>
             </div>
 
-            <!-- Pane 2: MinGRU State Update -->
+            <!-- Pane 2: L1 Pre-Norm & MinGRU State Update -->
             <div class="vct-pane" data-vct-pane="2" hidden>
               <div class="vct-mingru-viz" id="vmu-ct-mingru-viz"></div>
               <div class="vct-sliders-2">
                 <div class="vct-mini-ctrl">
                   <label class="vct-slider-lbl" for="vmu-ct-prez">
-                    <span>PRE_Z (gate)</span>
+                    <span>PRE_Z (+ u_z·h)</span>
                     <span class="mono vct-accent" id="vmu-ct-prez-val">+18 → z=160</span>
                   </label>
                   <input type="range" class="vct-range" id="vmu-ct-prez" min="-100" max="100" value="18" />
                 </div>
                 <div class="vct-mini-ctrl">
                   <label class="vct-slider-lbl" for="vmu-ct-preh">
-                    <span>PRE_H (candidate)</span>
+                    <span>PRE_H (+ u_h·h)</span>
                     <span class="mono vct-teal" id="vmu-ct-preh-val">-42 → h̃=-84</span>
                   </label>
                   <input type="range" class="vct-range" id="vmu-ct-preh" min="-100" max="100" value="-42" />
@@ -544,18 +542,18 @@ export function createVmuCodeTour(container) {
               <div class="vct-reg-grid" id="vmu-ct-regs-2"></div>
             </div>
 
-            <!-- Pane 3: INT4 lm_head & Top-12 Insert -->
+            <!-- Pane 3: 4x12 Decode Guard & Top-12 Insert -->
             <div class="vct-pane" data-vct-pane="3" hidden>
               <div class="vct-lm-score" id="vmu-ct-lm-score"></div>
               <div class="vct-topk-box">
                 <div class="vct-lut-head">
-                  <span>Bank 0 Top-12 Buffer ($40..$57, $A8..$B3)</span>
-                  <span class="mono">sorted desc</span>
+                  <span>Bank 0 Top-12 ($40..$57, $A8..$B3) · CUR_COL=7</span>
+                  <span class="mono">decode_cfg=$03</span>
                 </div>
                 <div class="vct-topk-list" id="vmu-ct-topk-list"></div>
               </div>
               <div class="vct-inline-actions">
-                <button type="button" class="vct-act-btn" id="vmu-ct-next-cand">Score Next Word →</button>
+                <button type="button" class="vct-act-btn" id="vmu-ct-next-cand">Check Next Token →</button>
                 <button type="button" class="vct-act-btn vct-act-ghost" id="vmu-ct-reset-cand">Reset Slots</button>
               </div>
               <div class="vct-reg-grid" id="vmu-ct-regs-3"></div>
@@ -619,9 +617,9 @@ export function createVmuCodeTour(container) {
     embBiVal: container.querySelector("#vmu-ct-emb-bi-val"),
     regs0: container.querySelector("#vmu-ct-regs-0"),
 
-    ternPresets: Array.from(container.querySelectorAll("[data-tern-preset]")),
+    i4Presets: Array.from(container.querySelectorAll("[data-i4-preset]")),
     tritRow: container.querySelector("#vmu-ct-trit-row"),
-    btnStepTrit: container.querySelector("#vmu-ct-step-trit"),
+    btnStepNib: container.querySelector("#vmu-ct-step-nib"),
     regs1: container.querySelector("#vmu-ct-regs-1"),
 
     mingruViz: container.querySelector("#vmu-ct-mingru-viz"),
@@ -714,7 +712,7 @@ export function createVmuCodeTour(container) {
   function sigLookup(preZ) {
     const idx = (preZ & 0xff) ^ 0x80;
     if (st.sigLut) return st.sigLut[idx];
-    const x = preZ / 24.0;
+    const x = preZ / 32.0;
     return Math.max(0, Math.min(255, Math.round(255 / (1 + Math.exp(-x)))));
   }
 
@@ -727,7 +725,7 @@ export function createVmuCodeTour(container) {
   function renderStep0() {
     const bi = st.embByteIdx & 31;
     let packed = DEFAULT_EMB_BYTES[bi % DEFAULT_EMB_BYTES.length];
-    let romAddr = 0x1800 + 0x1000 + st.embTokId * 32 + bi;
+    let romAddr = 0x1800 + 0xA9A6 + st.embTokId * 32 + bi;
 
     if (st.rom && st.embPackedOff > 0) {
       const addr = st.embPackedOff + st.embTokId * 32 + bi;
@@ -750,7 +748,7 @@ export function createVmuCodeTour(container) {
 
     dom.embFlow.innerHTML = `
       <div class="vct-flow-card">
-        <span class="vct-flow-k">Flash LDC @ ${fmtHex4(romAddr)}</span>
+        <span class="vct-flow-k">Tied W_lm @ ${fmtHex4(romAddr)}</span>
         <strong class="vct-flow-byte">${fmtHex2(packed)}</strong>
         <span class="vct-flow-bits">hi <b>${hiNib.toString(2).padStart(4, "0")}</b> · lo <b>${loNib.toString(2).padStart(4, "0")}</b></span>
       </div>
@@ -785,69 +783,72 @@ export function createVmuCodeTour(container) {
 
     dom.regs0.innerHTML = regCells([
       ["TRH:TRL", fmtHex4(romAddr), "blue"],
-      ["TMP16_H", fmtHex2(packed), "accent"],
+      ["Tied Byte", fmtHex2(packed), "accent"],
       ["lo → x[" + k0 + "]", fmtSigned(x0), "accent"],
       ["hi → x[" + k1 + "]", fmtSigned(x1), "teal"],
-      ["ROW_IDX", `${bi} / 31`, ""],
-      ["Compression", "2× vs INT8", "teal"],
+      ["Flash Saved", "14.3 KB", "teal"],
+      ["Conv WRAM", "6 B hist", ""],
     ]);
   }
 
   function renderStep1() {
-    const preset = TERNARY_PRESETS[st.ternPresetIdx];
+    const preset = INT4_PRESETS[st.i4PresetIdx];
     const b = preset.byte;
-    const TDEC = [0, 1, -1, 0];
-    const activeT = st.ternTritIdx & 3;
+    const activeN = st.i4NibIdx & 1;
+
+    const nibs = [
+      { idx: 0, label: "Lo Nib (b3:0 · k+0)", raw: b & 0x0F, act: preset.act[0] },
+      { idx: 1, label: "Hi Nib (b7:4 · k+1)", raw: (b >> 4) & 0x0F, act: preset.act[1] },
+    ];
 
     let acc = 0;
-    let curVal = 0;
+    let curActHalf = 0;
+    let curW = 0;
     let curOp = "SKIP";
+    let curLsb = 0;
 
-    const cards = [];
-    for (let t = 0; t < 4; t++) {
-      const bits = (b >> (t * 2)) & 3;
-      const w = TDEC[bits];
-      const act = preset.act[t];
-      const op = w === 1 ? "ADD" : w === -1 ? "SUB" : "SKIP";
-      const delta = w * act;
-      if (t <= activeT) acc += delta;
-      if (t === activeT) {
-        curVal = act;
+    const cards = nibs.map((nb) => {
+      const w = decodeSignMagNibble(nb.raw);
+      const xHalf = symRshift1(nb.act);
+      const lsb = Math.abs(nb.act) & 1;
+      const prod = w * xHalf;
+      const op = w === 0 ? "SKIP" : (prod >= 0 ? "MUL + ADD" : "MUL + SUB");
+      if (nb.idx <= activeN) acc += prod;
+      if (nb.idx === activeN) {
+        curActHalf = xHalf;
+        curW = w;
         curOp = op;
+        curLsb = lsb;
       }
 
-      const bitsStr = bits.toString(2).padStart(2, "0");
-      const opCls = w === 1 ? "is-add" : w === -1 ? "is-sub" : "is-skip";
-      cards.push(`
-        <button type="button" class="vct-trit-card${t === activeT ? " is-active" : ""}${t < activeT ? " is-done" : ""}" data-trit-idx="${t}">
-          <span class="vct-trit-lane">Trit ${t} (b${t * 2 + 1}:${t * 2})</span>
-          <strong class="vct-trit-bits">${bitsStr}</strong>
-          <span class="vct-trit-badge ${opCls}">${op}</span>
-          <span class="vct-trit-act">@R0 = ${fmtSigned(act)}</span>
-          <span class="vct-trit-delta">${w === 0 ? "±0" : fmtSigned(delta)}</span>
+      const opCls = w === 0 ? "is-skip" : (prod >= 0 ? "is-add" : "is-sub");
+      return `
+        <button type="button" class="vct-trit-card${nb.idx === activeN ? " is-active" : ""}${nb.idx < activeN ? " is-done" : ""}" data-nib-idx="${nb.idx}">
+          <span class="vct-trit-lane">${nb.label}</span>
+          <strong class="vct-trit-bits">${nb.raw.toString(2).padStart(4, "0")}</strong>
+          <span class="vct-trit-badge ${opCls}">w=${fmtSigned(w)} · ${w === 0 ? "SKIP" : "MUL"}</span>
+          <span class="vct-trit-act">@R0: |x|>>1=${Math.abs(xHalf)} (lsb=${lsb})</span>
+          <span class="vct-trit-delta">${w === 0 ? "±0" : fmtSigned(prod)}</span>
         </button>
-      `);
-    }
+      `;
+    });
 
     dom.tritRow.innerHTML = cards.join("");
-    dom.tritRow.querySelectorAll("[data-trit-idx]").forEach((btn) => {
+    dom.tritRow.querySelectorAll("[data-nib-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         setPlaying(false);
-        st.ternTritIdx = Number(btn.dataset.tritIdx);
+        st.i4NibIdx = Number(btn.dataset.nibIdx);
         renderStep1();
       });
     });
 
     const accU16 = acc & 0xffff;
-    const accH = (accU16 >> 8) & 0xff;
-    const accL = accU16 & 0xff;
-
     dom.regs1.innerHTML = regCells([
       ["DOT_TRITS", fmtHex2(b), "accent"],
-      ["@R0 (x[k])", fmtSigned(curVal), "blue"],
-      ["Branch Op", curOp, curOp === "ADD" ? "teal" : curOp === "SUB" ? "accent" : ""],
-      ["DOT_ACC_H", fmtHex2(accH), ""],
-      ["DOT_ACC_L", fmtHex2(accL), ""],
+      ["B · wmag", String(Math.abs(curW)), "blue"],
+      ["C · |x|>>1", String(Math.abs(curActHalf)), "teal"],
+      ["SM_LSB bit", String(curLsb), ""],
+      ["DOT_ACC", fmtHex4(accU16), ""],
       ["Signed Acc", fmtSigned(acc), "teal"],
     ]);
   }
@@ -858,11 +859,11 @@ export function createVmuCodeTour(container) {
     const oldH = st.oldH;
     const keepW = 255 - z;
 
-    // Exact LC8670 assembly arithmetic from lines 1686–1718
     const p1 = keepW * ((oldH & 0xff) ^ 0x80);
     const p2 = z * ((ht & 0xff) ^ 0x80);
     const sum = p1 + p2;
     const newH = toI8((((sum + 0x80) >> 8) & 0xff) ^ 0x80);
+    const sampleNormG = st.invNormLut ? st.invNormLut[64] : 95;
 
     dom.preZ.value = String(st.preZ);
     dom.preH.value = String(st.preH);
@@ -897,46 +898,65 @@ export function createVmuCodeTour(container) {
           </div>
         </div>
         <div class="vct-wram-dest">
-          <code>write_cur_h → Bank 0 $C0..$FF (Layer 2) · Bank 1 $10..$8F (Layers 0–1)</code>
+          <code>NORM_G @ B0 $B8 (${(sampleNormG / 64).toFixed(2)}x Q2.6) · State: B1 $10..$8F | B0 $C0..$FF</code>
         </div>
       </div>
     `;
 
     dom.regs2.innerHTML = regCells([
+      ["NORM_G", `${sampleNormG} (${(sampleNormG / 64).toFixed(2)}×)`, "teal"],
       ["GATE_Z (B)", String(z), "accent"],
       ["255 − z", String(keepW), "blue"],
       ["GATE_HT", fmtSigned(ht), "teal"],
-      ["GATE_H", fmtSigned(oldH), ""],
       ["MUL Sum", fmtHex4(sum), ""],
       ["New h_t", fmtSigned(newH), "accent"],
     ]);
   }
 
   function renderStep3() {
+    const curCol = 7;
     const slots = BASE_TOPK.map((s) => ({ ...s, isNew: false }));
     const activeCount = Math.max(0, Math.min(LM_CANDIDATES.length, st.lmStep));
     let latest = LM_CANDIDATES[0];
+    let latestStatus = "Allowed";
+    let latestEffLogit = latest.logit;
     let insertedRank = -1;
 
     for (let i = 0; i < activeCount; i++) {
       const c = LM_CANDIDATES[i];
       latest = c;
-      const word = (st.vocab && st.vocab[c.tokId]) ? st.vocab[c.tokId].trim() || c.word : c.word;
-      const entry = { tokId: c.tokId, word, logit: c.logit, isNew: i === activeCount - 1 };
+      const word = (st.vocab && st.vocab[c.tokId]) ? (c.tokId === 2 ? "\\n" : st.vocab[c.tokId]) : c.word;
+      const overflows = c.tokId !== 2 && (curCol + c.len > 12);
+      let effLogit = c.logit;
+      if (overflows) {
+        if (i === activeCount - 1) {
+          latestStatus = `Wrap Mask (${curCol}+${c.len}>12)`;
+          latestEffLogit = -128;
+          insertedRank = -1;
+        }
+        continue;
+      }
+      if (c.inHist) {
+        effLogit = Math.max(-127, c.logit - 24);
+      }
+      const entry = { tokId: c.tokId, word, logit: effLogit, isNew: i === activeCount - 1 };
       let pos = slots.findIndex((s) => entry.logit > s.logit);
       if (pos >= 0) {
         slots.splice(pos, 0, entry);
         if (slots.length > 6) slots.pop();
-        if (i === activeCount - 1) insertedRank = pos;
+        if (i === activeCount - 1) {
+          insertedRank = pos;
+          latestStatus = c.inHist ? "Rep −24 → Insert" : "Pass → Insert";
+          latestEffLogit = effLogit;
+        }
       } else if (i === activeCount - 1) {
         insertedRank = -1;
+        latestStatus = c.inHist ? "Rep −24 → Below K" : "Below Top-12";
+        latestEffLogit = effLogit;
       }
     }
 
-    const latestWord = (st.vocab && st.vocab[latest.tokId]) ? st.vocab[latest.tokId].trim() || latest.word : latest.word;
-    const prod = Math.abs(latest.xS7) * latest.wMag;
-    const resSign = (latest.xS7 < 0 ? 1 : 0) ^ latest.wSign;
-    const signedProd = resSign ? -prod : prod;
+    const latestWord = (st.vocab && st.vocab[latest.tokId]) ? (latest.tokId === 2 ? "\\n" : st.vocab[latest.tokId]) : latest.word;
 
     dom.lmScore.innerHTML = `
       <div class="vct-lm-pill">
@@ -944,11 +964,10 @@ export function createVmuCodeTour(container) {
         <strong>"${escHtml(latestWord)}" (#${latest.tokId})</strong>
       </div>
       <div class="vct-lm-math">
-        <code>x&gt;&gt;1 = ${fmtSigned(latest.xS7)}</code>
-        <span>×</span>
-        <code>w = ${latest.wSign ? "−" : "+"}${latest.wMag}</code>
-        <span>→ MUL = <strong>${fmtSigned(signedProd)}</strong></span>
-        <span>→ logit <strong>${fmtSigned(latest.logit)}</strong></span>
+        <code>raw=${fmtSigned(latest.logit)}</code>
+        <span>·</span>
+        <code>col ${curCol}+${latest.len}=${curCol + latest.len}/12</code>
+        <span>→ <strong>${escHtml(latestStatus)}</strong></span>
       </div>
     `;
 
@@ -958,7 +977,7 @@ export function createVmuCodeTour(container) {
         <div class="vct-tk-row${s.isNew ? " is-new" : ""}">
           <span class="vct-tk-rank">#${idx + 1}</span>
           <span class="vct-tk-word">${escHtml(s.word)}</span>
-          <span class="vct-tk-id">${fmtHex2(s.tokId & 0xff)}</span>
+          <span class="vct-tk-id">#${s.tokId}</span>
           <div class="vct-tk-bar-wrap">
             <div class="vct-tk-bar" style="width:${Math.max(12, Math.min(100, s.logit))}%"></div>
           </div>
@@ -969,12 +988,12 @@ export function createVmuCodeTour(container) {
       .join("");
 
     dom.regs3.innerHTML = regCells([
-      ["B · wmag", String(latest.wMag), "accent"],
-      ["C · |x>>1|", String(Math.abs(latest.xS7)), "blue"],
-      ["MUL {A,C}", String(prod), "teal"],
-      ["CAND_LOG", fmtSigned(latest.logit), "accent"],
-      ["CAND_TOK", `#${latest.tokId}`, ""],
-      ["Insert Rank", insertedRank >= 0 ? `Slot #${insertedRank + 1}` : "Below Top-K", insertedRank >= 0 ? "teal" : ""],
+      ["CFG_DECODE", "$03 (b0+b1)", "accent"],
+      ["CUR_COL", `${curCol} / 12`, "blue"],
+      ["Token Len", `${latest.len} chars`, ""],
+      ["4-Tok Hist", latest.inHist ? "HIT (−24)" : "Miss (0)", latest.inHist ? "accent" : "teal"],
+      ["Eff Logit", latestEffLogit <= -128 ? "MASKED" : fmtSigned(latestEffLogit), latestEffLogit <= -128 ? "accent" : "teal"],
+      ["Top-K Slot", insertedRank >= 0 ? `Slot #${insertedRank + 1}` : "Rejected", insertedRank >= 0 ? "teal" : ""],
     ]);
   }
 
@@ -1025,7 +1044,6 @@ export function createVmuCodeTour(container) {
       }
     }
 
-    // Authentic XRAM mapping for Row 2 (y starts at 14 -> crosses XBNK 0 -> XBNK 1 at y=16!)
     const yPx = 14 + activeRow;
     const xbnk = yPx >= 16 ? 1 : 0;
     const yInBank = yPx & 0x0f;
@@ -1035,7 +1053,7 @@ export function createVmuCodeTour(container) {
 
     dom.glyphSide.innerHTML = `
       <div class="vct-gbytes">
-        <span class="vct-gb-lbl">3 ROM Bytes (FONT_4X6)</span>
+        <span class="vct-gb-lbl">3 ROM Bytes (FONT_4X6 @ $0050+)</span>
         <div class="vct-gb-row">
           ${romBytes
             .map(
@@ -1132,9 +1150,9 @@ export function createVmuCodeTour(container) {
         st.accumMs = 0;
         st.embByteIdx = (st.embByteIdx + 1) & 31;
         renderStep0();
-      } else if (st.stepIdx === 1 && st.accumMs >= 950) {
+      } else if (st.stepIdx === 1 && st.accumMs >= 1050) {
         st.accumMs = 0;
-        st.ternTritIdx = (st.ternTritIdx + 1) & 3;
+        st.i4NibIdx = (st.i4NibIdx + 1) & 1;
         renderStep1();
       } else if (st.stepIdx === 2 && st.accumMs >= 60) {
         st.accumMs = 0;
@@ -1161,7 +1179,6 @@ export function createVmuCodeTour(container) {
     st.rafId = requestAnimationFrame(tick);
   }
 
-  // Event bindings
   dom.pills.forEach((btn, i) => btn.addEventListener("click", () => setStep(i)));
   dom.blocks.forEach((blk, i) => {
     blk.addEventListener("click", () => setStep(i));
@@ -1183,17 +1200,17 @@ export function createVmuCodeTour(container) {
     renderStep0();
   });
 
-  dom.ternPresets.forEach((btn, i) => {
+  dom.i4Presets.forEach((btn, i) => {
     btn.addEventListener("click", () => {
-      st.ternPresetIdx = i;
-      st.ternTritIdx = 0;
-      dom.ternPresets.forEach((b, bi) => b.classList.toggle("is-active", bi === i));
+      st.i4PresetIdx = i;
+      st.i4NibIdx = 0;
+      dom.i4Presets.forEach((b, bi) => b.classList.toggle("is-active", bi === i));
       renderStep1();
     });
   });
-  dom.btnStepTrit.addEventListener("click", () => {
+  dom.btnStepNib.addEventListener("click", () => {
     setPlaying(false);
-    st.ternTritIdx = (st.ternTritIdx + 1) & 3;
+    st.i4NibIdx = (st.i4NibIdx + 1) & 1;
     renderStep1();
   });
 
@@ -1276,11 +1293,16 @@ export function createVmuCodeTour(container) {
         return;
       }
       const u16 = (off) => romBytes[base + off] | (romBytes[base + off + 1] << 8);
+      const ver = romBytes[base + 4];
       const V = u16(8);
       const offVocab = u16(10);
       const offLuts = u16(12);
       const offEmb = u16(14);
+      const offLmHead = u16(18);
       const tokBytes = romBytes[base + 0x19] || 8;
+      const flags = romBytes[base + 0x1B];
+      const tiedEmb = ver >= 4 && !!(flags & 0x04);
+      const usePreNorm = ver >= 4 && !!(flags & 0x40);
 
       st.rom = romBytes;
       st.sigLut = romBytes.subarray(base + offLuts, base + offLuts + 256);
@@ -1288,11 +1310,14 @@ export function createVmuCodeTour(container) {
         romBytes.subarray(base + offLuts + 256, base + offLuts + 512),
         toI8
       );
+      st.invNormLut = usePreNorm
+        ? romBytes.subarray(base + offLuts + 768, base + offLuts + 1024)
+        : null;
       st.embLut = Int8Array.from(
         romBytes.subarray(base + offEmb, base + offEmb + 16),
         toI8
       );
-      st.embPackedOff = base + offEmb + 16;
+      st.embPackedOff = tiedEmb ? (base + offLmHead) : (base + offEmb + 16);
 
       const vocab = new Array(V);
       for (let v = 0; v < V; v++) {
@@ -1306,9 +1331,13 @@ export function createVmuCodeTour(container) {
         vocab[v] = s;
       }
       st.vocab = vocab;
-      if (vocab[75]) {
-        st.embTokId = 75;
-        st.embTokLabel = vocab[75].trim() || "AITA FOR";
+      const aitaId = vocab.indexOf("AITA FOR");
+      if (aitaId >= 0) {
+        st.embTokId = aitaId;
+        st.embTokLabel = vocab[aitaId].trim() || "AITA FOR";
+      } else if (vocab[52]) {
+        st.embTokId = 52;
+        st.embTokLabel = vocab[52].trim() || "AITA FOR";
       }
       renderActiveVisual();
     },

@@ -4,17 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>r/VMU — A Language Model in 512 Bytes of Dreamcast VMU RAM</title>
-  <meta name="description" content="A 3-layer MinGRU language model running natively on an emulated 1998 Sega Dreamcast VMU in 512 bytes of RAM." />
+  <meta name="description" content="VSSM v4.0: a 3-layer ALL-INT4 MinGRU language model (105.6K params, 1.75 BPC) running natively on an emulated 1998 Sega Dreamcast VMU in 491 bytes of RAM." />
   <link rel="canonical" href="https://dcower.com/anachronisms/vmu/smol-language-model/">
   <meta property="og:title" content="r/VMU — A Language Model in 512 Bytes of Dreamcast VMU RAM">
-  <meta property="og:description" content="A 3-layer MinGRU language model running natively on an emulated 1998 Sega Dreamcast VMU in 512 bytes of RAM.">
+  <meta property="og:description" content="VSSM v4.0: a 3-layer ALL-INT4 MinGRU language model (105.6K params, 1.75 BPC) running natively on an emulated 1998 Sega Dreamcast VMU in 491 bytes of RAM.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/vmu/smol-language-model/">
-  <meta property="og:image" content="https://dcower.com/anachronisms/vmu/smol-language-model/rom/out/screenshots/vmu_rvmu_askred_1998.png">
+  <meta property="og:image" content="https://dcower.com/anachronisms/vmu/smol-language-model/rom/out/screenshots/vmu_askred.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="r/VMU — A Language Model in 512 Bytes of Dreamcast VMU RAM">
-  <meta name="twitter:description" content="A 3-layer MinGRU language model running natively on an emulated 1998 Sega Dreamcast VMU in 512 bytes of RAM.">
-  <meta name="twitter:image" content="https://dcower.com/anachronisms/vmu/smol-language-model/rom/out/screenshots/vmu_rvmu_askred_1998.png">
+  <meta name="twitter:description" content="VSSM v4.0: a 3-layer ALL-INT4 MinGRU language model (105.6K params, 1.75 BPC) running natively on an emulated 1998 Sega Dreamcast VMU in 491 bytes of RAM.">
+  <meta name="twitter:image" content="https://dcower.com/anachronisms/vmu/smol-language-model/rom/out/screenshots/vmu_askred.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M14.2 14.4c0-1.6 1.4-2.8 3-2.5 2.4.4 3.7 3 3.1 5.4-.9 3.6-4.9 5.5-8.5 4.3-4.9-1.6-7.2-7.1-5.4-11.9C8.6 3.9 15.4 1.3 21.1 3.7c3.6 1.5 5.9 5 6.2 8.9' fill='none' stroke='%23E85D22' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -74,18 +74,18 @@
   <main>
     <!-- Hero Intro -->
     <section class="wrap hero-intro">
-      <div class="eyebrow">1998 Sega Dreamcast VMU</div>
+      <div class="eyebrow">1998 Sega Dreamcast VMU &middot; VSSM v4.0</div>
       <h1>A language model running in 512 bytes of RAM.</h1>
       <p class="hero-lead">
-        A 59 KB Dreamcast memory card binary (<code>vmu_ssm.vms</code>) booting on a Sanyo LC8670
+        A 64 KB Dreamcast memory card binary (<code>vmu_ssm.vms</code>, 128 blocks) booting on a Sanyo LC8670
         emulator in your browser. Every LCD pixel, piezo chirp, and subreddit headline is computed
-        in 8-bit assembly by a 3-layer MinGRU inside 512 bytes of RAM.
+        in 8-bit assembly by a 3-layer ALL-INT4 MinGRU (105.6K parameters, 1.75 BPC) inside 512 bytes of RAM.
       </p>
       <div class="hero-stats">
-        <span><strong>469 / 512 B</strong> RAM used</span>
+        <span><strong>491 / 512 B</strong> RAM used</span>
         <span><strong>192 B</strong> hidden state</span>
-        <span><strong>59 KB</strong> Flash ROM</span>
-        <span><strong>48&times;32</strong> 1-bit LCD</span>
+        <span><strong>64 KB</strong> Flash ROM</span>
+        <span><strong>1.75 BPC</strong> &middot; 99.6% words</span>
       </div>
     </section>
 
@@ -95,11 +95,11 @@
         <div class="toolbar-group">
           <span class="toolbar-label">Clock</span>
           <div class="segmented" role="group" aria-label="CPU clock speed">
-            <button type="button" class="seg-btn" data-speed="600khz" title="Battery clock (~25 s/token)">600 kHz</button>
-            <button type="button" class="seg-btn" data-speed="6mhz" title="Controller-docked clock (~2.5 s/token)">6 MHz</button>
-            <button type="button" class="seg-btn is-active" data-speed="turbo" title="Full LC8670 execution at ~40 ms/token">Turbo</button>
+            <button type="button" class="seg-btn" data-speed="600khz" title="Battery clock (~38 s/token)">600 kHz</button>
+            <button type="button" class="seg-btn" data-speed="6mhz" title="Controller-docked clock (~3.8 s/token)">6 MHz</button>
+            <button type="button" class="seg-btn is-active" data-speed="turbo" title="Full LC8670 execution at ~50 ms/token">Turbo</button>
           </div>
-          <span class="toolbar-note" id="speed-note">~40 ms/token</span>
+          <span class="toolbar-note" id="speed-note">~50 ms/token</span>
         </div>
 
         <div class="toolbar-group toolbar-group-right">
@@ -224,14 +224,14 @@
             <div class="bank-card">
               <div class="bank-title">
                 <strong>Bank 0</strong>
-                <span>$00–$FF &middot; stack, top-12, layer 3</span>
+                <span>$00–$FF &middot; stack, top-12, hist, h[2]</span>
               </div>
               <canvas id="wram-bank0" class="bank-canvas" width="255" height="255" aria-label="WRAM Bank 0 live memory map"></canvas>
             </div>
             <div class="bank-card">
               <div class="bank-title">
                 <strong>Bank 1</strong>
-                <span>$00–$FF &middot; layers 1–2, scratch</span>
+                <span>$00–$FF &middot; SM_LSB, h[0..1], x, tmp</span>
               </div>
               <canvas id="wram-bank1" class="bank-canvas" width="255" height="255" aria-label="WRAM Bank 1 live memory map"></canvas>
             </div>
@@ -240,11 +240,10 @@
           <div class="wram-legend">
             <span class="leg-item"><i class="leg-swatch" style="background:#E85D22"></i>Hidden state (192 B)</span>
             <span class="leg-item"><i class="leg-swatch" style="background:#2B6CB0"></i>Activation x (64 B)</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#0D9488"></i>FFN scratch (48 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#0D9488"></i>SiLU4 FFN (48 B)</span>
             <span class="leg-item"><i class="leg-swatch" style="background:#B45309"></i>Top-12 (36 B)</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#7C3AED"></i>Stack (32 B)</span>
-            <span class="leg-item"><i class="leg-swatch" style="background:#475569"></i>Control &amp; UI</span>
-            <span class="leg-item"><i class="leg-swatch leg-swatch-free"></i>Free (18 B)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#7C3AED"></i>Stack (32 B &middot; 13 B peak)</span>
+            <span class="leg-item"><i class="leg-swatch" style="background:#475569"></i>Control, Hist &amp; Pack (140 B)</span>
           </div>
 
           <div class="wram-inspect-bar" id="wram-inspect-bar">
@@ -291,8 +290,8 @@
           <h2>Architecture &amp; 512-Byte Memory Budget</h2>
           <p class="section-sub">
             A 1998 Dreamcast memory card has an 8-bit CPU, 512 bytes of RAM, and 64 KB of Flash.
-            Step a token through the loaded ROM below, then inspect the fixed-state layout, ternary
-            packing, and gate math.
+            Step a token through the loaded VSSM v4.0 ROM below, then inspect the fixed-state layout,
+            ALL-INT4 sign-magnitude packing, and gate math.
           </p>
         </div>
       </div>
@@ -351,12 +350,12 @@
 
       <div class="download-bar">
         <div>
-          <h3>Download the Dreamcast Binary</h3>
-          <p>Drop <code>vmu_ssm.vms</code> onto a real VMU, ElysianVMU, or any LC8670 emulator.</p>
+          <h3>Download the Dreamcast Binary (v4.0)</h3>
+          <p>Drop <code>vmu_ssm.vms</code> (65,536 B &middot; 128 blocks &middot; CRC-16 <code>0xC8DA</code>) onto a real VMU, ElysianVMU, or any LC8670 emulator.</p>
         </div>
         <div class="dl-actions">
-          <a class="btn-dl is-primary" href="./rom/out/vmu_ssm.vms" download="vmu_ssm.vms">Download vmu_ssm.vms (59 KB)</a>
-          <a class="btn-dl" href="./ml/out/ssm_weights.bin" download="ssm_weights.bin">Raw Weights (52 KB)</a>
+          <a class="btn-dl is-primary" href="./rom/out/vmu_ssm.vms" download="vmu_ssm.vms">Download vmu_ssm.vms (64 KB)</a>
+          <a class="btn-dl" href="./ml/out/ssm_weights.bin" download="ssm_weights.bin">Raw Weights (59,339 B &middot; 0x6D1B)</a>
         </div>
       </div>
     </section>
@@ -365,7 +364,7 @@
   <footer class="site-footer">
     <div class="wrap">
       <div class="footer-inner">
-        <div>r/VMU — Sanyo LC8670 assembly &amp; MinGRU in 512 B of RAM.</div>
+        <div>r/VMU — Sanyo LC8670 assembly &amp; ALL-INT4 MinGRU in 512 B of RAM.</div>
         <div class="footer-links">
           <a href="../../">Anachronistic Computing</a>
           <a href="https://github.com/dcower/anachronisms" target="_blank" rel="noopener">GitHub Repo</a>

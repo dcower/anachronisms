@@ -1,4 +1,4 @@
-"""Verify the real assembled `r/VMU` VSSM v2/v3 `.vms` binary on the cycle-accurate
+"""Verify the real assembled `r/VMU` VSSM v4 `.vms` binary on the cycle-accurate
 Sanyo LC8670 emulator against ALL golden test cases in `vmu-ssm-512b/ml/out/golden_tests.json`.
 
 Checks EVERY SINGLE STEP for 100% bit-exact agreement on:
@@ -12,10 +12,11 @@ Checks EVERY SINGLE STEP for 100% bit-exact agreement on:
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from build_rom import build_vms
 from verify_bitexact import SUB_START_TOKS, read_full_h
@@ -23,7 +24,6 @@ from vmu_emu import BTN_A, BTN_UP, VMUEmulator, calc_vms_crc16, validate_vms_hea
 
 ROM_DIR = Path(__file__).resolve().parent
 ML_DIR = ROM_DIR.parent / "ml"
-BRAIN_DIR = Path("/Users/dcower/.gemini/antigravity/brain/59043daa-e6d8-4ddb-99c8-00dfd857a761")
 
 
 def i8(x: int) -> int:
@@ -227,10 +227,18 @@ def run_prompted_golden(rom_bytes: bytes, ret_pc: int, case: Dict[str, object]) 
 
 
 def main() -> None:
-    weights_path = ML_DIR / "out" / "ssm_weights.bin"
-    golden_path = ML_DIR / "out" / "golden_tests.json"
-    out_vms = ROM_DIR / "out" / "vmu_ssm.vms"
+    ap = argparse.ArgumentParser(description="Verify r/VMU VSSM v4 ROM against golden_tests.json")
+    ap.add_argument("--weights", type=Path, default=ML_DIR / "out" / "ssm_weights.bin")
+    ap.add_argument("--golden", type=Path, default=ML_DIR / "out" / "golden_tests.json")
+    ap.add_argument("--out", type=Path, default=ROM_DIR / "out" / "vmu_ssm.vms")
+    ap.add_argument("--artifact-dir", type=Path, default=None)
+    args = ap.parse_args()
+
+    weights_path = args.weights.resolve()
+    golden_path = args.golden.resolve()
+    out_vms = args.out.resolve()
     out_shots = ROM_DIR / "out" / "screenshots"
+    art_dir: Optional[Path] = args.artifact_dir
 
     build_vms(weights_path, out_vms)
     rom_bytes = out_vms.read_bytes()
@@ -242,7 +250,9 @@ def main() -> None:
     assert emu_sp.run(500_000) == 2
     out_shots.mkdir(parents=True, exist_ok=True)
     emu_sp.save_lcd_png(out_shots / "vmu_rvmu_splash.png", scale=10, bezel=True)
-    emu_sp.save_lcd_png(BRAIN_DIR / "vmu_rvmu_splash.png", scale=10, bezel=True)
+    if art_dir is not None:
+        art_dir.mkdir(parents=True, exist_ok=True)
+        emu_sp.save_lcd_png(art_dir / "vmu_rvmu_splash.png", scale=10, bezel=True)
 
     golden = json.loads(golden_path.read_text())
     results = []
@@ -253,7 +263,9 @@ def main() -> None:
             pngs = []
             if unprompted_shot_count < 6:
                 fname = f"vmu_rvmu_{case['name']}.png"
-                pngs = [out_shots / fname, BRAIN_DIR / fname]
+                pngs = [out_shots / fname]
+                if art_dir is not None:
+                    pngs.append(art_dir / fname)
                 unprompted_shot_count += 1
             r = run_unprompted_golden(rom_bytes, ret_pc, case, pngs, test_upvote=(unprompted_shot_count == 1))
             print(

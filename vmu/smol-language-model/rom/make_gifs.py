@@ -112,9 +112,13 @@ def find_stream_hooks(rom_bytes: bytes) -> Tuple[int, int, int]:
     assert idx != -1, "Could not locate callf ssm_step"
     pre_step_pc = idx + len(pat_flash_on) - 1  # PC of `callf ssm_step`
 
-    # After `callf ssm_step`, `render_token` is called right before checking CHAR_COUNT == 48 (`ld $64; be #48`)
-    pat_after_render = bytes([0x02, 0x64, 0x31, 48])  # `ld CHAR_COUNT ($64); be #48, ...`
-    idx2 = rom_bytes.find(pat_after_render, pre_step_pc)
+    # After `callf ssm_step`, `render_token` is called right before checking CHAR_COUNT == 192 (or 48)
+    idx2 = -1
+    for cap in (192, 48):
+        pat_after_render = bytes([0x02, 0x64, 0x31, cap])  # `ld CHAR_COUNT ($64); be #cap, ...`
+        idx2 = rom_bytes.find(pat_after_render, pre_step_pc)
+        if idx2 != -1:
+            break
     assert idx2 != -1, "Could not locate post-render_token check"
     post_render_pc = idx2
 
@@ -274,7 +278,7 @@ def main() -> None:
     ap.add_argument(
         "--specs",
         type=str,
-        default="0:0x295C:2:1,1:0xA909:2:0,2:0x010D:4:0,3:0x730D:2:0",
+        default="0:0x295C:2:1,1:0xCAFE:4:0,2:0x1998:2:0,3:0x730D:2:0",
         help="Comma-separated sub_idx:seed_hex:temp:upvote tuples",
     )
     args = ap.parse_args()

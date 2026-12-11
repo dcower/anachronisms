@@ -1,37 +1,40 @@
 /**
- * Interactive Visual Explainer for r/VMU ("How does an LLM fit in 512 bytes of RAM?")
+ * Interactive Visual Explainer for r/VMU (VSSM v4.0)
  *
- * Four tactile, zero-dependency widgets matching the exact 3-layer d=64 MinGRU ROM:
- *   01. End-to-End Token Pipeline: traces one real word through vmu_ssm.vms -> 48x32 olive LCD
+ * Five zero-dependency widgets backed directly by the loaded `vmu_ssm.vms` ROM:
+ *   01. End-to-End Token Pipeline: traces one token through VSSM v4.0 (weight-tied INT4 Emb+LM,
+ *       k=3 Flash conv, col/row pos emb, L1 Pre-Norm, ALL-INT4 MinGRU + diag feedback, Dual-Tile
+ *       SiLU4 FFN, per-row lm_head, decode_cfg=0x03 guard) -> 48x32 olive LCD
  *   02. Memory Race: Transformer KV cache (384 B/token -> OOM at token 2) vs. MinGRU (192 B fixed)
- *   03. 1.58-Bit Ternary Byte Inspector: 4 weights packed in 1 Flash byte, zero hardware multiplies
+ *   03. 4-Bit Sign-Magnitude Byte Inspector: 2 INT4 weights/byte + lossless |x|>>1 packing
  *   04. MinGRU Memory Gate Visualizer: 8-bit integer blend h_t = (1 - z) * h_{t-1} + z * h~
+ *   05. 448-Token ROM BPE Tokenizer Playground (reads off_vocab directly from vmu_ssm.vms)
  */
 
 const VMU_RAM_BYTES = 512;
 const LAYERS = 3;
 const DIM = 64;
 const MINGRU_STATE_BYTES = LAYERS * DIM; // 192 B
-const MINGRU_OTHER_BYTES = 277;          // 64B x + 48B FFN + 36B Top-12 + 32B stack + 97B UI/ctrl = 469 B total
+const MINGRU_OTHER_BYTES = 299;          // 64B x + 48B FFN + 36B Top-12 + 13B peak stack + 138B ctrl/hist/SM_LSB = 491 B peak
 const KV_BYTES_PER_TOKEN = 2 * LAYERS * DIM; // 384 B/token (K + V per layer, int8)
 const MAX_TOKENS = 32;
 const CEILING_PCT = 44; // Position of the 512 B red ceiling line on the horizontal track
 
 const SAMPLE_STREAM = [
-  'AITA', 'FOR', 'BEING', 'UPSET', 'MY', "FRIEND'S", 'PARTY', '?',
-  'REDDIT,', 'WHAT', 'IS', 'YOUR', 'FAVORITE', 'SOUND', '?',
-  'HOW', 'DID', 'THE', 'ROMANS', 'BUILD', 'ROADS', '?',
-  'WHAT', 'DO', 'YOU', 'CALL', 'A', 'DOG', 'IN', 'A', 'DREAM', '?',
+  'AITA', 'FOR', 'BEING', 'UPSET', 'AT', 'MY', 'MOM', '?',
+  'WHAT', 'IS', 'YOUR', 'FAVORITE', 'SONG', 'OF', 'YOUR', 'LIFE', '?',
+  'WHY', 'DOES', 'SLEEP', 'BRAIN', 'WORK', '?',
+  'WHAT', 'DO', 'YOU', 'CALL', 'A', 'TATTOO', 'TO', 'MICROWAVE', '?',
 ];
 
-// Curated authentic ternary bytes (MSB->LSB trit pairs: 00=0, 01=+1, 10=-1)
-const DEFAULT_TERNARY_SAMPLES = [
-  { byte: 0x96, label: 'Packed Flash Byte', act: [28, -14, 42, -19] },
-  { byte: 0x59, label: 'MinGRU Gate Row',   act: [34, 18, -26, 15] },
-  { byte: 0x00, label: 'Zero-Skip Byte',    act: [28, -14, 42, -19] },
-  { byte: 0x64, label: 'FFN Up-Proj Row',   act: [-31, 22, 16, -24] },
-  { byte: 0xA5, label: 'MinGRU Cand Row',   act: [19, -27, 35, 12] },
-  { byte: 0x18, label: 'Sparse Weight',     act: [40, -16, -22, 29] },
+// Curated authentic sign-magnitude INT4 Flash bytes (hi nib = w[1], lo nib = w[0]; b3=sign, b2:0=mag)
+const DEFAULT_INT4_SAMPLES = [
+  { byte: 0xD5, label: 'MinGRU W_z Byte',  act: [46, -34] },
+  { byte: 0x3A, label: 'FFN W_up Byte',    act: [-52, 28] },
+  { byte: 0x06, label: 'Half-Zero Skip',   act: [38, -44] },
+  { byte: 0xE7, label: 'Per-Row LM Head',  act: [62, 50]  },
+  { byte: 0x00, label: 'Zero-Skip Byte',   act: [46, -34] },
+  { byte: 0xB4, label: 'Residual W_o Row', act: [-26, -58] },
 ];
 
 // 8 representative signed int8 lanes from the 192-byte hidden state
@@ -58,35 +61,35 @@ const FONT_4X6 = new Uint8Array([
   0x88, 0x42, 0x20, 0xC4, 0x44, 0xC0, 0x4E, 0x44, 0x00, 0x00, 0x00, 0xE0,
 ]);
 
-// Four authentic BPE-tokenized starting phrases matching vmu_ssm.vms
+// Four authentic v4.0 BPE-tokenized starting phrases matching vmu_ssm.vms (V=448 pruned-BPE)
 const E2E_PHRASES = [
   {
     id: 'aita',
     label: 'AITA FOR ',
     sub: 'r/AITA',
-    primeTokens: [5, 75, 2],       // <AITA>, "AITA FOR", "\n"
-    seed: 0xA909,
+    primeTokens: [5, 52, 2],       // <AITA>, "AITA FOR", "\n"
+    seed: 0x4C3C,
   },
   {
     id: 'what',
     label: 'WHAT IS YOUR ',
     sub: 'r/ASKRED',
-    primeTokens: [4, 167, 122, 2], // <ASKRED>, "WHAT IS ", "YOUR", "\n"
+    primeTokens: [4, 108, 100, 2], // <ASKRED>, "WHAT IS ", "YOUR", "\n"
     seed: 0x295C,
   },
   {
-    id: 'how',
-    label: 'HOW DO ',
+    id: 'why',
+    label: 'WHY DOES ',
     sub: 'r/ELI5',
-    primeTokens: [6, 290],         // <ELI5>, "HOW DO "
-    seed: 0xA909,
+    primeTokens: [6, 327, 2],      // <ELI5>, "WHY DOES", "\n"
+    seed: 0xCAFE,
   },
   {
-    id: 'why',
-    label: 'WHY DID THE ',
+    id: 'dadjok',
+    label: 'WHAT DO YOU ',
     sub: 'r/DADJOK',
-    primeTokens: [7, 88, 272, 2],  // <DADJOK>, "WHY ", "DID THE", "\n"
-    seed: 0xA909,
+    primeTokens: [7, 58, 126, 2],  // <DADJOK>, "WHAT ", "DO YOU", "\n"
+    seed: 0x730D,
   },
 ];
 
@@ -119,6 +122,31 @@ function clampI8(v) {
   return v < -127 ? -127 : (v > 127 ? 127 : v);
 }
 
+function mulI8Q7(a, b) {
+  if (a === 0 || b === 0) return 0;
+  const prod = (Math.abs(a) * Math.abs(b)) >> 7;
+  return ((a < 0) !== (b < 0)) ? -prod : prod;
+}
+
+function symRshift1(v) {
+  return v < 0 ? -((-v) >> 1) : (v >> 1);
+}
+
+function foldPrenormScale(scaleU8, shiftU8, gU8) {
+  let prod = scaleU8 * gU8;
+  let sh = shiftU8 + 6;
+  while (prod > 255 && sh > 8) {
+    prod >>= 1;
+    sh -= 1;
+  }
+  while (sh > 15) {
+    prod >>= 1;
+    sh -= 1;
+  }
+  const effSc = prod < 1 ? 1 : (prod > 255 ? 255 : prod);
+  return [effSc, sh];
+}
+
 function escHtml(s) {
   return String(s)
     .replace(/&/g, '&amp;')
@@ -139,9 +167,22 @@ function fmtHex4(n) {
   return `0x${(n & 0xFFFF).toString(16).toUpperCase().padStart(4, '0')}`;
 }
 
-function fmtBinaryTrits(b) {
+function fmtBinaryNibs(b) {
   const s = (b & 0xFF).toString(2).padStart(8, '0');
-  return `${s.slice(0, 2)} ${s.slice(2, 4)} ${s.slice(4, 6)} ${s.slice(6, 8)}`;
+  return `${s.slice(0, 4)} ${s.slice(4, 8)}`;
+}
+
+function decodeSignMagNibble(n) {
+  const mag = n & 0x07;
+  const neg = (n & 0x08) !== 0;
+  if (mag === 0) return 0;
+  return neg ? -mag : mag;
+}
+
+function encodeSignMagNibble(w) {
+  if (w === 0) return 0;
+  const mag = Math.min(7, Math.abs(w));
+  return w < 0 ? (0x08 | mag) : mag;
 }
 
 function formatTokChip(rawStr, id) {
@@ -165,10 +206,10 @@ function formatTokQuoted(rawStr, id) {
 }
 
 /**
- * Pure-integer VSSM v3 inference engine operating directly on the loaded
- * `vmu_ssm.vms` Flash binary (matching lc8670.js and ref_infer.py).
+ * Pure-integer VSSM v4.0 (and v3-compatible) inference engine operating directly
+ * on the loaded `vmu_ssm.vms` Flash binary — matching ml/ref_infer.py and lc8670.js.
  */
-class VssmPipelineEngine {
+export class VssmPipelineEngine {
   constructor(romBytes) {
     const base = 0x1800;
     if (
@@ -200,6 +241,22 @@ class VssmPipelineEngine {
     this.tokBytes = romBytes[base + 0x19] || 8;
     this.nFfn = romBytes[base + 0x1A] || 2;
     this.flags = romBytes[base + 0x1B];
+    this.flags2 = this.ver >= 4 ? romBytes[base + 0x1C] : 0;
+    this.decodeCfg = this.ver >= 4 ? romBytes[base + 0x1D] : 0;
+    this.offExtra = this.ver >= 4 ? u16(0x1E) : 0;
+
+    this.tiedEmb = this.ver >= 4 && !!(this.flags & 0x04);
+    this.i4Mg = this.ver >= 4 && !!(this.flags & 0x08);
+    this.i4Up = this.ver >= 4 && !!(this.flags & 0x10);
+    this.i4Dn = this.ver >= 4 && !!(this.flags & 0x20);
+    this.usePreNorm = this.ver >= 4 && !!(this.flags & 0x40);
+    this.useActLut = this.ver >= 4 && !!(this.flags & 0x80);
+    this.useConvL0 = this.ver >= 4 && !!(this.flags2 & 0x02);
+    this.useDiagFb = this.ver >= 4 && !!(this.flags2 & 0x04);
+    this.useHInit = this.ver >= 4 && !!(this.flags2 & 0x08);
+    this.usePosEmb = this.ver >= 4 && !!(this.flags2 & 0x10);
+    this.perRowLm = this.ver >= 4 && !!(this.flags2 & 0x20);
+    this.perRowLay = this.ver >= 4 && !!(this.flags2 & 0x40);
 
     this.vocab = new Array(this.V);
     for (let v = 0; v < this.V; v++) {
@@ -213,43 +270,37 @@ class VssmPipelineEngine {
       this.vocab[v] = s;
     }
 
-    this.sigLut = romBytes.subarray(base + this.offLuts, base + this.offLuts + 256);
-    this.tanLut = Int8Array.from(
-      romBytes.subarray(base + this.offLuts + 256, base + this.offLuts + 512),
-      toI8
-    );
-    this.expLut = romBytes.subarray(base + this.offLuts + 512, base + this.offLuts + 768);
+    let lpos = base + this.offLuts;
+    this.sigLut = romBytes.subarray(lpos, lpos + 256); lpos += 256;
+    this.tanLut = Int8Array.from(romBytes.subarray(lpos, lpos + 256), toI8); lpos += 256;
+    this.expLut = romBytes.subarray(lpos, lpos + 256); lpos += 256;
+    this.invNormLut = this.usePreNorm ? romBytes.subarray(lpos, lpos + 256) : null;
+    if (this.usePreNorm) lpos += 256;
+    this.actLut = this.useActLut ? Int8Array.from(romBytes.subarray(lpos, lpos + 256), toI8) : null;
+    if (this.useActLut) lpos += 256;
 
     this.embLut = Int8Array.from(
       romBytes.subarray(base + this.offEmb, base + this.offEmb + 16),
       toI8
     );
-    this.embPackedOff = base + this.offEmb + 16;
+    this.embPackedOff = this.tiedEmb ? (base + this.offLmHead) : (base + this.offEmb + 16);
 
-    const parseTernary = (off, M, K) => {
-      const wLen = M * (K >> 2);
+    const parseMat = (off, M, K, isInt4, perRow) => {
+      const wLen = M * (isInt4 ? (K >> 1) : (K >> 2));
       const bOff = off + wLen;
+      if (perRow) {
+        const scOff = bOff + M;
+        return {
+          M, K, isInt4, perRow: true,
+          wOff: off, wLen, bOff, scOff,
+          scale: 0,
+          shift: romBytes[scOff + M],
+          next: scOff + M + 1,
+        };
+      }
       return {
-        M,
-        K,
-        wOff: off,
-        wLen,
-        bOff,
-        scale: romBytes[bOff + M],
-        shift: romBytes[bOff + M + 1],
-        next: bOff + M + 2,
-      };
-    };
-
-    const parseInt4 = (off, M, K) => {
-      const wLen = M * (K >> 1);
-      const bOff = off + wLen;
-      return {
-        M,
-        K,
-        wOff: off,
-        wLen,
-        bOff,
+        M, K, isInt4, perRow: false,
+        wOff: off, wLen, bOff, scOff: 0,
         scale: romBytes[bOff + M],
         shift: romBytes[bOff + M + 1],
         next: bOff + M + 2,
@@ -259,120 +310,248 @@ class VssmPipelineEngine {
     let pos = base + this.offLayers;
     this.layers = [];
     for (let l = 0; l < this.L; l++) {
-      const wz = parseTernary(pos, this.D, this.D); pos = wz.next;
-      const wh = parseTernary(pos, this.D, this.D); pos = wh.next;
-      const wo = parseTernary(pos, this.D, this.D); pos = wo.next;
+      const wz = parseMat(pos, this.D, this.D, this.i4Mg, this.perRowLay); pos = wz.next;
+      const wh = parseMat(pos, this.D, this.D, this.i4Mg, this.perRowLay); pos = wh.next;
+      let uZ = null;
+      let uH = null;
+      if (this.useDiagFb) {
+        uZ = Int8Array.from(romBytes.subarray(pos, pos + this.D), toI8); pos += this.D;
+        uH = Int8Array.from(romBytes.subarray(pos, pos + this.D), toI8); pos += this.D;
+      }
+      const wo = parseMat(pos, this.D, this.D, this.i4Mg, this.perRowLay); pos = wo.next;
       const ffn = [];
       for (let f = 0; f < this.nFfn; f++) {
-        const up = parseTernary(pos, this.D_ff, this.D); pos = up.next;
-        const dn = parseTernary(pos, this.D, this.D_ff); pos = dn.next;
+        const up = parseMat(pos, this.D_ff, this.D, this.i4Up, this.perRowLay); pos = up.next;
+        const dn = parseMat(pos, this.D, this.D_ff, this.i4Dn, this.perRowLay); pos = dn.next;
         ffn.push([up, dn]);
       }
-      // Compute genuine ternary trit mix (+1 / -1 / 0) for this layer's gates
+
+      // Weight sign mix (+ / - / 0) for this layer's gate matrices
       let cPos = 0;
       let cNeg = 0;
       let cZero = 0;
       for (const mat of [wz, wh]) {
-        for (let i = 0; i < mat.wLen; i++) {
-          const b = romBytes[mat.wOff + i];
-          for (let sh = 0; sh < 8; sh += 2) {
-            const t = TDEC[(b >> sh) & 3];
-            if (t === 1) cPos++;
-            else if (t === -1) cNeg++;
-            else cZero++;
+        if (mat.isInt4) {
+          for (let i = 0; i < mat.wLen; i++) {
+            const b = romBytes[mat.wOff + i];
+            const w0 = decodeSignMagNibble(b & 0x0F);
+            const w1 = decodeSignMagNibble((b >> 4) & 0x0F);
+            if (w0 > 0) cPos++; else if (w0 < 0) cNeg++; else cZero++;
+            if (w1 > 0) cPos++; else if (w1 < 0) cNeg++; else cZero++;
+          }
+        } else {
+          for (let i = 0; i < mat.wLen; i++) {
+            const b = romBytes[mat.wOff + i];
+            for (let sh = 0; sh < 8; sh += 2) {
+              const t = TDEC[(b >> sh) & 3];
+              if (t === 1) cPos++; else if (t === -1) cNeg++; else cZero++;
+            }
           }
         }
       }
       const tot = cPos + cNeg + cZero || 1;
       this.layers.push({
-        wz,
-        wh,
-        wo,
-        ffn,
-        tritMix: {
+        wz, wh, uZ, uH, wo, ffn,
+        weightMix: {
           posPct: Math.round((cPos / tot) * 100),
           negPct: Math.round((cNeg / tot) * 100),
-          zeroPct: Math.round((cZero / tot) * 100),
+          zeroPct: Math.max(0, 100 - Math.round((cPos / tot) * 100) - Math.round((cNeg / tot) * 100)),
         },
       });
     }
-    this.lmHead = parseInt4(base + this.offLmHead, this.V, this.D);
+
+    this.lmHead = parseMat(base + this.offLmHead, this.V, this.D, !!(this.flags & 0x02), this.perRowLm);
+
+    this.convW1 = null;
+    this.convW2 = null;
+    this.posLut = null;
+    this.colEmb = null;
+    this.rowEmb = null;
+    if (this.ver >= 4 && this.offExtra) {
+      let ep = base + this.offExtra;
+      if (this.useConvL0) {
+        this.convW1 = Int8Array.from(romBytes.subarray(ep, ep + this.D), toI8); ep += this.D;
+        this.convW2 = Int8Array.from(romBytes.subarray(ep, ep + this.D), toI8); ep += this.D;
+      }
+      if (this.useHInit) {
+        ep += 5 * this.L * (this.D >> 1);
+      }
+      if (this.usePosEmb) {
+        this.posLut = Int8Array.from(romBytes.subarray(ep, ep + 16), toI8); ep += 16;
+        const unpackSlots = (nSlots) => {
+          const out = [];
+          for (let s = 0; s < nSlots; s++) {
+            const vec = new Int8Array(this.D);
+            for (let i = 0; i < (this.D >> 1); i++) {
+              const b = romBytes[ep++];
+              vec[i * 2] = this.posLut[b & 0x0F];
+              vec[i * 2 + 1] = this.posLut[(b >> 4) & 0x0F];
+            }
+            out.push(vec);
+          }
+          return out;
+        };
+        this.colEmb = unpackSlots(12);
+        this.rowEmb = unpackSlots(4);
+      }
+    }
   }
 
-  _dotTernaryRow(mat, r, vec) {
-    const rom = this.rom;
-    let acc = 0;
-    let p = mat.wOff + r * (mat.K >> 2);
-    for (let c = 0; c < mat.K; c += 4) {
-      const b = rom[p++];
-      if (b === 0) continue;
-      const t0 = TDEC[b & 3];
-      const t1 = TDEC[(b >> 2) & 3];
-      const t2 = TDEC[(b >> 4) & 3];
-      const t3 = TDEC[(b >> 6) & 3];
-      if (t0 === 1) acc += vec[c]; else if (t0 === -1) acc -= vec[c];
-      if (t1 === 1) acc += vec[c + 1]; else if (t1 === -1) acc -= vec[c + 1];
-      if (t2 === 1) acc += vec[c + 2]; else if (t2 === -1) acc -= vec[c + 2];
-      if (t3 === 1) acc += vec[c + 3]; else if (t3 === -1) acc -= vec[c + 3];
+  _unpackEmb(tok) {
+    const D = this.D;
+    const addr = this.embPackedOff + tok * (D >> 1);
+    const out = new Int8Array(D);
+    for (let i = 0; i < (D >> 1); i++) {
+      const b = this.rom[addr + i];
+      out[i * 2] = this.embLut[b & 0x0F];
+      out[i * 2 + 1] = this.embLut[(b >> 4) & 0x0F];
     }
-    const val = acc < 0
-      ? -(((-acc) * mat.scale) >> mat.shift)
-      : ((acc * mat.scale) >> mat.shift);
+    return out;
+  }
+
+  _prenormG(vec) {
+    if (!this.usePreNorm || !this.invNormLut) return null;
+    let s = 0;
+    for (let i = 0; i < vec.length; i++) {
+      s += vec[i] < 0 ? -vec[i] : vec[i];
+    }
+    const idx = Math.min(255, s >> 5);
+    return this.invNormLut[idx];
+  }
+
+  _dotRow(mat, r, vec, vecHalf, gPrenorm) {
+    const rom = this.rom;
+    let sc = mat.perRow ? rom[mat.scOff + r] : mat.scale;
+    let sh = mat.shift;
+    if (gPrenorm !== null) {
+      [sc, sh] = foldPrenormScale(sc, sh, gPrenorm);
+    }
+    let acc = 0;
+    if (mat.isInt4) {
+      let p = mat.wOff + r * (mat.K >> 1);
+      for (let c = 0; c < mat.K; c += 2) {
+        const b = rom[p++];
+        const w0 = decodeSignMagNibble(b & 0x0F);
+        const w1 = decodeSignMagNibble((b >> 4) & 0x0F);
+        if (w0) acc += w0 * vecHalf[c];
+        if (w1) acc += w1 * vecHalf[c + 1];
+      }
+    } else {
+      let p = mat.wOff + r * (mat.K >> 2);
+      for (let c = 0; c < mat.K; c += 4) {
+        const b = rom[p++];
+        if (b === 0) continue;
+        const t0 = TDEC[b & 3];
+        const t1 = TDEC[(b >> 2) & 3];
+        const t2 = TDEC[(b >> 4) & 3];
+        const t3 = TDEC[(b >> 6) & 3];
+        if (t0 === 1) acc += vec[c]; else if (t0 === -1) acc -= vec[c];
+        if (t1 === 1) acc += vec[c + 1]; else if (t1 === -1) acc -= vec[c + 1];
+        if (t2 === 1) acc += vec[c + 2]; else if (t2 === -1) acc -= vec[c + 2];
+        if (t3 === 1) acc += vec[c + 3]; else if (t3 === -1) acc -= vec[c + 3];
+      }
+    }
+    const q = (Math.abs(acc) * sc) >> sh;
+    const val = acc < 0 ? -q : q;
     return clampI8(val + toI8(rom[mat.bOff + r]));
   }
 
-  _dotInt4Row(mat, r, vecS7) {
-    const rom = this.rom;
-    let acc = 0;
-    let p = mat.wOff + r * (mat.K >> 1);
-    for (let c = 0; c < mat.K; c += 2) {
-      const b = rom[p++];
-      const n0 = b & 0x0F;
-      const n1 = (b >> 4) & 0x0F;
-      const w0 = (n0 & 8) ? -(n0 & 7) : (n0 & 7);
-      const w1 = (n1 & 8) ? -(n1 & 7) : (n1 & 7);
-      if (w0) acc += w0 * vecS7[c];
-      if (w1) acc += w1 * vecS7[c + 1];
-    }
-    const val = acc < 0
-      ? -(((-acc) * mat.scale) >> mat.shift)
-      : ((acc * mat.scale) >> mat.shift);
-    return clampI8(val + toI8(rom[mat.bOff + r]));
+  createState() {
+    return {
+      h: Array.from({ length: this.L }, () => new Int8Array(this.D)),
+      hist: [],
+      col: 0,
+      row: 0,
+    };
   }
 
-  createZeroState() {
-    return Array.from({ length: this.L }, () => new Int8Array(this.D));
+  _advanceCursor(st, tok) {
+    if (tok === 2) {
+      st.col = 0;
+      if (st.row < 3) st.row += 1;
+      return;
+    }
+    if (tok < 3 || (tok >= 4 && tok <= 7)) return;
+    const s = this.vocab[tok] || '';
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === '\n') {
+        st.col = 0;
+        if (st.row < 3) st.row += 1;
+      } else {
+        if (st.col === 12) {
+          st.col = 0;
+          if (st.row < 3) st.row += 1;
+        }
+        st.col += 1;
+      }
+    }
   }
 
   /**
-   * Run one complete integer forward pass on `tok`, mutating `hState` in-place
-   * and returning rich per-stage telemetry for all 5 visual stages.
+   * Run one complete bit-exact VSSM v4.0 forward pass on `tok`, mutating `st`
+   * in-place and returning rich per-stage telemetry for all 5 visual stages.
    */
-  forwardTrace(hState, tok) {
+  forwardTrace(st, tok) {
     const D = this.D;
     const D_ff = this.D_ff;
     const embAddr = this.embPackedOff + tok * (D >> 1);
     const rawEmbBytes = Uint8Array.from(this.rom.subarray(embAddr, embAddr + (D >> 1)));
 
-    const x = new Int8Array(D);
-    for (let i = 0; i < (D >> 1); i++) {
-      const b = rawEmbBytes[i];
-      x[i * 2] = this.embLut[b & 0x0F];
-      x[i * 2 + 1] = this.embLut[(b >> 4) & 0x0F];
+    const x = this._unpackEmb(tok);
+    const convTapsUsed = [];
+    if (this.useConvL0 && this.convW1 && this.convW2) {
+      if (st.hist.length >= 1) {
+        const t1 = st.hist[st.hist.length - 1];
+        const e1 = this._unpackEmb(t1);
+        for (let k = 0; k < D; k++) {
+          x[k] = clampI8(x[k] + mulI8Q7(this.convW1[k], e1[k]));
+        }
+        convTapsUsed.push(t1);
+      }
+      if (st.hist.length >= 2) {
+        const t2 = st.hist[st.hist.length - 2];
+        const e2 = this._unpackEmb(t2);
+        for (let k = 0; k < D; k++) {
+          x[k] = clampI8(x[k] + mulI8Q7(this.convW2[k], e2[k]));
+        }
+        convTapsUsed.push(t2);
+      }
     }
-    const xEmb = Int8Array.from(x);
 
+    st.hist.push(tok);
+    if (st.hist.length > 4) st.hist.shift();
+
+    this._advanceCursor(st, tok);
+    let cIdx = 0;
+    let rIdx = 0;
+    if (this.usePosEmb && this.colEmb && this.rowEmb) {
+      cIdx = st.col >= 12 ? 0 : st.col;
+      rIdx = Math.min(3, st.row + (st.col >= 12 ? 1 : 0));
+      const ce = this.colEmb[cIdx];
+      const re = this.rowEmb[rIdx];
+      for (let k = 0; k < D; k++) {
+        x[k] = clampI8(clampI8(x[k] + ce[k]) + re[k]);
+      }
+    }
+
+    const xEmb = Int8Array.from(x);
     const tmp = new Int8Array(D_ff);
     const layerTraces = [];
 
     for (let l = 0; l < this.L; l++) {
       const lb = this.layers[l];
-      const hl = hState[l];
+      const hl = st.h[l];
+      const gMg = this._prenormG(x);
+      const xHalf = this.i4Mg ? Int8Array.from(x, symRshift1) : null;
       let zSum = 0;
 
       for (let i = 0; i < D; i++) {
-        const pz = this._dotTernaryRow(lb.wz, i, x);
-        const ph = this._dotTernaryRow(lb.wh, i, x);
+        let pz = this._dotRow(lb.wz, i, x, xHalf, gMg);
+        let ph = this._dotRow(lb.wh, i, x, xHalf, gMg);
+        if (this.useDiagFb && lb.uZ && lb.uH) {
+          pz = clampI8(pz + mulI8Q7(lb.uZ[i], hl[i]));
+          ph = clampI8(ph + mulI8Q7(lb.uH[i], hl[i]));
+        }
         const z = this.sigLut[(pz & 0xFF) ^ 0x80];
         const ht = this.tanLut[(ph & 0xFF) ^ 0x80];
         zSum += z;
@@ -381,22 +560,25 @@ class VssmPipelineEngine {
         hl[i] = toI8((((255 - z) * hu + z * htu + 128) >> 8) ^ 0x80);
       }
 
+      const hHalf = this.i4Mg ? Int8Array.from(hl, symRshift1) : null;
       for (let j = 0; j < D; j++) {
-        x[j] = clampI8(x[j] + this._dotTernaryRow(lb.wo, j, hl));
+        x[j] = clampI8(x[j] + this._dotRow(lb.wo, j, hl, hHalf, null));
       }
 
       const ffnTiles = [];
       for (let f = 0; f < lb.ffn.length; f++) {
         const [up, dn] = lb.ffn[f];
+        const gFf = this._prenormG(x);
+        const xFfHalf = this.i4Up ? Int8Array.from(x, symRshift1) : null;
         let activeCount = 0;
         let peak = 0;
         for (let k = 0; k < D_ff; k++) {
-          const v = this._dotTernaryRow(up, k, x);
-          const r = v > 0 ? v : 0;
-          tmp[k] = r;
-          if (r > 0) {
+          const v = this._dotRow(up, k, x, xFfHalf, gFf);
+          const act = (this.useActLut && this.actLut) ? this.actLut[(v & 0xFF) ^ 0x80] : (v > 0 ? v : 0);
+          tmp[k] = act;
+          if (act !== 0) {
             activeCount++;
-            if (r > peak) peak = r;
+            if (Math.abs(act) > peak) peak = Math.abs(act);
           }
         }
         ffnTiles.push({
@@ -405,8 +587,9 @@ class VssmPipelineEngine {
           peak,
           tmp: Int8Array.from(tmp),
         });
+        const tmpHalf = this.i4Dn ? Int8Array.from(tmp, symRshift1) : null;
         for (let j = 0; j < D; j++) {
-          x[j] = clampI8(x[j] + this._dotTernaryRow(dn, j, tmp));
+          x[j] = clampI8(x[j] + this._dotRow(dn, j, tmp, tmpHalf, null));
         }
       }
 
@@ -415,7 +598,8 @@ class VssmPipelineEngine {
         layerIdx: l,
         zMean,
         zPct: Math.round((zMean / 255) * 100),
-        tritMix: lb.tritMix,
+        gMg: gMg !== null ? (gMg / 64).toFixed(2) : null,
+        weightMix: lb.weightMix,
         hState: Int8Array.from(hl),
         ffnTiles,
         xOut: Int8Array.from(x),
@@ -423,18 +607,49 @@ class VssmPipelineEngine {
     }
 
     const xFinal = Int8Array.from(x);
-    const xS7 = Int8Array.from(x, (v) => v >> 1);
+    const gLm = this._prenormG(x);
+    const xLmHalf = this.ver >= 4
+      ? Int8Array.from(x, symRshift1)
+      : Int8Array.from(x, (v) => v >> 1);
     const logits = new Int8Array(this.V);
     for (let v = 0; v < this.V; v++) {
-      logits[v] = this._dotInt4Row(this.lmHead, v, xS7);
+      logits[v] = this._dotRow(this.lmHead, v, x, xLmHalf, gLm);
     }
 
-    // Exact LC8670 Top-12 insertion sort (lower token ID wins ties)
+    // Exact LC8670 decode_cfg=0x03 filter + Top-12 insertion sort (lower tok wins ties)
     const K = this.topK;
     const topTok = new Array(K).fill(0);
     const topVal = new Array(K).fill(-128);
+    const wrapGuard = !!(this.decodeCfg & 0x01);
+    const useRepPen = !!(this.decodeCfg & 0x02);
+    const repPen = (this.decodeCfg & 0xFC) || 24;
+    let guardedCount = 0;
+    let penalizedCount = 0;
+
     for (let v = 0; v < this.V; v++) {
-      const lv = logits[v];
+      let lv = logits[v];
+      if (wrapGuard) {
+        if (v === 1) {
+          // <EOS> always allowed
+        } else if (v === 0 || (v >= 4 && v <= 7)) {
+          guardedCount++;
+          continue;
+        } else if (v === 2) {
+          if (st.col === 0 || st.row >= 3) { guardedCount++; continue; }
+        } else if (v === 3) {
+          if (st.col === 0 || st.col >= 12) { guardedCount++; continue; }
+        } else {
+          const p = this.vocab[v] || '';
+          if (p.length === 0 || (st.col === 0 && p[0] === ' ') || (st.col + p.length > 12)) {
+            guardedCount++;
+            continue;
+          }
+        }
+      }
+      if (useRepPen && v >= 52 && st.hist.includes(v)) {
+        lv = clampI8(lv - repPen);
+        penalizedCount++;
+      }
       if (lv > topVal[K - 1]) {
         for (let k = 0; k < K; k++) {
           if (lv > topVal[k]) {
@@ -455,12 +670,17 @@ class VssmPipelineEngine {
       tokStr: this.vocab[tok] || '',
       embAddr,
       rawEmbBytes,
+      convTapsUsed,
+      cursorCol: cIdx,
+      cursorRow: rIdx,
       xEmb,
       layers: layerTraces,
       xFinal,
       logits,
       topTok,
       topVal,
+      guardedCount,
+      penalizedCount,
     };
   }
 
@@ -475,6 +695,10 @@ class VssmPipelineEngine {
     const weights = new Array(K);
     let total = 0;
     for (let k = 0; k < K; k++) {
+      if (topVal[k] <= -128) {
+        weights[k] = 0;
+        continue;
+      }
       const diff = Math.min(255, (topVal[0] - topVal[k]) * tempMul);
       const wk = this.expLut[diff];
       weights[k] = wk;
@@ -523,8 +747,8 @@ class VssmPipelineEngine {
  */
 function stampGlyph4x6(buf, charCode, x0, y0) {
   let c = charCode;
-  if (c >= 0x61 && c <= 0x7A) c -= 0x20; // uppercase
-  if (c < 0x20 || c > 0x5F) c = 0x3F;    // '?'
+  if (c >= 0x61 && c <= 0x7A) c -= 0x20;
+  if (c < 0x20 || c > 0x5F) c = 0x3F;
   const off = (c - 0x20) * 3;
   for (let row = 0; row < 6; row++) {
     const byte = FONT_4X6[off + (row >> 1)];
@@ -560,7 +784,6 @@ function renderMiniVmuLcd(canvas, subLabel, tempLabel, committedText, newTokenTe
   const px = new Uint8Array(48 * 32);
   const hiMask = new Uint8Array(48 * 32);
 
-  // Header row (y = 0..5): subreddit left, temperature right
   const hdrLeft = subLabel.toUpperCase().slice(0, 7);
   for (let i = 0; i < hdrLeft.length; i++) {
     stampGlyph4x6(px, hdrLeft.charCodeAt(i), i * 4, 0);
@@ -570,10 +793,8 @@ function renderMiniVmuLcd(canvas, subLabel, tempLabel, committedText, newTokenTe
   for (let i = 0; i < hdrRight.length; i++) {
     stampGlyph4x6(px, hdrRight.charCodeAt(i), rxStart + i * 4, 0);
   }
-  // 1-pixel horizontal rule at y = 6
   for (let x = 0; x < 48; x++) px[6 * 48 + x] = 1;
 
-  // Body text (4 rows x 12 cols starting at y = 8)
   let col = 0;
   let row = 0;
   const putStr = (str, isNew) => {
@@ -609,7 +830,6 @@ function renderMiniVmuLcd(canvas, subLabel, tempLabel, committedText, newTokenTe
   putStr(committedText, false);
   if (newTokenText) putStr(newTokenText, true);
 
-  // Draw reflective olive LCD matrix
   ctx.fillStyle = '#9EB393';
   ctx.fillRect(0, 0, W, H);
 
@@ -689,22 +909,26 @@ function buildVector64Svg(vec, height = 42) {
 }
 
 /**
- * Build a 48-lane non-negative ReLU FFN scratchpad sparkbar SVG.
+ * Build a 48-lane signed SiLU4 FFN scratchpad sparkbar SVG (teal positive, slate negative dip).
  */
 function buildFfnTileSvg(tmp) {
   const n = tmp.length;
   const step = 4;
   const W = n * step;
-  const H = 20;
-  let bars = '';
+  const H = 22;
+  const base = 17;
+  let bars = `<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="var(--svg-bar-muted)" stroke-width="0.8" />`;
   for (let i = 0; i < n; i++) {
     const v = tmp[i];
     const x = i * step + 0.5;
-    if (v <= 0) {
-      bars += `<rect x="${x.toFixed(1)}" y="${H - 2}" width="2.8" height="2" fill="var(--svg-bar-muted)" />`;
+    if (v === 0) {
+      bars += `<rect x="${x.toFixed(1)}" y="${base - 1}" width="2.8" height="1.5" fill="var(--svg-bar-muted)" />`;
+    } else if (v > 0) {
+      const h = Math.max(2, (v / 127) * (base - 1));
+      bars += `<rect x="${x.toFixed(1)}" y="${(base - h).toFixed(1)}" width="2.8" height="${h.toFixed(1)}" rx="0.5" fill="var(--svg-teal, #0D9488)" />`;
     } else {
-      const h = Math.max(2.5, (v / 127) * (H - 1));
-      bars += `<rect x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="2.8" height="${h.toFixed(1)}" rx="0.5" fill="var(--svg-teal, #0D9488)" />`;
+      const h = Math.max(1.5, (Math.abs(v) / 36) * (H - base - 0.5));
+      bars += `<rect x="${x.toFixed(1)}" y="${base}" width="2.8" height="${Math.min(H - base, h).toFixed(1)}" rx="0.4" fill="var(--svg-blue, #2B6CB0)" opacity="0.75" />`;
     }
   }
   return `<svg class="e2e-ffn-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>`;
@@ -717,7 +941,7 @@ function buildLogitsSkylineSvg(logits, topTok, topVal, chosenTok) {
   const V = logits.length;
   const W = V;
   const H = 68;
-  const topSet = new Set(topTok);
+  const topSet = new Set(topTok.filter((_, idx) => topVal[idx] > -128));
   let minL = 127;
   let maxL = -127;
   for (let i = 0; i < V; i++) {
@@ -726,7 +950,11 @@ function buildLogitsSkylineSvg(logits, topTok, topVal, chosenTok) {
   }
   const span = Math.max(16, maxL - minL);
   const yFor = (v) => H - 4 - ((v - minL) / span) * (H - 12);
-  const cutY = yFor(topVal[topVal.length - 1]);
+  let lastValid = topVal[0];
+  for (let i = topVal.length - 1; i >= 0; i--) {
+    if (topVal[i] > -128) { lastValid = topVal[i]; break; }
+  }
+  const cutY = yFor(lastValid);
 
   let bgBars = '';
   let topBars = '';
@@ -747,39 +975,6 @@ function buildLogitsSkylineSvg(logits, topTok, topVal, chosenTok) {
       <line x1="0" y1="${cutY.toFixed(1)}" x2="${W}" y2="${cutY.toFixed(1)}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="4 3" opacity="0.7" />
       ${topBars}
     </svg>`;
-}
-
-/**
- * Decode a packed ternary byte into 4 trits ordered MSB -> LSB (b7:6, b5:4, b3:2, b1:0)
- * so the visual cards read left-to-right identically to the binary representation.
- * Exact LC8670 encoding: 00 -> 0 (SKIP), 01 -> +1 (ADD), 10 -> -1 (SUB).
- */
-function unpackTrits(byte) {
-  const shifts = [6, 4, 2, 0];
-  return shifts.map((sh) => {
-    const code = (byte >> sh) & 0x03;
-    if (code === 1) return 1;
-    if (code === 2) return -1;
-    return 0;
-  });
-}
-
-function packTrits(trits) {
-  const shifts = [6, 4, 2, 0];
-  let out = 0;
-  for (let i = 0; i < 4; i++) {
-    const t = trits[i];
-    const code = t === 1 ? 1 : (t === -1 ? 2 : 0);
-    out |= (code << shifts[i]);
-  }
-  return out & 0xFF;
-}
-
-function isCleanTernaryByte(b) {
-  for (let sh = 0; sh < 8; sh += 2) {
-    if (((b >> sh) & 0x03) === 3) return false;
-  }
-  return true;
 }
 
 /**
@@ -807,7 +1002,7 @@ export function initVisualExplainer(container, opts = {}) {
   let engine = null;
   let phraseIdx = 0;
   let tempIdx = 1; // BAL
-  let hState = null;
+  let runState = null;
   let rng = E2E_PHRASES[0].seed;
   let historyTokens = []; // tokens committed prior to current input token
   let lastTrace = null;
@@ -820,11 +1015,14 @@ export function initVisualExplainer(container, opts = {}) {
   let playing = false;
   let playTimer = null;
 
-  let ternarySamples = DEFAULT_TERNARY_SAMPLES.map((s) => ({ ...s, act: [...s.act] }));
+  let int4Samples = DEFAULT_INT4_SAMPLES.map((s) => ({ ...s, act: [...s.act] }));
   let sampleIdx = 0;
-  let curTrits = unpackTrits(ternarySamples[0].byte);
-  let curActs = [...ternarySamples[0].act];
-  let curByteLabel = ternarySamples[0].label;
+  let curWeights = [
+    decodeSignMagNibble((int4Samples[0].byte >> 4) & 0x0F), // hi nibble (b7:4)
+    decodeSignMagNibble(int4Samples[0].byte & 0x0F),        // lo nibble (b3:0)
+  ];
+  let curActs = [...int4Samples[0].act];
+  let curByteLabel = int4Samples[0].label;
 
   let gateZ = 48;
   let activeLane = 0;
@@ -836,10 +1034,11 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="vexp-title-row">
           <span class="explainer-num">01</span>
           <div>
-            <h3>Token Forward Pass: Input to LCD</h3>
+            <h3>VSSM v4.0 Forward Pass: Input to LCD</h3>
             <p class="vexp-sub">
-              Trace one token through the loaded <code>vmu_ssm.vms</code> weights, from the
-              4-bit Flash embedding lookup to the next glyph written to the 48&times;32 LCD.
+              Trace one token through the loaded <code>vmu_ssm.vms</code> binary: weight-tied INT4
+              embeddings, Flash <code>k=3</code> conv, 2D cursor position, L1 Pre-Norm, ALL-INT4
+              MinGRU + 2&times; SiLU4 FFN, per-row <code>lm_head</code>, and the 4&times;12 decode guard.
             </p>
           </div>
         </div>
@@ -881,7 +1080,7 @@ export function initVisualExplainer(container, opts = {}) {
         <section class="e2e-stage" id="e2e-stage-1">
           <div class="e2e-stage-head">
             <span class="e2e-step-tag">Stage 1</span>
-            <h4>Input Token &rarr; 4-Bit Embedding</h4>
+            <h4>Tied INT4 Embed + k=3 Conv + 2D Cursor Pos</h4>
             <span class="e2e-stage-meta" id="e2e-s1-meta">32 B Flash &rarr; 64-bar x</span>
           </div>
           <div class="e2e-s1-body" id="e2e-s1-body">
@@ -889,26 +1088,26 @@ export function initVisualExplainer(container, opts = {}) {
           </div>
         </section>
 
-        <div class="e2e-flow-sep" aria-hidden="true"><span>&darr; 64-byte activation x enters the 3-layer stack</span></div>
+        <div class="e2e-flow-sep" aria-hidden="true"><span>&darr; Conditioned 64-byte x enters 3 ALL-INT4 layers with scale-folded L1 Pre-Norm</span></div>
 
         <!-- Stage 2 -->
         <section class="e2e-stage" id="e2e-stage-2">
           <div class="e2e-stage-head">
             <span class="e2e-step-tag">Stage 2</span>
-            <h4>3-Layer MinGRU + Dual-Tile FFN</h4>
-            <span class="e2e-stage-meta">192 B state &middot; 48 B shared scratch</span>
+            <h4>3-Layer ALL-INT4 MinGRU + Dual-Tile SiLU4 FFN</h4>
+            <span class="e2e-stage-meta">192 B state &middot; 48 B shared scratch &middot; diag feedback</span>
           </div>
           <div class="e2e-s2-body" id="e2e-s2-body"></div>
         </section>
 
-        <div class="e2e-flow-sep" aria-hidden="true"><span>&darr; Updated x scores every word in the 448-token vocabulary</span></div>
+        <div class="e2e-flow-sep" aria-hidden="true"><span>&darr; Pre-normed x scores 448 tied INT4 rows with per-row scales + 4&times;12 guard</span></div>
 
         <!-- Stages 3, 4, 5 -->
         <div class="e2e-bottom-grid">
           <section class="e2e-stage" id="e2e-stage-3">
             <div class="e2e-stage-head">
               <span class="e2e-step-tag">Stage 3</span>
-              <h4>4-Bit Word Predictor</h4>
+              <h4>Per-Row INT4 Head + Guard</h4>
               <span class="e2e-stage-meta">448 &rarr; Top-12</span>
             </div>
             <div class="e2e-s3-body" id="e2e-s3-body"></div>
@@ -996,7 +1195,7 @@ export function initVisualExplainer(container, opts = {}) {
         <!-- Row 2: MinGRU SSM -->
         <div class="vexp-race-row">
           <div class="vexp-race-meta">
-            <span class="vexp-race-name">MinGRU SSM <small>Fixed state = 3&times;64</small></span>
+            <span class="vexp-race-name">VSSM v4.0 <small>Fixed state = 3&times;64</small></span>
             <span class="vexp-race-stat" id="vexp-ssm-stat"></span>
           </div>
           <div class="vexp-track">
@@ -1005,8 +1204,8 @@ export function initVisualExplainer(container, opts = {}) {
             </div>
             <div class="vexp-bar-sys"
                  style="left:${bytesToTrackPct(MINGRU_STATE_BYTES).toFixed(2)}%;width:${(bytesToTrackPct(MINGRU_STATE_BYTES + MINGRU_OTHER_BYTES) - bytesToTrackPct(MINGRU_STATE_BYTES)).toFixed(2)}%"
-                 title="Activations, FFN scratchpad, stack, and LCD UI">
-              <span>+277 B app</span>
+                 title="Activations, SiLU4 scratchpad, 4-tok history, SM_LSB0..7, stack, and LCD UI (491 B peak)">
+              <span>+299 B app</span>
             </div>
           </div>
         </div>
@@ -1025,16 +1224,17 @@ export function initVisualExplainer(container, opts = {}) {
 
     <!-- Bottom 2-Column Interactive Labs (03 & 04) -->
     <div class="vexp-labs-grid">
-      <!-- Lab 03: 1.58-Bit Ternary Byte Inspector -->
-      <article class="vexp-card" aria-label="Interactive 1.58-bit ternary byte inspector">
+      <!-- Lab 03: Sign-Magnitude INT4 Byte Inspector -->
+      <article class="vexp-card" aria-label="Interactive sign-magnitude INT4 byte inspector">
         <div class="vexp-head-compact">
           <div class="vexp-title-row">
             <span class="explainer-num">03</span>
             <div>
-              <h3>4 Weights in 1 Byte, Zero Multiplies</h3>
+              <h3>ALL-INT4 Sign-Mag Packing &amp; Lossless <code>|x|&gt;&gt;1</code></h3>
               <p class="vexp-sub">
-                Each Flash byte holds four 2-bit trits (<code>00</code> skip, <code>01</code> +1, <code>10</code> &minus;1).
-                Tap any trit to flip it.
+                Weight-tying freed 14.3 KB so every layer uses 4-bit sign-magnitude weights (<code>&minus;7..+7</code>,
+                2 per byte). Vectors pre-pack into <code>(sign&lt;&lt;7)|(|x|&gt;&gt;1)</code> with LSBs saved in
+                8 B <code>SM_LSB0..7</code>, preventing 16-bit overflow. Tap a nibble to edit it.
               </p>
             </div>
           </div>
@@ -1042,19 +1242,19 @@ export function initVisualExplainer(container, opts = {}) {
 
         <div class="vexp-byte-bar">
           <div class="vexp-byte-id">
-            <code class="vexp-hex-pill" id="vexp-hex-val">0x96</code>
-            <code class="vexp-bin-val" id="vexp-bin-val">10 01 01 10</code>
-            <span class="vexp-byte-src" id="vexp-byte-src">Packed Flash Byte</span>
+            <code class="vexp-hex-pill" id="vexp-hex-val">0xD5</code>
+            <code class="vexp-bin-val" id="vexp-bin-val">1101 0101</code>
+            <span class="vexp-byte-src" id="vexp-byte-src">MinGRU W_z Byte</span>
           </div>
-          <button type="button" class="vexp-mini-btn" id="vexp-next-byte">Next Byte &rarr;</button>
+          <button type="button" class="vexp-mini-btn" id="vexp-next-byte">Next ROM Byte &rarr;</button>
         </div>
 
-        <div class="vexp-trit-grid" id="vexp-trit-grid"></div>
+        <div class="vexp-trit-grid" id="vexp-trit-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
 
         <div class="vexp-sum-box">
           <div class="vexp-sum-head">
-            <span>Running 16-bit integer sum</span>
-            <span class="vexp-zero-mul">0 HW MUL</span>
+            <span>16-bit signed accumulator (max 64&times;7&times;63 = 28,224)</span>
+            <span class="vexp-zero-mul">8-bit HW MUL</span>
           </div>
           <div class="vexp-sum-tape" id="vexp-sum-tape"></div>
           <div class="vexp-sum-foot" id="vexp-sum-foot"></div>
@@ -1067,10 +1267,11 @@ export function initVisualExplainer(container, opts = {}) {
           <div class="vexp-title-row">
             <span class="explainer-num">04</span>
             <div>
-              <h3>MinGRU Memory Gate</h3>
+              <h3>MinGRU Gate + Diagonal Feedback</h3>
               <p class="vexp-sub">
                 <code>h<sub>t</sub> = (1 &minus; z)&middot;h<sub>t&minus;1</sub> + z&middot;h&#771;</code>.
-                One 8-bit gate blends prior state with the new candidate.
+                Diagonal state feedback (<code>u<sub>z</sub>&odot;h</code>, <code>u<sub>h</sub>&odot;h</code>) and
+                scale-folded L1 Pre-Norm keep state norms active (<code>|h| &approx; 29&ndash;34</code>) across all 3 layers.
               </p>
             </div>
           </div>
@@ -1102,10 +1303,10 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="vexp-title-row">
           <span class="explainer-num">05</span>
           <div>
-            <h3>448-Token ROM BPE Tokenizer</h3>
+            <h3>448-Token ROM Pruned-BPE Tokenizer</h3>
             <p class="vexp-sub">
               Every token ID lives in a fixed 8-byte Flash slot at <code>off_vocab</code> (3,584 bytes total):
-              8 control/subreddit tags, 44 single ASCII fallbacks, and 396 whole-word &amp; subword BPE merges.
+              8 control/subreddit tags, 44 single ASCII fallbacks, and 396 pruned-BPE Viterbi merges (2.21 chars/tok).
             </p>
           </div>
         </div>
@@ -1115,7 +1316,7 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="bpe-input-wrap">
           <label for="bpe-input" class="bpe-sr-only">Phrase to tokenize</label>
           <input type="text" id="bpe-input" class="bpe-input"
-                 value="<AITA> AITA FOR TELLING MY FRIEND'S DAD?"
+                 value="<ASKRED> WHAT IS YOUR FAVORITE SONG OF YOUR LIFE?"
                  placeholder="Type any phrase to tokenize…"
                  autocomplete="off" spellcheck="false" />
           <button type="button" class="vexp-mini-btn bpe-live-btn" id="bpe-load-live">
@@ -1123,10 +1324,10 @@ export function initVisualExplainer(container, opts = {}) {
           </button>
         </div>
         <div class="bpe-presets" role="group" aria-label="Example phrases">
-          <button type="button" class="bpe-preset-chip" data-bpe-preset="<ASKRED> WHAT IS YOUR FAVORITE SOUND?">r/ASKRED</button>
-          <button type="button" class="bpe-preset-chip" data-bpe-preset="<AITA> AITA FOR BEING UPSET MY SON?">r/AITA</button>
-          <button type="button" class="bpe-preset-chip" data-bpe-preset="<ELI5> HOW DID THE ROMANS GET ICE?">r/ELI5</button>
-          <button type="button" class="bpe-preset-chip" data-bpe-preset="<DADJOK> WHAT DO YOU CALL A DOG?">r/DADJOK</button>
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<ASKRED> WHAT IS YOUR FAVORITE SONG OF YOUR LIFE?">r/ASKRED</button>
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<AITA> AITA FOR BEING UPSET AT MY MOM?">r/AITA</button>
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<ELI5> WHY DOES SLEEP BRAIN WORK?">r/ELI5</button>
+          <button type="button" class="bpe-preset-chip" data-bpe-preset="<DADJOK> WHAT DO YOU CALL A TATTOO TO MICROWAVE?">r/DADJOK</button>
         </div>
       </div>
 
@@ -1139,7 +1340,7 @@ export function initVisualExplainer(container, opts = {}) {
 
       <div class="bpe-legend">
         <span class="bpe-leg-item"><i class="bpe-dot is-ctrl"></i>Control / Subreddit (0–7)</span>
-        <span class="bpe-leg-item"><i class="bpe-dot is-bpe"></i>Whole-Word / BPE Merge (52–447)</span>
+        <span class="bpe-leg-item"><i class="bpe-dot is-bpe"></i>Pruned-BPE Merge (52–447)</span>
         <span class="bpe-leg-item"><i class="bpe-dot is-char"></i>Single Char Fallback (8–51)</span>
       </div>
 
@@ -1212,7 +1413,6 @@ export function initVisualExplainer(container, opts = {}) {
   // ── Lab 01: End-to-End Pipeline Controller ──────────────────────────────
   function committedDisplayText() {
     if (!engine || !lastTrace) return '';
-    // Skip index 0 (the subreddit control token 4..7) when rendering LCD text
     const all = [...historyTokens.slice(1), lastTrace.tok];
     return all.map((t) => engine.vocab[t] || '').join('');
   }
@@ -1225,21 +1425,19 @@ export function initVisualExplainer(container, opts = {}) {
     if (!engine) return;
 
     const p = E2E_PHRASES[phraseIdx];
-    hState = engine.createZeroState();
+    runState = engine.createState();
     historyTokens = [];
     stepNum = 0;
     reachedEnd = false;
 
-    // Prime all prefix tokens except the last; trace the final prefix token through all 5 stages
     for (let i = 0; i < p.primeTokens.length - 1; i++) {
       const t = p.primeTokens[i];
-      engine.forwardTrace(hState, t);
+      engine.forwardTrace(runState, t);
       historyTokens.push(t);
     }
     const activeTok = p.primeTokens[p.primeTokens.length - 1];
-    lastTrace = engine.forwardTrace(hState, activeTok);
+    lastTrace = engine.forwardTrace(runState, activeTok);
 
-    // Advance LFSR once from phrase seed to pick the initial dart landing
     rng = engine.stepLfsr(p.seed);
     lastSample = engine.sampleTopK(lastTrace.topTok, lastTrace.topVal, E2E_TEMPS[tempIdx].mul, rng);
     renderE2E();
@@ -1254,7 +1452,7 @@ export function initVisualExplainer(container, opts = {}) {
 
     historyTokens.push(lastTrace.tok);
     const nextInTok = lastSample.chosenTok;
-    lastTrace = engine.forwardTrace(hState, nextInTok);
+    lastTrace = engine.forwardTrace(runState, nextInTok);
     rng = engine.stepLfsr(rng);
     lastSample = engine.sampleTopK(lastTrace.topTok, lastTrace.topVal, E2E_TEMPS[tempIdx].mul, rng);
     stepNum += 1;
@@ -1278,7 +1476,6 @@ export function initVisualExplainer(container, opts = {}) {
       b.classList.toggle('is-active', Number(b.getAttribute('data-e2e-temp')) === tempIdx);
     });
     if (!engine || !lastTrace) return;
-    // Re-evaluate the exact same Top-12 logits and RNG roll at the new temperature
     lastSample = engine.sampleTopK(lastTrace.topTok, lastTrace.topVal, E2E_TEMPS[tempIdx].mul, rng);
     reachedEnd = lastSample.chosenTok === 1;
     renderE2E();
@@ -1293,7 +1490,6 @@ export function initVisualExplainer(container, opts = {}) {
 
     btnStep.textContent = reachedEnd ? 'Restart Phrase ↺' : 'Step Next Word →';
 
-    // Ribbon: prompt history -> active input token -> chosen next token
     const histChips = historyTokens.slice(-6).map((tid, i) => {
       const isSub = i === 0 && historyTokens.length <= 6 && tid >= 4 && tid <= 7;
       return `<span class="e2e-chip${isSub ? ' is-sub' : ' is-ctx'}">${escHtml(formatTokChip(engine.vocab[tid], tid))}</span>`;
@@ -1302,7 +1498,7 @@ export function initVisualExplainer(container, opts = {}) {
     const outChip = `<span class="e2e-chip is-chosen" title="Chosen next token #${sm.chosenTok}">${escHtml(formatTokChip(sm.chosenStr, sm.chosenTok))} <em>#${sm.chosenTok}</em></span>`;
     ribbonTokensEl.innerHTML = `${histChips}${inChip}<span class="e2e-rib-arr">&rarr;</span>${outChip}<span class="e2e-rib-step">Step ${stepNum + 1}</span>`;
 
-    // ── Stage 1: Input Token -> 4-Bit Embedding ───────────────────────────
+    // ── Stage 1: Tied INT4 Embed + k=3 Conv + 2D Cursor Pos ───────────────
     const previewHex = Array.from(tr.rawEmbBytes.slice(0, 8))
       .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
       .join(' ');
@@ -1315,8 +1511,11 @@ export function initVisualExplainer(container, opts = {}) {
     const inNote = tr.tok === 2
       ? `Line wrap after ${escHtml(formatTokQuoted(engine.vocab[historyTokens[historyTokens.length - 1]] || '', historyTokens[historyTokens.length - 1]))}`
       : `Token ID #${tr.tok} of ${engine.V}`;
+    const convDesc = tr.convTapsUsed.length > 0
+      ? `k=3 conv taps (${tr.convTapsUsed.map((id) => formatTokChip(engine.vocab[id], id)).join(', ')}) + col ${tr.cursorCol}, row ${tr.cursorRow}`
+      : `Tied W_lm nibbles via EMB_LUT[16] + col ${tr.cursorCol}, row ${tr.cursorRow}`;
 
-    s1MetaEl.textContent = `ROM $${tr.embAddr.toString(16).toUpperCase().padStart(4, '0')} · 32 B → 64 B`;
+    s1MetaEl.textContent = `Tied W_lm $${tr.embAddr.toString(16).toUpperCase().padStart(4, '0')} · col ${tr.cursorCol}, row ${tr.cursorRow}`;
     s1BodyEl.innerHTML = `
       <div class="e2e-s1-grid">
         <div class="e2e-s1-left">
@@ -1324,17 +1523,17 @@ export function initVisualExplainer(container, opts = {}) {
             <span class="e2e-tok-big">${escHtml(formatTokChip(tr.tokStr, tr.tok))}</span>
             <div class="e2e-tok-meta">
               <strong>${inNote}</strong>
-              <span>Unpacks 32 packed nibble bytes via 16-entry LUT</span>
+              <span>${escHtml(convDesc)}</span>
             </div>
           </div>
           <div class="e2e-flash-strip">
-            <span class="e2e-flash-lbl">Flash bytes</span>
+            <span class="e2e-flash-lbl">Tied INT4 bytes</span>
             <code>${previewHex} &hellip;</code>
           </div>
         </div>
         <div class="e2e-s1-right">
           <div class="e2e-vec-head">
-            <span>Activation vector <code>x</code> (64 signed bytes)</span>
+            <span>Conditioned vector <code>x</code> (64 signed bytes)</span>
             <span class="e2e-vec-range">
               <i class="e2e-dot-pos"></i>${fmtSigned(xMax)}
               <i class="e2e-dot-neg"></i>${fmtSigned(xMin)}
@@ -1345,22 +1544,23 @@ export function initVisualExplainer(container, opts = {}) {
       </div>
     `;
 
-    // ── Stage 2: 3-Layer MinGRU + Dual-Tile FFN ───────────────────────────
+    // ── Stage 2: 3-Layer ALL-INT4 MinGRU + Dual-Tile SiLU4 FFN ────────────
     const layersHtml = tr.layers.map((ly, idx) => {
       const t1 = ly.ffnTiles[0];
       const t2 = ly.ffnTiles[1];
       const arrow = idx > 0 ? '<div class="e2e-layer-arr" aria-hidden="true">&rarr;</div>' : '';
+      const normBadge = ly.gMg ? ` · g=${ly.gMg}×` : '';
       return `
         ${arrow}
         <div class="e2e-layer-box">
           <div class="e2e-layer-head">
             <strong>Layer ${idx + 1}</strong>
-            <span class="e2e-gate-pill">avg z = ${ly.zMean} (${ly.zPct}% new)</span>
+            <span class="e2e-gate-pill">z=${ly.zMean} (${ly.zPct}%)${normBadge}</span>
           </div>
-          <div class="e2e-trit-bar" title="Ternary gate weights: ${ly.tritMix.posPct}% +1, ${ly.tritMix.negPct}% -1, ${ly.tritMix.zeroPct}% 0">
-            <span class="e2e-tm-pos" style="width:${ly.tritMix.posPct}%">+1</span>
-            <span class="e2e-tm-neg" style="width:${ly.tritMix.negPct}%">&minus;1</span>
-            <span class="e2e-tm-zero" style="width:${ly.tritMix.zeroPct}%">0</span>
+          <div class="e2e-trit-bar" title="INT4 gate weights: ${ly.weightMix.posPct}% positive (+1..+7), ${ly.weightMix.negPct}% negative (-1..-7), ${ly.weightMix.zeroPct}% zero">
+            <span class="e2e-tm-pos" style="width:${ly.weightMix.posPct}%">+</span>
+            <span class="e2e-tm-neg" style="width:${ly.weightMix.negPct}%">&minus;</span>
+            <span class="e2e-tm-zero" style="width:${ly.weightMix.zeroPct}%">0</span>
           </div>
           <div class="e2e-layer-sub">
             <span>Hidden state <code>h[${idx}]</code> (64 B)</span>
@@ -1368,15 +1568,15 @@ export function initVisualExplainer(container, opts = {}) {
           <div class="e2e-mini-vec">${buildVector64Svg(ly.hState, 28)}</div>
           <div class="e2e-ffn-pair">
             <div class="e2e-ffn-tile">
-              <div class="e2e-ffn-lbl"><span>FFN Tile 1</span><em>${t1.activeCount}/48 active</em></div>
+              <div class="e2e-ffn-lbl"><span>SiLU4 Tile 1</span><em>${t1.activeCount}/48</em></div>
               ${buildFfnTileSvg(t1.tmp)}
             </div>
             <div class="e2e-ffn-tile">
-              <div class="e2e-ffn-lbl"><span>FFN Tile 2</span><em>${t2.activeCount}/48 active</em></div>
+              <div class="e2e-ffn-lbl"><span>SiLU4 Tile 2</span><em>${t2.activeCount}/48</em></div>
               ${buildFfnTileSvg(t2.tmp)}
             </div>
           </div>
-          <div class="e2e-ffn-reuse">Same 48 B scratchpad reused back-to-back</div>
+          <div class="e2e-ffn-reuse">Same 48 B tmp reused across both tiles</div>
         </div>
       `;
     }).join('');
@@ -1386,16 +1586,23 @@ export function initVisualExplainer(container, opts = {}) {
       <div class="e2e-s2-out">
         <div class="e2e-vec-head">
           <span>Output vector <code>x</code> after Layer 3</span>
-          <span class="e2e-vec-note">3&times;64 B state updated in-place</span>
+          <span class="e2e-vec-note">ALL-INT4 + diag feedback + 3&times;64 B state</span>
         </div>
         <div class="e2e-vec-frame">${buildVector64Svg(tr.xFinal, 34)}</div>
       </div>
     `;
 
-    // ── Stage 3: 4-Bit Word Predictor (448 Tokens) ────────────────────────
+    // ── Stage 3: Per-Row INT4 LM Head + 4x12 Guard (448 Tokens) ───────────
     const top1Tok = tr.topTok[0];
     const top1Val = tr.topVal[0];
-    const cutVal = tr.topVal[tr.topVal.length - 1];
+    let validTopK = 0;
+    let cutVal = top1Val;
+    for (let i = 0; i < tr.topVal.length; i++) {
+      if (tr.topVal[i] > -128) {
+        validTopK++;
+        cutVal = tr.topVal[i];
+      }
+    }
 
     s3BodyEl.innerHTML = `
       <div class="e2e-skyline-wrap">
@@ -1407,24 +1614,23 @@ export function initVisualExplainer(container, opts = {}) {
         </div>
         <div class="e2e-skyline-leg">
           <span><i class="e2e-sleg-win"></i>Chosen</span>
-          <span><i class="e2e-sleg-top"></i>Top-12 kept</span>
-          <span><i class="e2e-sleg-rest"></i>436 pruned</span>
+          <span><i class="e2e-sleg-top"></i>Top-${validTopK} kept</span>
+          <span><i class="e2e-sleg-rest"></i>${tr.guardedCount} wrapped out</span>
         </div>
       </div>
       <div class="e2e-s3-stats">
-        <div class="e2e-stat-pill"><span>Scored</span><strong>${engine.V} words</strong></div>
+        <div class="e2e-stat-pill"><span>Scored</span><strong>${engine.V} rows</strong></div>
         <div class="e2e-stat-pill"><span>Top-12 cut</span><strong>&ge; ${fmtSigned(cutVal)}</strong></div>
-        <div class="e2e-stat-pill"><span>Kept in RAM</span><strong>36 B</strong></div>
+        <div class="e2e-stat-pill" title="${tr.guardedCount} wrapped out, ${tr.penalizedCount} repeat-penalized"><span>Guard</span><strong>${tr.guardedCount}m &middot; ${tr.penalizedCount}r</strong></div>
       </div>
       <p class="e2e-stage-cap">
-        Each word gets an int8 score from a 4-bit row dot product. Only the 12 highest scores stay in Bank 0.
+        Tied INT4 <code>W_lm</code> uses a per-row <code>scale_u8</code>. <code>decode_cfg=0x03</code> masks tokens that would overflow 4&times;12 and penalizes 4-token repeats.
       </p>
     `;
 
     // ── Stage 4: Temperature + RNG Dart ───────────────────────────────────
     s4MetaEl.textContent = `${tObj.label} · LFSR ${fmtHex4(sm.rngVal)}`;
 
-    // Cumulative segmented probability strip with live orange RNG dart
     let segsHtml = '';
     for (let k = 0; k < tr.topTok.length; k++) {
       const pct = (sm.weights[k] / sm.total) * 100;
@@ -1434,8 +1640,7 @@ export function initVisualExplainer(container, opts = {}) {
       segsHtml += `<span class="e2e-dart-seg${isWin ? ' is-win' : ''}" style="width:${pct.toFixed(2)}%;background:${col}" title="${escHtml(formatTokChip(engine.vocab[tr.topTok[k]], tr.topTok[k]))}: ${Math.round(pct)}%"></span>`;
     }
 
-    // Show Top-7 individually + collapsed "5 others" bucket so the card stays crisp & scannable
-    const VISIBLE_N = 7;
+    const VISIBLE_N = Math.min(7, validTopK);
     const rowsHtml = [];
     for (let k = 0; k < VISIBLE_N; k++) {
       const tid = tr.topTok[k];
@@ -1455,27 +1660,29 @@ export function initVisualExplainer(container, opts = {}) {
         </div>
       `);
     }
-    let otherW = 0;
-    let winInOther = false;
-    for (let k = VISIBLE_N; k < tr.topTok.length; k++) {
-      otherW += sm.weights[k];
-      if (k === sm.chosenIdx) winInOther = true;
-    }
-    const otherPct = Math.round((otherW / sm.total) * 100);
-    const otherTokLabel = winInOther
-      ? `${formatTokChip(sm.chosenStr, sm.chosenTok)} (#${sm.chosenIdx + 1})`
-      : `${tr.topTok.length - VISIBLE_N} others`;
-    rowsHtml.push(`
-      <div class="e2e-cand-row is-others${winInOther ? ' is-win' : ''}">
-        <span class="e2e-cand-tok">${escHtml(otherTokLabel)}</span>
-        <div class="e2e-cand-track">
-          <div class="e2e-cand-fill" style="width:${((otherW / sm.total) * 100).toFixed(1)}%"></div>
+    if (validTopK > VISIBLE_N) {
+      let otherW = 0;
+      let winInOther = false;
+      for (let k = VISIBLE_N; k < validTopK; k++) {
+        otherW += sm.weights[k];
+        if (k === sm.chosenIdx) winInOther = true;
+      }
+      const otherPct = Math.round((otherW / sm.total) * 100);
+      const otherTokLabel = winInOther
+        ? `${formatTokChip(sm.chosenStr, sm.chosenTok)} (#${sm.chosenIdx + 1})`
+        : `${validTopK - VISIBLE_N} others`;
+      rowsHtml.push(`
+        <div class="e2e-cand-row is-others${winInOther ? ' is-win' : ''}">
+          <span class="e2e-cand-tok">${escHtml(otherTokLabel)}</span>
+          <div class="e2e-cand-track">
+            <div class="e2e-cand-fill" style="width:${((otherW / sm.total) * 100).toFixed(1)}%"></div>
+          </div>
+          <span class="e2e-cand-pct">${otherPct}%</span>
+          <span class="e2e-cand-logit">&hellip;</span>
+          ${winInOther ? '<span class="e2e-dart-badge">DART</span>' : '<span class="e2e-dart-slot"></span>'}
         </div>
-        <span class="e2e-cand-pct">${otherPct}%</span>
-        <span class="e2e-cand-logit">&hellip;</span>
-        ${winInOther ? '<span class="e2e-dart-badge">DART</span>' : '<span class="e2e-dart-slot"></span>'}
-      </div>
-    `);
+      `);
+    }
 
     s4BodyEl.innerHTML = `
       <div class="e2e-dart-stage">
@@ -1569,18 +1776,18 @@ export function initVisualExplainer(container, opts = {}) {
     }
 
     ssmStatEl.innerHTML =
-      `<strong>${MINGRU_STATE_BYTES} B state</strong> <span class="vexp-pill is-ok">${VMU_RAM_BYTES - MINGRU_STATE_BYTES} B free</span>`;
+      `<strong>${MINGRU_STATE_BYTES} B state</strong> <span class="vexp-pill is-ok">${MINGRU_STATE_BYTES + MINGRU_OTHER_BYTES} / 512 B peak</span>`;
 
     if (tokenCount === 1) {
       raceVerdictEl.innerHTML =
         `<strong>Token 1:</strong> Transformer KV cache already takes <code>384 B</code> (75% of RAM). Slide to token 2 to watch it crash.`;
     } else if (tokenCount === 2) {
       raceVerdictEl.innerHTML =
-        `<strong class="is-danger">Token 2: OOM.</strong> Transformer KV cache reaches <code>768 B</code>, exceeding the 512 B RAM limit. MinGRU stays at <code>192 B</code>.`;
+        `<strong class="is-danger">Token 2: OOM.</strong> Transformer KV cache reaches <code>768 B</code>, exceeding the 512 B RAM limit. VSSM v4.0 stays at <code>192 B</code> state (<code>491 B</code> peak WRAM, <code>0 B</code> VTRBF).`;
     } else {
       const mult = (kvBytes / VMU_RAM_BYTES).toFixed(1).replace(/\.0$/, '');
       raceVerdictEl.innerHTML =
-        `<strong class="is-danger">Token ${tokenCount}:</strong> Transformer needs <code>${kvBytes.toLocaleString()} B</code> (${mult}&times; the entire VMU). MinGRU still uses <code>192 B</code>, leaving <code>320 B</code> for activations, stack, and UI.`;
+        `<strong class="is-danger">Token ${tokenCount}:</strong> Transformer needs <code>${kvBytes.toLocaleString()} B</code> (${mult}&times; the entire VMU). VSSM v4.0 still uses <code>192 B</code> state + <code>299 B</code> runtime = <code>491 / 512 B</code>.`;
     }
   }
 
@@ -1618,69 +1825,77 @@ export function initVisualExplainer(container, opts = {}) {
     renderRace();
   });
 
-  // ── Lab 03 Renderer: 1.58-Bit Ternary Byte Inspector ────────────────────
-  const BIT_LABELS = ['b7:6', 'b5:4', 'b3:2', 'b1:0'];
+  // ── Lab 03 Renderer: Sign-Magnitude INT4 Byte Inspector ─────────────────
+  const NIB_CYCLE = [-7, -5, -3, -1, 0, 1, 3, 5, 7];
 
-  function renderTernary() {
-    const byteVal = packTrits(curTrits);
+  function renderInt4Byte() {
+    const hiNib = encodeSignMagNibble(curWeights[0]);
+    const loNib = encodeSignMagNibble(curWeights[1]);
+    const byteVal = ((hiNib & 0x0F) << 4) | (loNib & 0x0F);
+
     hexValEl.textContent = fmtHex2(byteVal);
-    binValEl.textContent = fmtBinaryTrits(byteVal);
+    binValEl.textContent = fmtBinaryNibs(byteVal);
     byteSrcEl.textContent = curByteLabel;
 
+    // Order left-to-right: High nibble (b7:4 -> k+1) then Low nibble (b3:0 -> k+0) matching binary readout
+    const slots = [
+      { idx: 0, pos: 'hi nib · b7:4 (k+1)', nib: hiNib, w: curWeights[0], x: curActs[1] },
+      { idx: 1, pos: 'lo nib · b3:0 (k+0)', nib: loNib, w: curWeights[1], x: curActs[0] },
+    ];
+
     let acc = 0;
-    let addCnt = 0;
-    let subCnt = 0;
+    let mulCnt = 0;
     let skipCnt = 0;
     const steps = [{ label: 'Start', val: 0, kind: 'start' }];
 
-    tritGridEl.innerHTML = curTrits.map((t, idx) => {
-      const act = curActs[idx];
-      const bits = t === 1 ? '01' : (t === -1 ? '10' : '00');
-      const op = t === 1 ? 'ADD' : (t === -1 ? 'SUB' : 'SKIP');
-      const weightTxt = t === 1 ? '+1' : (t === -1 ? '−1' : '0');
-      const kind = t === 1 ? 'add' : (t === -1 ? 'sub' : 'skip');
+    tritGridEl.innerHTML = slots.map((s) => {
+      const bits = s.nib.toString(2).padStart(4, '0');
+      const xHalf = symRshift1(s.x);
+      const xLsb = Math.abs(s.x) & 1;
+      const prod = s.w * xHalf;
+      const kind = s.w === 0 ? 'skip' : (prod >= 0 ? 'add' : 'sub');
+      const op = s.w === 0 ? 'SKIP (0 MUL)' : `${fmtSigned(s.w)} × ${fmtSigned(xHalf)}`;
 
-      let deltaTxt = 'skip';
-      if (t === 1) {
-        acc += act;
-        addCnt += 1;
-        deltaTxt = fmtSigned(act);
-        steps.push({ label: `ADD ${fmtSigned(act)}`, val: acc, kind: 'add' });
-      } else if (t === -1) {
-        acc -= act;
-        subCnt += 1;
-        deltaTxt = fmtSigned(-act);
-        steps.push({ label: `SUB ${fmtSigned(act)}`, val: acc, kind: 'sub' });
-      } else {
-        skipCnt += 1;
+      if (s.w === 0) {
+        skipCnt++;
         steps.push({ label: 'SKIP', val: acc, kind: 'skip' });
+      } else {
+        mulCnt++;
+        acc += prod;
+        steps.push({
+          label: `${prod >= 0 ? 'ADD' : 'SUB'} ${Math.abs(prod)}`,
+          val: acc,
+          kind: prod >= 0 ? 'add' : 'sub',
+        });
       }
 
       return `
-        <button type="button" class="vexp-trit-card is-${kind}" data-trit-idx="${idx}"
-                aria-label="Bits ${BIT_LABELS[idx]}, value ${weightTxt} ${op}, activation ${fmtSigned(act)}. Click to cycle.">
-          <span class="vexp-trit-pos">${BIT_LABELS[idx]}</span>
+        <button type="button" class="vexp-trit-card is-${kind}" data-nib-idx="${s.idx}"
+                aria-label="${s.pos}, weight ${fmtSigned(s.w)}, activation ${fmtSigned(s.x)}. Click to cycle weight.">
+          <span class="vexp-trit-pos">${s.pos}</span>
           <strong class="vexp-trit-bits">${bits}</strong>
-          <span class="vexp-trit-op">${weightTxt} &middot; ${op}</span>
-          <span class="vexp-trit-act">x[${idx}] = ${fmtSigned(act)}</span>
-          <span class="vexp-trit-delta">${deltaTxt}</span>
+          <span class="vexp-trit-op">w = ${fmtSigned(s.w)} &middot; ${s.w === 0 ? 'SKIP' : 'MUL'}</span>
+          <span class="vexp-trit-act">x=${fmtSigned(s.x)} &rarr; |x|&gt;&gt;1=${Math.abs(xHalf)} (lsb=${xLsb})</span>
+          <span class="vexp-trit-delta">${s.w === 0 ? 'skip' : `${op} = ${fmtSigned(prod)}`}</span>
         </button>
       `;
     }).join('');
 
-    tritGridEl.querySelectorAll('[data-trit-idx]').forEach((btn) => {
+    tritGridEl.querySelectorAll('[data-nib-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const i = Number(btn.getAttribute('data-trit-idx'));
-        curTrits[i] = curTrits[i] === 0 ? 1 : (curTrits[i] === 1 ? -1 : 0);
-        curByteLabel = 'Edited Byte';
-        renderTernary();
+        const i = Number(btn.getAttribute('data-nib-idx'));
+        const cur = curWeights[i];
+        const pos = NIB_CYCLE.findIndex((v) => v > cur);
+        curWeights[i] = pos >= 0 ? NIB_CYCLE[pos] : NIB_CYCLE[0];
+        curByteLabel = 'Edited INT4 Byte';
+        renderInt4Byte();
       });
     });
 
     if (byteVal === 0x00) {
       sumTapeEl.innerHTML = `
         <div class="vexp-fast-skip">
-          <strong>0x00 Fast-Skip:</strong> The LC8670 tests <code>bnz</code> once and skips all 4 weights in a single branch.
+          <strong>0x00 Zero-Weight Skip:</strong> Both nibbles have <code>wmag == 0</code>, skipping hardware <code>MUL</code> via <code>bz</code>.
         </div>`;
     } else {
       sumTapeEl.innerHTML = steps.map((st, idx) => {
@@ -1694,18 +1909,21 @@ export function initVisualExplainer(container, opts = {}) {
     }
 
     sumFootEl.innerHTML = `
-      <span>${addCnt} ADD &middot; ${subCnt} SUB &middot; ${skipCnt} SKIP</span>
-      <strong>Dot sum = ${fmtSigned(acc)}</strong>
+      <span>${mulCnt} HW MUL &middot; ${skipCnt} SKIP &middot; LSBs saved in SM_LSB0..7</span>
+      <strong>Acc += ${fmtSigned(acc)}</strong>
     `;
   }
 
   nextByteBtn.addEventListener('click', () => {
-    sampleIdx = (sampleIdx + 1) % ternarySamples.length;
-    const s = ternarySamples[sampleIdx];
-    curTrits = unpackTrits(s.byte);
+    sampleIdx = (sampleIdx + 1) % int4Samples.length;
+    const s = int4Samples[sampleIdx];
+    curWeights = [
+      decodeSignMagNibble((s.byte >> 4) & 0x0F),
+      decodeSignMagNibble(s.byte & 0x0F),
+    ];
     curActs = [...s.act];
     curByteLabel = s.label;
-    renderTernary();
+    renderInt4Byte();
   });
 
   // ── Lab 04 Renderer: MinGRU Memory Gate Visualizer ──────────────────────
@@ -1728,7 +1946,7 @@ export function initVisualExplainer(container, opts = {}) {
     let stateTag = 'Holding "AITA FOR"';
     let stateTone = 'is-hold';
     if (z >= 175) {
-      stateTag = 'Overwriting with "PARTY?"';
+      stateTag = 'Overwriting with "MOM?"';
       stateTone = 'is-write';
     } else if (z >= 80) {
       stateTag = 'Blending old + new';
@@ -1744,7 +1962,7 @@ export function initVisualExplainer(container, opts = {}) {
       },
       {
         title: 'New candidate h&#771;',
-        tag: '"PARTY?"',
+        tag: '"MOM?"',
         tagCls: 'is-new',
         vals: GATE_CAND_H,
       },
@@ -1811,7 +2029,7 @@ export function initVisualExplainer(container, opts = {}) {
 
   // Initial render for labs 02-04
   renderRace();
-  renderTernary();
+  renderInt4Byte();
   renderGate();
 
   // ── Lab 05: 448-Token ROM BPE Tokenizer Playground ──────────────────────
@@ -1845,9 +2063,9 @@ export function initVisualExplainer(container, opts = {}) {
   const bpeSearchEl = container.querySelector('#bpe-vocab-search');
   const bpeVocabGrid = container.querySelector('#bpe-vocab-grid');
 
-  let bpeVocab = [];          // [{ id, raw, display, kind }]
-  let bpeMergeSorted = [];    // BPE merges (52..447) sorted longest-first
-  let bpeCharMap = new Map(); // single ASCII char -> id (8..51, plus ' ' -> 3, '\n' -> 2)
+  let bpeVocab = [];
+  let bpeMergeSorted = [];
+  let bpeCharMap = new Map();
   let bpeFilter = 'all';
   let bpeSearch = '';
   let bpeSelectedId = -1;
@@ -1908,7 +2126,6 @@ export function initVisualExplainer(container, opts = {}) {
     const out = [];
     let i = 0;
     while (i < upper.length) {
-      // 1. Check explicit control tags like <ASKRED>, <AITA>, <ELI5>, <DADJOK>, <ANY>, <EOS>
       let matchedCtrl = null;
       if (upper[i] === '<') {
         for (const sp of BPE_SPECIALS) {
@@ -1921,12 +2138,10 @@ export function initVisualExplainer(container, opts = {}) {
       if (matchedCtrl) {
         out.push({ id: matchedCtrl.id, display: matchedCtrl.label, raw: matchedCtrl.raw, kind: 'ctrl' });
         i += matchedCtrl.raw.length;
-        // Skip single separator space immediately after a subreddit control tag
         if (upper[i] === ' ') i += 1;
         continue;
       }
 
-      // 2. Longest-match against ROM BPE merges (52..447)
       let matchedMerge = null;
       for (let m = 0; m < bpeMergeSorted.length; m++) {
         const entry = bpeMergeSorted[m];
@@ -1946,7 +2161,6 @@ export function initVisualExplainer(container, opts = {}) {
         continue;
       }
 
-      // 3. Single ASCII char fallback (8..51, plus space=3 and newline=2)
       const ch = upper[i];
       if (bpeCharMap.has(ch)) {
         const cid = bpeCharMap.get(ch);
@@ -1960,7 +2174,6 @@ export function initVisualExplainer(container, opts = {}) {
         continue;
       }
 
-      // 4. Character outside the 448-token ASCII alphabet
       out.push({ id: -1, display: ch, raw: ch, kind: 'oov' });
       i += 1;
     }
@@ -2097,7 +2310,7 @@ export function initVisualExplainer(container, opts = {}) {
   return {
     /**
      * Once `vmu_ssm.vms` finishes loading, boot the real integer E2E pipeline
-     * engine directly from Flash ROM bytes and enrich the Ternary Byte Inspector deck.
+     * engine directly from Flash ROM bytes and enrich the INT4 Byte Inspector deck.
      */
     attachRom(romBytes, weightsMeta) {
       if (!romBytes || !weightsMeta) return;
@@ -2121,66 +2334,63 @@ export function initVisualExplainer(container, opts = {}) {
         }
       }
 
-      // 2. Enrich Ternary Byte Inspector with genuine Flash ROM bytes
-      const start = 0x1800 + (weightsMeta.offLayers || 0) + 16;
+      // 2. Enrich INT4 Byte Inspector with genuine Flash ROM bytes from Layer 0..2
+      const start = 0x1800 + (weightsMeta.offLayers || 0);
       const end = Math.min(romBytes.length, 0x1800 + (weightsMeta.offLmHead || 0));
       if (end <= start + 64) return;
 
       const actsBank = [
-        [28, -14, 42, -19],
-        [34, 18, -26, 15],
-        [-31, 22, 16, -24],
-        [19, -27, 35, 12],
-        [40, -16, -22, 29],
-        [-18, 33, -25, 21],
+        [46, -34],
+        [-52, 28],
+        [38, -44],
+        [62, 50],
+        [-26, -58],
+        [40, 32],
       ];
 
-      let addr96 = -1;
       let addr00 = -1;
       const picked = [];
-      const seenBytes = new Set([0x96, 0x00]);
+      const seenBytes = new Set([0x00]);
 
-      for (let a = start; a < end; a++) {
+      const stride = Math.max(41, Math.floor((end - start) / 30));
+      for (let a = start + 16; a < end && picked.length < 5; a += stride) {
         const b = romBytes[a];
-        if (addr96 < 0 && b === 0x96) addr96 = a;
-        if (addr00 < 0 && b === 0x00) addr00 = a;
-        if (addr96 >= 0 && addr00 >= 0) break;
-      }
-
-      const stride = Math.max(17, Math.floor((end - start) / 24));
-      for (let a = start + 64; a < end && picked.length < 4; a += stride) {
-        const b = romBytes[a];
-        if (isCleanTernaryByte(b) && !seenBytes.has(b)) {
+        const w0 = decodeSignMagNibble(b & 0x0F);
+        const w1 = decodeSignMagNibble((b >> 4) & 0x0F);
+        if ((w0 !== 0 || w1 !== 0) && !seenBytes.has(b)) {
           seenBytes.add(b);
           picked.push({
             byte: b,
             label: `ROM $${a.toString(16).toUpperCase().padStart(4, '0')}`,
-            act: actsBank[(picked.length + 1) % actsBank.length],
+            act: actsBank[picked.length % actsBank.length],
           });
         }
       }
+      for (let a = start; a < end; a++) {
+        if (romBytes[a] === 0x00) { addr00 = a; break; }
+      }
 
       const nextDeck = [
-        {
-          byte: 0x96,
-          label: addr96 >= 0 ? `ROM $${addr96.toString(16).toUpperCase().padStart(4, '0')}` : 'Packed Flash Byte',
-          act: actsBank[0],
-        },
-        ...picked.slice(0, 2),
+        ...picked.slice(0, 3),
         {
           byte: 0x00,
           label: addr00 >= 0 ? `ROM $${addr00.toString(16).toUpperCase().padStart(4, '0')} · Zero-Skip` : 'Zero-Skip Byte',
           act: actsBank[0],
         },
-        ...picked.slice(2),
+        ...picked.slice(3),
       ];
 
       if (nextDeck.length >= 3) {
-        ternarySamples = nextDeck;
-        if (sampleIdx === 0 && packTrits(curTrits) === 0x96) {
-          curByteLabel = ternarySamples[0].label;
-          byteSrcEl.textContent = curByteLabel;
-        }
+        int4Samples = nextDeck;
+        sampleIdx = 0;
+        const first = int4Samples[0];
+        curWeights = [
+          decodeSignMagNibble((first.byte >> 4) & 0x0F),
+          decodeSignMagNibble(first.byte & 0x0F),
+        ];
+        curActs = [...first.act];
+        curByteLabel = first.label;
+        renderInt4Byte();
       }
     },
   };

@@ -24,13 +24,15 @@ def build_vms(weights_path: Path, out_vms: Path) -> Path:
     subprocess.run(["uv", "run", str(ROM_DIR / "gen_assets.py")], check=True)
 
     # 2. Assemble real Sanyo LC8670 machine code via waterbear
+    if kernel_bin.exists():
+        kernel_bin.unlink()
     res = subprocess.run(
         ["waterbear", "assemble", str(ROM_DIR / "vmu_ssm.asm"), "-o", str(kernel_bin)],
         cwd=str(ROM_DIR),
         capture_output=True,
         text=True,
     )
-    if res.returncode != 0:
+    if res.returncode != 0 or "[ERROR]" in res.stdout or not kernel_bin.exists():
         raise RuntimeError(f"waterbear assembly failed:\n{res.stdout}\n{res.stderr}")
     kernel = kernel_bin.read_bytes()
     assert len(kernel) <= WEIGHTS_OFFSET, (

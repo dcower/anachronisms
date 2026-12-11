@@ -358,6 +358,418 @@
           "I DON'T WANT\nTO STOP THE\nFATHER"
         ]
       }
+    },
+    "teacher_v4_448_ens": {
+      "exp_id": "Oracle v4 (V=448)",
+      "name": "2x 9.1M Causal Transformer Ensemble (V=448)",
+      "description": "2-seed ensemble of L=5 d=384 6-head Causal Transformers on 223.7K v4 corpus + pruned-BPE Viterbi V=448",
+      "train_examples": 223700,
+      "vocab_size": 448,
+      "params": 18139392,
+      "val_bpc_pytorch": 1.3073,
+      "val_v2_bpc_pytorch": 1.3645,
+      "test_bpc_pytorch": 1.3788,
+      "test_ppl_pytorch": 7.148,
+      "train_seconds": 1929.4
+    },
+    "v35_zero_asm_lift": {
+      "exp_id": "v3.5",
+      "name": "v3.5 Zero-ASM QAT + KD + LUT Lift",
+      "description": "Zero-ASM drop-in on VSSM v3 (V=448, n_ffn=2, 53,244B): 223.7K v4 corpus, pruned-BPE Viterbi, learned EMB_LUT, LSQ + FP32->soft->hard QAT, LSE Z-loss, Top-24 annealed Skew-KL from 2x9.1M ensemble, EMA, integer polish",
+      "train_examples": 223700,
+      "vocab_size": 448,
+      "tok_bytes": 8,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 2,
+      "int4_emb": true,
+      "int4_lm_head": true,
+      "params": 132768,
+      "weights_bytes": 53244,
+      "crc16": "0xDF76",
+      "wram_bytes": 469,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 1.759,
+      "val_v2_bpc_pytorch": 1.8065,
+      "test_bpc_pytorch": 1.8244,
+      "test_bpc_int_exact": 1.8241,
+      "test_ppl_pytorch": 13.496,
+      "test_ppl_int_exact": 13.491,
+      "known_word_rate_bal": 0.9548,
+      "known_word_rate_calm": 0.9724,
+      "valid_vmu_format_rate_bal": 0.89,
+      "valid_vmu_format_rate_calm": 0.92,
+      "novel_rate_bal": 0.98,
+      "unique_rate_bal": 1.0,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 1773.4,
+      "emb_lut_i8": [
+        -123,
+        -127,
+        -93,
+        -69,
+        -49,
+        -32,
+        -24,
+        -8,
+        2,
+        19,
+        34,
+        50,
+        69,
+        101,
+        127,
+        127
+      ],
+      "samples_4_bal": {
+        "r/ASKRED": "HOW DO YOU / GET SCHOOL / INTO A BAR / BILL DAY?",
+        "r/AITA": "AITA FOR / HAVING ON / MY SISTER'S / DOG?",
+        "r/ELI5": "WHY DOES / HISTORY GET / INTO A BAR / BATTERIES?",
+        "r/DADJOK": "WHAT DO YOU / CALL THE / BIG SONG?"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT IS YOUR / FAVORITE / SONG WITH / REDDIT?",
+        "r/AITA": "AITA FOR / WANTING TO / STOP WITH / MY FRIEND",
+        "r/ELI5": "WHY IS / CLOSES IN / THE SYSTEM / BIRTHDAY?",
+        "r/DADJOK": "WHAT DO YOU / CALL THE / SYSTEM OF / SYSTEM"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "WHAT IS YOUR\nFAVORITE\nSONG STORY?",
+          "WHAT ARE\nYOUR WORST\nPOPULAR\nSTORY?",
+          "WHAT IS THE\nBEST WAY TO\nTHE MOST\nFUNNY?",
+          "WHAT DO YOU\nKNOW THAT\nYOU HAVE ON\nTHE HOT?",
+          "WHAT IS YOUR\nFAVORITE\nFRUITION\nSTORY?"
+        ],
+        "r/AITA": [
+          "AITA FOR\nSKIPPING ON\nMY SON\nFRIEND",
+          "AITA FOR\nHAVING ON\nMY SISTER'S\nDOG?",
+          "AITA FOR NOT\nWANTING TO\nHELP MY MOM?",
+          "AITA FOR\nWANTING TO\nSTOP OFF MY\nMIL?",
+          "AITA FOR\nREFUSING TO\nHELP MY MOM\nHOUSE?"
+        ],
+        "r/ELI5": [
+          "HOW DOES\nBATTERIAN\nECONOMITIC\nWORK?",
+          "WHAT IS\nHUMAN\nTURE AND\nMINDS BLE\nHUM?",
+          "WHY ISN'T\nHUMAN\nELECTRICITY\nTIP SYSTEM?",
+          "WHAT EXACTLY\nDOES IT\n\"REALLY GOT\nYOU KNOW?",
+          "WHY IS\nCHARICAL\nHUMAN\nBASICIUM?"
+        ],
+        "r/DADJOK": [
+          "WHAT DO YOU\nCALL THE\nBIG SONG?",
+          "I HAD A\nSPEED OF\nMY BABY FOR\nTHE CIRCLE.",
+          "WHAT DO YOU\nCALL A DOG\nFATISTING\nWITH PET",
+          "WHAT'S THE\nBEST JOKE\nTHAT FALLS\nOF THE BAR",
+          "WHAT DO YOU\nCALL THE\nSPEAK WITH\nTHE BATTER?"
+        ]
+      }
+    },
+    "v36a_nffn3": {
+      "exp_id": "v3.6a",
+      "name": "v3.6a Zero-ASM Free-ROM (n_ffn=3, V=448)",
+      "description": "Zero-ASM free-ROM drop-in on VSSM v3: n_ffn=3 (144 FFN neurons/layer, 58,200B <= 59,392B, 0B extra WRAM) + full v3.5 QAT/KD recipe",
+      "train_examples": 223700,
+      "vocab_size": 448,
+      "tok_bytes": 8,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 3,
+      "int4_emb": true,
+      "int4_lm_head": true,
+      "params": 151536,
+      "weights_bytes": 58200,
+      "crc16": "0x6570",
+      "wram_bytes": 469,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 1.7592,
+      "val_v2_bpc_pytorch": 1.8042,
+      "test_bpc_pytorch": 1.8307,
+      "test_bpc_int_exact": 1.8337,
+      "test_ppl_pytorch": 13.618,
+      "test_ppl_int_exact": 13.678,
+      "known_word_rate_bal": 0.9596,
+      "known_word_rate_calm": 0.9894,
+      "valid_vmu_format_rate_bal": 0.85,
+      "valid_vmu_format_rate_calm": 0.94,
+      "novel_rate_bal": 0.99,
+      "unique_rate_bal": 1.0,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 1251.4,
+      "emb_lut_i8": [
+        -127,
+        -100,
+        -79,
+        -59,
+        -43,
+        -29,
+        -18,
+        6,
+        -6,
+        17,
+        29,
+        42,
+        57,
+        73,
+        94,
+        127
+      ],
+      "samples_4_bal": {
+        "r/ASKRED": "WHAT'S YOUR / FAVORITE / \"CORRECT\" / STORY?",
+        "r/AITA": "AITA FOR / REFUSING TO / PAY MY MOM / TO MY DAD?",
+        "r/ELI5": "WHY DO WE / SWITCH / REALIZE / SPEED BY / THEIR SALT?",
+        "r/DADJOK": "I WENT TO / SOMETHING / HURT OF THE / SUNDAY"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT DO YOU / CALL A BIG / HIGH SCHOOL?",
+        "r/AITA": "AITA FOR / TELLING MY / FRIEND ABOUT / MY MOM?",
+        "r/ELI5": "HOW IS / HARD THE / \"HOLD\" FOR / SPEED UP?",
+        "r/DADJOK": "I WAS A FATHER / OF A BAR"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "WHAT IS THE\nBEST WAY TO\nGET A MOST\nTIME?",
+          "WHAT DO YOU\nTHINK ABOUT\nYOUR FREE\nTIME?",
+          "WHAT IS YOUR\nFAVORITE\nPEPPER FOR\nYOU'VE EVER\nSOU",
+          "WHAT IS\nYOU'RE\nHANDREDDIT IS\nIN THE\nHUMANS?",
+          "WHAT DO YOU\nCALL THE\nMOST TIME\nTO SOUND A\nCOUNTE"
+        ],
+        "r/AITA": [
+          "AITA FOR\nSKIPPING IN\nMY FAMILY?",
+          "AITA FOR\nREFUSING TO\nPAY MY MOM\nTO MY DAD?",
+          "AITA FOR NOT\nWANTING TO\nGET A FRIEND\nTO A GUY",
+          "AITA FOR\nBEING ON\nMY BROTHER",
+          "AITA FOR\nWANTING TO\nGET A GIRL\nTO MY MOM?"
+        ],
+        "r/ELI5": [
+          "WHY IS\nHUMANS SO\nUNDERGROWING\nTHE MOST?",
+          "WHAT IS\nHAPPENED TO\nTHE PURPOSE\nOF FALLER?",
+          "WHY CAN'T\nYOU KNOW THE\nSCHOOL SONG",
+          "WHAT HAPPENS\nWHEN THEY\nEXIST?",
+          "HOW IS\nFARNING\nCRAZY WELL\nHATE?"
+        ],
+        "r/DADJOK": [
+          "I WENT TO\nSOMETHING\nHURT OF THE\nSUNDAY",
+          "WHAT DO YOU\nCALL THE\nCLOSE HISTORY\nIN A SEX?",
+          "I REALLY\nNEED A\nMIANCE HISTORY\nSLEEP",
+          "THE CRAZY\nTINY HAS THE\nBEST \"DAD\nJOKE\"?",
+          "I WAS A LOOK\nON A PET\nJOKE ABOUT\nSKIPPING"
+        ]
+      }
+    },
+    "teacher_v4_512_ens": {
+      "exp_id": "Oracle v4 (V=512)",
+      "name": "2x 9.1M Causal Transformer Ensemble (V=512)",
+      "description": "2-seed ensemble of L=5 d=384 6-head Causal Transformers on 223.7K v4 corpus + pruned-BPE Viterbi V=512",
+      "train_examples": 223700,
+      "vocab_size": 512,
+      "params": 18188544,
+      "val_bpc_pytorch": 1.3219,
+      "val_v2_bpc_pytorch": 1.3773,
+      "test_bpc_pytorch": 1.3939,
+      "test_ppl_pytorch": 7.642,
+      "train_seconds": 1228.0
+    },
+    "v36b_v512": {
+      "exp_id": "v3.6b",
+      "name": "v3.6b Zero-ASM Free-ROM (V=512, n_ffn=2)",
+      "description": "Zero-ASM free-ROM drop-in on VSSM v3: V=512 pruned-BPE Viterbi (57,916B <= 59,392B, 0B extra WRAM) + full v3.5 QAT/KD recipe",
+      "train_examples": 223700,
+      "vocab_size": 512,
+      "tok_bytes": 8,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 2,
+      "int4_emb": true,
+      "int4_lm_head": true,
+      "params": 141024,
+      "weights_bytes": 57916,
+      "crc16": "0x4595",
+      "wram_bytes": 469,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 1.7586,
+      "val_v2_bpc_pytorch": 1.8088,
+      "test_bpc_pytorch": 1.8375,
+      "test_bpc_int_exact": 1.838,
+      "test_ppl_pytorch": 14.598,
+      "test_ppl_int_exact": 14.61,
+      "known_word_rate_bal": 0.9486,
+      "known_word_rate_calm": 0.9606,
+      "valid_vmu_format_rate_bal": 0.82,
+      "valid_vmu_format_rate_calm": 0.9,
+      "novel_rate_bal": 0.98,
+      "unique_rate_bal": 1.0,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 1176.2,
+      "emb_lut_i8": [
+        -127,
+        -97,
+        -74,
+        -58,
+        -46,
+        -28,
+        -14,
+        -7,
+        6,
+        18,
+        25,
+        42,
+        54,
+        76,
+        94,
+        127
+      ],
+      "samples_4_bal": {
+        "r/ASKRED": "WHAT'S YOUR / FAVORITE / SNACKB / STORY?",
+        "r/AITA": "AITA FOR / BEING MAD AT / MY DAD?",
+        "r/ELI5": "WHAT IS THE / FARM / FOUND / SURVING?",
+        "r/DADJOK": "I GOT A / BAD OF THE / SHOES"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT IS YOUR / FAVORITE / SURVIVE / STORY?",
+        "r/AITA": "AITA FOR / WANTING TO / SLEEP WITH / MY FRIENDS?",
+        "r/ELI5": "HOW DOES / STRIBTING WORK?",
+        "r/DADJOK": "I GOT A / TRUCK WITH / MY DAD"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "WHAT IS YOUR\nFAVORITE\nSNOWL ON\nREDDIT?",
+          "WHAT DO YOU\nDO TO BE\nTO BE\nSNOW?",
+          "WHAT IS THE\nBEST SCARE OF\nYOU DON'T\nHAVE YOU?",
+          "WHAT DO YOU\nWANT TO HAVE\nYOU SICK?",
+          "WHAT IS YOUR\nFAVORITE\nPHOTOS\nPOPULAR?"
+        ],
+        "r/AITA": [
+          "AITA FOR\nTELLING MY\nFRIEND TO EAT\nA FRIEND",
+          "AITA FOR\nBEING MAD AT\nMY DAD?",
+          "AITA FOR\nWANTING TO\nSLEEP WITH\nMY BF?",
+          "AITA FOR\nSHOWING UP\nWITH MY\nROOM?",
+          "AITA FOR\nSNAPPING\nSOMEONE ON\nMY SON"
+        ],
+        "r/ELI5": [
+          "WHY CAN'T WE\nRECENTLY\nFOR A\nBLOOD TV?",
+          "HOW ARE\nINSULTED\nBAD FOR\nSUNTIP?",
+          "HOW DOES\nPHOTOMBER\nWORK?",
+          "HOW IS THE\nFEAR OF\nSURGERED THE\nFAVOURITE\nBLOOD?",
+          "HOW DOES\nMENCHING\nWORK?"
+        ],
+        "r/DADJOK": [
+          "I GOT A\nBAD OF THE\nSHOES",
+          "I JUST GOT A\nCANDY TODAY",
+          "I ASKED MY\nDADS ME!",
+          "WHY DID THE\nSIGNIER BY\nA DARK",
+          "I GOT A\nTALKING\nWITH MY DAD\nJOKE"
+        ]
+      }
+    },
+    "v40_final": {
+      "exp_id": "v4.0",
+      "name": "v4.0 ALL-INT4 Weight-Tied SSM + Pre-Norm + SiLU4 + Conv + Diag + Pos (Shipped)",
+      "description": "VSSM v4.0 (L=3, D=64, D_ff=48, n_ffn=2, V=448 pruned-BPE Viterbi, 59,339 B <= $1800, 491 B peak WRAM, 0 B VTRBF): weight-tied INT4 Emb+LM w/ per-row lm_head scale_u8, ALL-INT4 MinGRU & FFN (|x|>>1), scale-folded L1 Pre-Norm, SiLU-4x ACT_LUT, k=3 Flash-fetched Layer-0 Conv, diagonal state feedback (u_z*h, u_h*h), CUR_COL/CUR_ROW pos emb, decode_cfg=0x03 (4x12 wrap guard + 4-tok rep penalty), Top-24 KD from 2x9.1M ensemble + EMA + discrete integer polish",
+      "train_examples": 223700,
+      "vocab_size": 448,
+      "tok_bytes": 8,
+      "n_layers": 3,
+      "d_model": 64,
+      "d_ff": 48,
+      "n_ffn": 2,
+      "flags": "0xFF",
+      "flags2": "0x36",
+      "decode_cfg": "0x03",
+      "int4_emb": true,
+      "int4_lm_head": true,
+      "tied_emb_lm": true,
+      "params": 105632,
+      "weights_bytes": 59339,
+      "crc16": "0x6D1B",
+      "wram_bytes": 491,
+      "state_bytes": 192,
+      "val_bpc_pytorch": 1.673,
+      "val_v2_bpc_pytorch": 1.7303,
+      "test_bpc_pytorch": 1.7441,
+      "test_bpc_int_exact": 1.746,
+      "test_ppl_pytorch": 12.036,
+      "test_ppl_int_exact": 12.069,
+      "per_subreddit_int_bpc": {
+        "AITA": 1.2719,
+        "ASKRED": 1.7372,
+        "DADJOK": 2.0035,
+        "ELI5": 2.0115
+      },
+      "known_word_rate_bal": 0.9778,
+      "known_word_rate_calm": 0.9961,
+      "valid_vmu_format_rate_bal": 1.0,
+      "valid_vmu_format_rate_calm": 1.0,
+      "novel_rate_bal": 0.98,
+      "unique_rate_bal": 1.0,
+      "aita_cond_bal": 1.0,
+      "ask_eli5_q_bal": 1.0,
+      "train_seconds": 2627.6,
+      "emb_lut_i8": [
+        -4,
+        14,
+        31,
+        50,
+        69,
+        90,
+        127,
+        127,
+        -4,
+        -23,
+        -41,
+        -58,
+        -77,
+        -96,
+        -127,
+        -127
+      ],
+      "samples_4_bal": {
+        "r/ASKRED": "HOW DO YOU / MAKE YOUR / HOT SLEEP?",
+        "r/AITA": "AITA FOR / SWITCHING ON / MY DAD'S / BIRTHDAY",
+        "r/ELI5": "WHY DOES / SLEEP BRAIN / WORK?",
+        "r/DADJOK": "WHAT DO YOU / CALL A CLOWN / OF A SKIN?"
+      },
+      "samples_4_calm": {
+        "r/ASKRED": "WHAT IS YOUR / FAVORITE / SONG STORY?",
+        "r/AITA": "AITA FOR / REFUSING TO / SELL MY DAD / TO BE SICK?",
+        "r/ELI5": "WHY IS / SPECIAL / SOUND / SO MUCH?",
+        "r/DADJOK": "WHAT DO YOU / CALL A BAD / WITH A BAD / WITH MY DAD"
+      },
+      "samples_20_bal": {
+        "r/ASKRED": [
+          "WHAT IS YOUR\nFAVORITE\nSONG OF YOUR\nLIFE?",
+          "WHAT DO YOU\nTHINK ABOUT\nYOUR CAR?",
+          "WHAT IS THE\nBEST SONG OF\nREDDIT?",
+          "WHAT WOULD\nYOU DO WITH\nMY MOTHER?",
+          "WHAT IS YOUR\nFAVORITE\n\"PUN\"?"
+        ],
+        "r/AITA": [
+          "AITA FOR\nCALLING MY\nSISTER\nSTUDENTS?",
+          "AITA FOR\nSWITCHING ON\nMY DAD'S\nBIRTHDAY",
+          "AITA FOR\nREFUSING TO\nSLEEP WITH\nMY BROTHER?",
+          "AITA FOR\nBEING MAD\nON MY GF ON\nMY SIL",
+          "AITA FOR\nWANTING TO\nSELL MY SON\nSLEEP?"
+        ],
+        "r/ELI5": [
+          "WHY IS\nSOLAR AND\nDAMPLE?",
+          "WHAT IS\n\"CHEESE BAD\"\nTO SHOWER\nAND WHY?",
+          "WHY IS\nFREE SO MANY\nBAD HUMANS?",
+          "WHAT HAPPENS\nWHEN I BE\nSNOWDS?",
+          "HOW DID\nCHARITY GET\nA SUN?"
+        ],
+        "r/DADJOK": [
+          "WHAT DO YOU\nCALL A CLOWN\nOF A SKIN?",
+          "I WENT TO\nTHE COW ON\nA PIECE",
+          "WHAT DO YOU\nCALL A\nTATTOO TO\nMICROWAVE?",
+          "A SON: IS\nSTOPPING\nINSULTED BY\nSTRONGOID",
+          "WHAT DO YOU\nCALL A BAD\nAND CHANGE\nWITH MY MIL"
+        ]
+      }
     }
   }
 }

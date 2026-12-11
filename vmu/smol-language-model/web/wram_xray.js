@@ -1,5 +1,5 @@
 /**
- * Live 512-Byte RAM X-Ray Inspector & Next-Token Monitor.
+ * Live 512-Byte RAM X-Ray Inspector & Next-Token Monitor (VSSM v4.0).
  *
  * Renders two 16×16 live heatmaps for LC8670 WRAM Bank 0 and Bank 1,
  * lets you hover or tap any byte to inspect its symbol and value,
@@ -11,11 +11,10 @@ import { toSigned8 } from './lc8670.js';
 export const WRAM_REGIONS = {
   state:  { id: 'state',  label: 'Hidden state h[0..2]', size: '192 B', color: '#E85D22', bg: '#FCE6DC', darkColor: '#FF6A2B', darkBg: '#2A1814' },
   act:    { id: 'act',    label: 'Activation x[64]',     size: '64 B',  color: '#2B6CB0', bg: '#DCEAF8', darkColor: '#3B82F6', darkBg: '#132036' },
-  ffn:    { id: 'ffn',    label: 'FFN scratch tmp',      size: '48 B',  color: '#0D9488', bg: '#D6F3EF', darkColor: '#14B8A6', darkBg: '#112829' },
+  ffn:    { id: 'ffn',    label: 'SiLU4 FFN scratch',    size: '48 B',  color: '#0D9488', bg: '#D6F3EF', darkColor: '#14B8A6', darkBg: '#112829' },
   topk:   { id: 'topk',   label: 'Top-12 table',         size: '36 B',  color: '#B45309', bg: '#FBECC8', darkColor: '#F59E0B', darkBg: '#292112' },
   stack:  { id: 'stack',  label: 'Hardware stack',       size: '32 B',  color: '#7C3AED', bg: '#ECE4FC', darkColor: '#A855F7', darkBg: '#1F1733' },
-  ctrl:   { id: 'ctrl',   label: 'Control / UI / Dot',   size: '122 B', color: '#475569', bg: '#E5E7EB', darkColor: '#64748B', darkBg: '#1A212E' },
-  spare:  { id: 'spare',  label: 'Free headroom',        size: '18 B',  color: '#94A3B8', bg: '#F3F2EE', darkColor: '#475569', darkBg: '#151B26' },
+  ctrl:   { id: 'ctrl',   label: 'Control / Hist / Pack', size: '140 B', color: '#475569', bg: '#E5E7EB', darkColor: '#64748B', darkBg: '#1A212E' },
 };
 
 const BANK0_SYMBOLS = {
@@ -29,16 +28,27 @@ const BANK0_SYMBOLS = {
   0x58: 'TOP_SUM', 0x59: 'TOP_THRESH', 0x5A: 'CAND_TOK', 0x5B: 'CAND_LOG',
   0x5C: 'RNG_L (LFSR)', 0x5D: 'RNG_H (LFSR)', 0x5E: 'SEED_L', 0x5F: 'SEED_H',
   0x60: 'TEMP_MUL', 0x61: 'SUB_IDX', 0x62: 'CUR_TOK (lo)', 0x63: 'GEN_STEP',
-  0x64: 'CHAR_COUNT', 0x65: 'CUR_COL', 0x66: 'CUR_ROW', 0x67: 'PREV_P3',
-  0x68: 'ROM_STATUS', 0x69: 'BUZZ_PITCH', 0x74: 'KARMA_VAL', 0x7E: 'UPV_FLASH', 0x7F: 'CFG_VER',
-  0xA0: 'CFG_V_H (vocab hi)', 0xA1: 'CFG_NFFN (2 tiles)', 0xA2: 'CFG_FLAGS', 0xA3: 'FFN_IDX (0..1)',
+  0x64: 'CHAR_COUNT', 0x65: 'CUR_COL (0..12)', 0x66: 'CUR_ROW (0..4)', 0x67: 'PREV_P3',
+  0x68: 'ROM_STATUS', 0x69: 'BUZZ_PITCH', 0x74: 'KARMA_VAL', 0x7E: 'UPV_FLASH', 0x7F: 'CFG_VER (v4)',
+  0xA0: 'CFG_V_H (vocab hi)', 0xA1: 'CFG_NFFN (2 tiles)', 0xA2: 'CFG_FLAGS (0xFF)', 0xA3: 'FFN_IDX (0..1)',
   0xA4: 'CUR_TOK_H', 0xA5: 'CAND_TOK_H', 0xA6: 'ROW_IDX_H', 0xA7: 'CFG_D2 (D/2=32)',
+  0xB4: 'CFG_FLAGS2 (0x36)', 0xB5: 'CFG_DECODE (0x03)',
+  0xB6: 'PTR_EXT_L (conv/pos)', 0xB7: 'PTR_EXT_H (conv/pos)',
+  0xB8: 'NORM_G (L1 Pre-Norm)', 0xB9: 'HIST_LEN (0..4)',
+  0xBA: 'HIST_HI (tok hi bits)', 0xBB: 'HIST_L0 (tok t)',
+  0xBC: 'HIST_L1 (tok t-1)', 0xBD: 'HIST_L2 (tok t-2)',
+  0xBE: 'HIST_L3 (tok t-3)', 0xBF: 'CFG_DFF2 (D_ff/2=24)',
 };
 
 const BANK1_SYMBOLS = {
-  0x00: 'B1_R0 (vec walk)', 0x01: 'B1_R1 (helper)', 0x02: 'B1_R2 (unused)', 0x03: 'B1_R3 (unused)',
-  0x04: 'DOT_ACC_L', 0x05: 'DOT_ACC_H', 0x06: 'DOT_IDX', 0x07: 'DOT_K4',
-  0x08: 'DOT_TRITS', 0x09: 'DOT_VAL',
+  0x00: 'B1_R0 (vec walk)', 0x01: 'B1_R1 (SM_LSB / helper)',
+  0x02: 'DOT_ACC_L (INT4 acc lo)', 0x03: 'DOT_ACC_H (INT4 acc hi)',
+  0x04: 'DOT_IDX (byte idx)', 0x05: 'DOT_K4 (row bytes K/2)',
+  0x06: 'DOT_TRITS (2×INT4 byte)', 0x07: 'DOT_VAL (sign/pack tmp)',
+  0x08: 'SM_LSB0 (pack LSBs 0..7)', 0x09: 'SM_LSB1 (pack LSBs 8..15)',
+  0x0A: 'SM_LSB2 (pack LSBs 16..23)', 0x0B: 'SM_LSB3 (pack LSBs 24..31)',
+  0x0C: 'SM_LSB4 (pack LSBs 32..39)', 0x0D: 'SM_LSB5 (pack LSBs 40..47)',
+  0x0E: 'SM_LSB6 (pack LSBs 48..55)', 0x0F: 'SM_LSB7 (pack LSBs 56..63)',
 };
 
 export function classifyWramByte(bank, addr) {
@@ -47,7 +57,7 @@ export function classifyWramByte(bank, addr) {
       return { region: WRAM_REGIONS.state, symbol: `h[2][${addr - 0xC0}]`, signedVec: true };
     }
     if (addr >= 0xB4 && addr <= 0xBF) {
-      return { region: WRAM_REGIONS.spare, symbol: 'Free Bank 0 byte', signedVec: false };
+      return { region: WRAM_REGIONS.ctrl, symbol: BANK0_SYMBOLS[addr] || 'v4 Config / History', signedVec: false };
     }
     if (addr >= 0xA8 && addr <= 0xB3) {
       return { region: WRAM_REGIONS.topk, symbol: `TOP_TOK_H[${addr - 0xA8}]`, signedVec: false };
@@ -64,13 +74,13 @@ export function classifyWramByte(bank, addr) {
     const sym = BANK0_SYMBOLS[addr] || (
       addr >= 0x10 && addr <= 0x27 ? 'ROM Matrix Pointer' :
       addr >= 0x28 && addr <= 0x3F ? 'MinGRU / Matvec Engine' :
-      addr >= 0x76 && addr <= 0x7B ? 'Bank-0 Dot Engine (h[2])' :
+      addr >= 0x76 && addr <= 0x7B ? 'Bank-0 INT4 Dot (h[2])' :
       'System / LCD / UI Var'
     );
     return { region: WRAM_REGIONS.ctrl, symbol: sym, signedVec: false };
   }
 
-  // Bank 1
+  // Bank 1 (all 256 B active in VSSM v4.0: $00..$0F dot + SM_LSB0..7, $10..$FF vectors)
   if (addr >= 0x10 && addr <= 0x4F) {
     return { region: WRAM_REGIONS.state, symbol: `h[0][${addr - 0x10}]`, signedVec: true };
   }
@@ -81,12 +91,9 @@ export function classifyWramByte(bank, addr) {
     return { region: WRAM_REGIONS.act, symbol: `x[${addr - 0x90}]`, signedVec: true };
   }
   if (addr >= 0xD0) {
-    return { region: WRAM_REGIONS.ffn, symbol: `tmp[${addr - 0xD0}] (ReLU FFN)`, signedVec: true };
+    return { region: WRAM_REGIONS.ffn, symbol: `tmp[${addr - 0xD0}] (SiLU4 FFN)`, signedVec: true };
   }
-  if (addr >= 0x0A && addr <= 0x0F) {
-    return { region: WRAM_REGIONS.spare, symbol: 'Free Bank 1 byte', signedVec: false };
-  }
-  return { region: WRAM_REGIONS.ctrl, symbol: BANK1_SYMBOLS[addr] || 'Dot Register', signedVec: false };
+  return { region: WRAM_REGIONS.ctrl, symbol: BANK1_SYMBOLS[addr] || 'INT4 Dot / Pack', signedVec: false };
 }
 
 function hex2(n) {
@@ -240,8 +247,6 @@ export class WramXrayView {
         const mag = Math.min(1, Math.abs(toSigned8(val)) / 108);
         const t = Math.min(1, 0.14 + mag * 0.8);
         fill = mixRgb(baseRgb, accentRgb, t);
-      } else if (m.region.id === 'spare') {
-        fill = isDark ? m.region.darkBg : m.region.bg;
       } else {
         const isUsed = touched[idx] !== 0;
         const t = isUsed ? (val !== 0 ? 0.38 : 0.18) : 0.05;
@@ -286,7 +291,7 @@ export class WramXrayView {
       const rr = emu.ramUsageReport();
       this.inspectEl.innerHTML =
         `<span class="xray-hint">Hover or tap any byte to inspect its address and value</span>` +
-        `<span class="xray-pill">B0: ${rr.bank0Touched}/256 B &middot; B1: ${rr.bank1Touched}/256 B</span>`;
+        `<span class="xray-pill">B0: ${rr.bank0Touched}/256 B &middot; B1: ${rr.bank1Touched}/256 B &middot; SP: ${rr.stackDepthBytes} B</span>`;
       return;
     }
     const { bank, addr } = activeCell;
@@ -313,11 +318,16 @@ export class WramXrayView {
       return;
     }
 
+    // Filter out v4.0 unfilled sentinel slots (logit === -128) and re-normalize weights
+    const valid = topk.entries.filter((e) => e.logit > -128);
+    const validSum = valid.reduce((acc, e) => acc + e.weight, 0);
+
     let html = '';
-    for (let i = 0; i < topk.entries.length; i++) {
-      const e = topk.entries[i];
-      const pct = (e.prob * 100).toFixed(1);
-      const barW = Math.max(1.5, Math.min(100, e.prob * 100));
+    for (let i = 0; i < valid.length; i++) {
+      const e = valid[i];
+      const prob = validSum > 0 ? e.weight / validSum : (i === 0 ? 1 : 0);
+      const pct = (prob * 100).toFixed(1);
+      const barW = Math.max(1.5, Math.min(100, prob * 100));
       const safeLabel = e.label
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')

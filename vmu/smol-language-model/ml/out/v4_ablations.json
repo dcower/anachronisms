@@ -1,0 +1,239 @@
+{
+  "a2_l3_v448_all_int4_f2_perrow": {
+    "exp_id": "a2_l3_v448_all_int4_f2_perrow",
+    "name": "VSSM v4 (a2_l3_v448_all_int4_f2_perrow)",
+    "description": "VSSM v4 candidate a2_l3_v448_all_int4_f2_perrow: L=3, V=448, n_ffn=2, flags=0xFF, flags2=0x36",
+    "train_examples": 223700,
+    "vocab_size": 448,
+    "tok_bytes": 8,
+    "n_layers": 3,
+    "d_model": 64,
+    "d_ff": 48,
+    "n_ffn": 2,
+    "flags": "0xFF",
+    "flags2": "0x36",
+    "int4_emb": true,
+    "int4_lm_head": true,
+    "tied_emb_lm": true,
+    "params": 105632,
+    "weights_bytes": 59339,
+    "crc16": "0x5015",
+    "wram_bytes": 480,
+    "state_bytes": 192,
+    "val_bpc_pytorch": 1.6761,
+    "val_v2_bpc_pytorch": 1.7323,
+    "test_bpc_pytorch": 1.7489,
+    "test_bpc_int_exact": 1.7517,
+    "test_ppl_pytorch": 12.118,
+    "test_ppl_int_exact": 12.167,
+    "known_word_rate_bal": 0.9806,
+    "known_word_rate_calm": 0.9921,
+    "valid_vmu_format_rate_bal": 0.95,
+    "valid_vmu_format_rate_calm": 0.98,
+    "novel_rate_bal": 0.97,
+    "unique_rate_bal": 1.0,
+    "aita_cond_bal": 1.0,
+    "ask_eli5_q_bal": 1.0,
+    "train_seconds": 2627.6,
+    "samples_4_bal": {
+      "r/ASKRED": "HOW DO YOU / DEAL WITH / MY PARENTS / WORK?",
+      "r/AITA": "AITA FOR / TELLING MY / FRIEND TO / BE SETTLED?",
+      "r/ELI5": "WHY DOES / SYSTEM / WORK?",
+      "r/DADJOK": "WHAT DO YOU / CALL AN IP / IN A BIRTHDAY / TAX?"
+    },
+    "samples_4_calm": {
+      "r/ASKRED": "WHAT IS YOUR / FAVORITE / SONG TO BE / FUNNY?",
+      "r/AITA": "AITA FOR / ASKING MY / MOM TO GET / A BIRTHDAY",
+      "r/ELI5": "WHAT IS / MUSIC REALLY / AND WHY?",
+      "r/DADJOK": "I HAVE A / PIECE / RECENTLY"
+    },
+    "samples_20_bal": {
+      "r/ASKRED": [
+        "WHAT IS YOUR\nFAVORITE\nSONG OF YOUR\nLIFE?",
+        "WHAT ARE\nSOME OF\nREDDITORS\nYOU KNOW?",
+        "WHAT IS THE\nBEST SONG\nYOU'VE EVER\nBEEN YOUR\nPENS",
+        "WHAT ARE YOU\nGOOD SONGS\nABOUT THE\nBAD STUDY?",
+        "WHAT IS YOUR\nFAVORITE\nPENGUIN\nPURPOSE?"
+      ],
+      "r/AITA": [
+        "AITA FOR\nBEING UPSET\nTO MY BF'S\nPARENTS?",
+        "AITA FOR\nTELLING MY\nFRIEND TO\nBE SETTLED?",
+        "AITA FOR\nASKING MY\nMOM TO SEE\nMY BOYFRIEND",
+        "AITA FOR\nREFUSING TO\nPAY TO PARK\nWITH MY MOM?",
+        "AITA FOR\nWANTING TO\nGO TO THE\nFATHER?"
+      ],
+      "r/ELI5": [
+        "WHY DO WE\nGET SUPPORT\nOTHER\nEYES?",
+        "HOW IS\nELECTRONICS\nAND WHITE?",
+        "WHAT ARE\nMINDS OF\nELECTRICITY\nSLEEP?",
+        "HOW ARE\nSTRINGLY\nSPECIALS\nIMPORTANT?",
+        "WHAT IS\nCUSTOMER\nSOUND SO\nEXPENSIVE?"
+      ],
+      "r/DADJOK": [
+        "WHAT DO YOU\nCALL AN IP\nIN A BIRTHDAY\nTAX?",
+        "I WENT TO\nTHE MOON\nCORN OF THE\nPIECE.",
+        "I REALLY\nNEEDED HALF\nFOR MY NEW\nRELIGIOUS",
+        "HOW DO YOU\nGET A POP\nREVENGE",
+        "I HAVE A\nCORN WITH MY\nMILK"
+      ]
+    }
+  },
+  "a6_l4_v448_all_int4_f1": {
+    "exp_id": "a6_l4_v448_all_int4_f1",
+    "name": "VSSM v4 (a6_l4_v448_all_int4_f1)",
+    "description": "VSSM v4 candidate a6_l4_v448_all_int4_f1: L=4, V=448, n_ffn=1, flags=0xFF, flags2=0x36",
+    "train_examples": 223700,
+    "vocab_size": 448,
+    "tok_bytes": 8,
+    "n_layers": 4,
+    "d_model": 64,
+    "d_ff": 48,
+    "n_ffn": 1,
+    "flags": "0xFF",
+    "flags2": "0x36",
+    "int4_emb": true,
+    "int4_lm_head": true,
+    "tied_emb_lm": true,
+    "params": 105728,
+    "weights_bytes": 59433,
+    "crc16": "0x8630",
+    "wram_bytes": 500,
+    "state_bytes": 256,
+    "val_bpc_pytorch": 1.6801,
+    "val_v2_bpc_pytorch": 1.728,
+    "test_bpc_pytorch": 1.7463,
+    "test_bpc_int_exact": 1.7503,
+    "test_ppl_pytorch": 12.074,
+    "test_ppl_int_exact": 12.143,
+    "known_word_rate_bal": 0.9809,
+    "known_word_rate_calm": 0.9873,
+    "valid_vmu_format_rate_bal": 0.91,
+    "valid_vmu_format_rate_calm": 0.98,
+    "novel_rate_bal": 0.99,
+    "unique_rate_bal": 1.0,
+    "aita_cond_bal": 1.0,
+    "ask_eli5_q_bal": 1.0,
+    "train_seconds": 1125.7,
+    "samples_4_bal": {
+      "r/ASKRED": "REDDIT, WHAT / IS YOUR / FAVORITE / MUSIC SONG?",
+      "r/AITA": "AITA FOR / SPEAKING AT / MY MOM FOR / MY BF ON?",
+      "r/ELI5": "WHY DO / PEOPLE HAVE / TO FIX THE / SUN?",
+      "r/DADJOK": "WHAT DO YOU / CALL A CY / WITH THE / HOUSE?"
+    },
+    "samples_4_calm": {
+      "r/ASKRED": "WHAT IS YOUR / FAVORITE / SONG ABOUT / YOUR LIFE?",
+      "r/AITA": "AITA FOR / WANTING TO / PAY FOR MY / FRIENDS?",
+      "r/ELI5": "WHAT HAPPENS / TO THE / MOON?",
+      "r/DADJOK": "I THINK THE / BUTCHER / WALKS INTO A / BAR"
+    },
+    "samples_20_bal": {
+      "r/ASKRED": [
+        "WHAT IS YOUR\nFAVORITE\nSONG TO THE\nOTHER?",
+        "WHAT DO YOU\nTHINK ABOUT\nYOUR SONG?",
+        "WHAT IS THE\nBEST \"PRIEST\nTHING YOU'VE\nEVER HATE",
+        "WHAT ARE\nYOUR BEST\nPEOPLE BEAR\nFOR YOU?",
+        "WHAT IS YOUR\nFAVORITE\nFAT BAR?"
+      ],
+      "r/AITA": [
+        "AITA FOR\nTELLING MY\nFRIEND TO\nSTOP FOR?",
+        "AITA FOR\nSPEAKING AT\nMY MOM FOR\nMY BF ON?",
+        "AITA FOR\nBEING UPSET\nFROM MY\nHUSBAND?",
+        "AITA FOR\nWANTING TO\nGO TO MY SON?",
+        "AITA FOR\nWANTING TO\nGET A JOB?"
+      ],
+      "r/ELI5": [
+        "WHY IS\nSNOW TO GET\nUP?",
+        "HOW ARE\nEGGS ON\nTIRED?",
+        "WHY CAN'T I\nGET A BAR\nTO SLEEP?",
+        "HOW DID\nSTRANGER GET\nA BAR FARTS\nIN BABY?",
+        "WHAT HAPPENS\nTO HIS PIAN\nOCCUR IN THE\nSUN?"
+      ],
+      "r/DADJOK": [
+        "WHAT DO YOU\nCALL A CY\nWITH THE\nHOUSE?",
+        "I WENT TO\nMY PARENTS\nAND A DARK\nCROSS",
+        "WHAT DO YOU\nCALL A\nTESTAGE OF A\nPRIEST?",
+        "A SCHOOL\nMADE OF MY\nDAD",
+        "WHAT DO YOU\nCALL AN\nINTERNET\nSCHOOL"
+      ]
+    }
+  },
+  "a7_l4_v448_i4mg_ternf2": {
+    "exp_id": "a7_l4_v448_i4mg_ternf2",
+    "name": "VSSM v4 (a7_l4_v448_i4mg_ternf2)",
+    "description": "VSSM v4 candidate a7_l4_v448_i4mg_ternf2: L=4, V=448, n_ffn=2, flags=0xCF, flags2=0x36",
+    "train_examples": 223700,
+    "vocab_size": 448,
+    "tok_bytes": 8,
+    "n_layers": 4,
+    "d_model": 64,
+    "d_ff": 48,
+    "n_ffn": 2,
+    "flags": "0xCF",
+    "flags2": "0x36",
+    "int4_emb": true,
+    "int4_lm_head": true,
+    "tied_emb_lm": true,
+    "params": 130752,
+    "weights_bytes": 59897,
+    "crc16": "0x7E6A",
+    "wram_bytes": 500,
+    "state_bytes": 256,
+    "val_bpc_pytorch": 1.7153,
+    "val_v2_bpc_pytorch": 1.77,
+    "test_bpc_pytorch": 1.7854,
+    "test_bpc_int_exact": 1.7913,
+    "test_ppl_pytorch": 12.766,
+    "test_ppl_int_exact": 12.874,
+    "known_word_rate_bal": 0.9764,
+    "known_word_rate_calm": 0.983,
+    "valid_vmu_format_rate_bal": 0.89,
+    "valid_vmu_format_rate_calm": 0.93,
+    "novel_rate_bal": 0.99,
+    "unique_rate_bal": 0.99,
+    "aita_cond_bal": 1.0,
+    "ask_eli5_q_bal": 1.0,
+    "train_seconds": 1228.4,
+    "samples_4_bal": {
+      "r/ASKRED": "HOW DO YOU / MAKE A / BRAIN BIG / SONG?",
+      "r/AITA": "AITA FOR / REFUSING TO / GO TO THE / PARENTS?",
+      "r/ELI5": "WHY DOES / HUMANS HAVE / SPECIAL / SLEEP?",
+      "r/DADJOK": "WHAT DO YOU / CALL THE / BIRTHDAY / POPULAR?"
+    },
+    "samples_4_calm": {
+      "r/ASKRED": "WHAT IS YOUR / FAVORITE / SONG TO BE / SITUATION?",
+      "r/AITA": "AITA FOR / WANTING TO / GET MY MOM / TO MY MOM?",
+      "r/ELI5": "WHAT HAPPENS / TO THE SHOW / TO THE SON / AND WHY?",
+      "r/DADJOK": "WHAT DO YOU / CALL AN / AIRPORTAIN / SLEEP?"
+    },
+    "samples_20_bal": {
+      "r/ASKRED": [
+        "WHAT IS YOUR\nFAVORITE\nSONG FOR\nHISTORY?",
+        "WHAT ARE\nYOUR BEST\nBIGGEST\nFREEZING?",
+        "WHAT IS THE\nBEST THING\nYOU'VE EVER\nREALLY?",
+        "WHAT ARE YOU\nSONG FOR\nYOU EVER\nREAD?",
+        "WHAT IS YOUR\nFAVORITE\nFAVOURITE\nFAIL?"
+      ],
+      "r/AITA": [
+        "AITA FOR\nTELLING MY\nFRIEND ABOUT\nTHE BIRD?",
+        "AITA FOR\nREFUSING TO\nGO TO THE\nPARENTS?",
+        "AITA FOR NOT\nWANTING TO\nSEND MY\nBROTHER",
+        "AITA FOR\nWANTING TO\nSTOP YOUR\nWOODEN?",
+        "AITA FOR\nWANTING TO\nSLEEP WITH\nMY MOM?"
+      ],
+      "r/ELI5": [
+        "WHAT HAPPENS\nWHEN YOU\nSTUFF\nSTEAK?",
+        "HOW ARE\nSYSTEMS SO\nSONG FOR\nAWSAVING?",
+        "WHAT ARE THE\nSONG SHOW\nSONG FOR\nSLEEP?",
+        "HOW DID\nSKY BODY\nSLEEP WITH\nTHE HOLIDAY?",
+        "WHAT HAPPENS\nTO BE\nFUNNY?"
+      ],
+      "r/DADJOK": [
+        "WHAT DO YOU\nCALL THE\nBIRTHDAY\nPOPULAR?",
+        "I HAD A\nCENTER\nFISH THAT\nWOULD YOU\nCHEE",
+        "WHAT DO YOU\nCALL A DOG\nWITHOUT FOR\nTHE HOUSE",
+        "I'M REALLY\nGOING FOR\nCORRECTION.",
+        "WHAT DO YOU\nCALL AN\nINJURY\nBIRTHDAY?"
+      ]
+    }
+  }
+}

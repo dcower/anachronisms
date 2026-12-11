@@ -1,9 +1,11 @@
-"""End-to-end tests for `r/VMU` VSSM v3 (plus backward compatibility with v2):
+"""End-to-end tests for `r/VMU` VSSM v4.0:
 - Boot splash screen (ROM_STATUS == 0)
 - All P3 controls: A, B (subreddits 0..4), Up (Upvote! karma+1 + 2-tone chirp),
   Down (temp cycle), Left/Right (seed -1/+1), MODE (return to splash)
-- Multi-config bit-exact tests: VSSM v3 (V=512, V=448, V=384, n_ffn=2/3, INT4 emb/lm_head)
-  + VSSM v2 (V=255, n_ffn=1, INT8 emb, ternary lm_head)
+- Multi-config bit-exact tests:
+  - VSSM v4 ALL-INT4 raw (V=448, n_ffn=2, flags=0xFF, flags2=0x36, decode_cfg=0x00)
+  - VSSM v4 ALL-INT4 + decode_cfg=0x03 (4x12 wrap guard + 4-tok BPE rep pen=24)
+  - VSSM v4 ALL-INT4 V=512 scalar lm + custom rep_pen=96 (decode_cfg=0x63)
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from build_rom import build_vms
 from verify_bitexact import (
     SUB_START_TOKS,
     RefSSM,
-    make_synthetic_v3_weights,
+    make_synthetic_v4_weights,
     read_full_h,
     verify_model,
 )
@@ -32,11 +34,16 @@ from vmu_emu import (
 ROM_DIR = Path(__file__).resolve().parent
 
 
-def test_rvmu_v3_interactive_controls():
-    w_path = ROM_DIR / "build" / "smoke_v3_ctrl_weights.bin"
-    vms_path = ROM_DIR / "build" / "smoke_v3_ctrl.vms"
+def test_rvmu_v4_interactive_controls():
+    w_path = ROM_DIR / "build" / "smoke_v4_ctrl_weights.bin"
+    vms_path = ROM_DIR / "build" / "smoke_v4_ctrl.vms"
     w_path.parent.mkdir(exist_ok=True)
-    w_path.write_bytes(make_synthetic_v3_weights(L=3, D=64, D_ff=48, n_ffn=2, V=384, tok_bytes=6, top_k=12))
+    w_path.write_bytes(
+        make_synthetic_v4_weights(
+            L=3, D=64, D_ff=48, n_ffn=2, V=448, tok_bytes=8, top_k=12,
+            flags=0xFF, flags2=0x36, decode_cfg=0x03,
+        )
+    )
     build_vms(w_path, vms_path)
     rom = vms_path.read_bytes()
     ref = RefSSM(w_path.read_bytes())
@@ -47,7 +54,7 @@ def test_rvmu_v3_interactive_controls():
 
     def press_and_verify_post(btn: int, exp_seed: int, exp_temp: int, exp_sub: int):
         emu.set_buttons(btn)
-        assert emu.run(200_000_000) == 2
+        assert emu.run(300_000_000) == 2
         emu.set_buttons(0)
         emu.run(500)
         assert emu.read_ram(0, 0x68) == 2
@@ -60,6 +67,9 @@ def test_rvmu_v3_interactive_controls():
         ref_out = ref.generate(seed=exp_seed, temp_mul=exp_temp, start_tok=SUB_START_TOKS[exp_sub])
         assert read_full_h(emu, ref.L, ref.D) == ref_out["final_h"]
         assert emu.read_ram(0, 0x63) == len(ref_out["tokens"])
+        lines = ref_out["text"].split("\n")
+        assert len(lines) <= 4, f"Too many lines under decode_cfg=0x03: {lines!r}"
+        assert all(len(ln) <= 12 for ln in lines), f"Line > 12 chars: {lines!r}"
 
     press_and_verify_post(BTN_A, 0x1998, 2, 0)
     press_and_verify_post(BTN_A, 0x1999, 2, 0)
@@ -93,28 +103,28 @@ def test_rvmu_v3_interactive_controls():
     assert emu.run(500_000) == 2
     emu.set_buttons(0)
     assert emu.read_ram(0, 0x68) == 0
-    print("[PASS] All r/VMU v3 P3 controls (Splash, A, B subs, Up Upvote!, Down temp, L/R seed, MODE) verified bit-exact!")
+    print("[PASS] All r/VMU v4 P3 controls (Splash, A, B subs, Up Upvote!, Down temp, L/R seed, MODE) verified bit-exact!")
 
 
-def test_v3_and_v2_shapes():
+def test_v4_shapes():
     configs = [
-        # VSSM v3: V=512 (tok_bytes=6, n_ffn=2 -> 56.7 KB!)
-        dict(L=3, D=64, D_ff=48, n_ffn=2, V=512, tok_bytes=6, top_k=12, ver=3, flags=0x03),
-        # VSSM v3: V=384 (tok_bytes=8, n_ffn=3 -> 58.9 KB!)
-        dict(L=3, D=64, D_ff=48, n_ffn=3, V=384, tok_bytes=8, top_k=12, ver=3, flags=0x03),
-        # Backward compat VSSM v2: V=255 ternary
-        dict(L=3, D=64, D_ff=48, n_ffn=1, V=255, tok_bytes=6, top_k=12, ver=2, flags=0x00),
+        # Locked VSSM v4.0 ALL-INT4 f2 raw (decode_cfg=0x00)
+        dict(L=3, D=64, D_ff=48, n_ffn=2, V=448, tok_bytes=8, top_k=12, flags=0xFF, flags2=0x36, decode_cfg=0x00),
+        # Locked VSSM v4.0 ALL-INT4 f2 + decode_cfg=0x03 (4x12 wrap guard + 4-tok rep pen=24)
+        dict(L=3, D=64, D_ff=48, n_ffn=2, V=448, tok_bytes=8, top_k=12, flags=0xFF, flags2=0x36, decode_cfg=0x03),
+        # V=448 scalar lm + custom rep_pen=96 (decode_cfg=0x63)
+        dict(L=3, D=64, D_ff=48, n_ffn=2, V=448, tok_bytes=6, top_k=12, flags=0xFF, flags2=0x16, decode_cfg=0x63),
     ]
-    for cfg in configs:
-        tag = f"v{cfg['ver']}_V{cfg['V']}_f{cfg['n_ffn']}"
+    for idx, cfg in enumerate(configs):
+        tag = f"v4_cfg{idx}_V{cfg['V']}_dec{cfg['decode_cfg']:02x}"
         w = ROM_DIR / "build" / f"shape_{tag}.bin"
         v = ROM_DIR / "build" / f"shape_{tag}.vms"
-        w.write_bytes(make_synthetic_v3_weights(**cfg))
-        verify_model(w, v, [(0x1998, 2, 0), (0x0042, 0, 4)], screenshot_dir=None)
+        w.write_bytes(make_synthetic_v4_weights(**cfg))
+        verify_model(w, v, [(0x1998, 2, 0), (0x0042, 3, 4), (0x1999, 1, 1), (0xBEEF, 0, 3)], screenshot_dir=None)
         print(f"[PASS] Config {tag} bit-exact!")
 
 
 if __name__ == "__main__":
-    test_rvmu_v3_interactive_controls()
-    test_v3_and_v2_shapes()
-    print("ALL V3 CONTROL & SHAPE TESTS PASSED!")
+    test_rvmu_v4_interactive_controls()
+    test_v4_shapes()
+    print("ALL V4 CONTROL & SHAPE TESTS PASSED!")

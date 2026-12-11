@@ -24,104 +24,104 @@ import { initExperimentExplorer, renderArchitectureDiagram } from './charts.js';
 import { initVisualExplainer } from './explainer.js';
 import { createVmuCodeTour } from './code_tour.js';
 
-// Curated sample seeds that showcase each subreddit and temperature setting
+// Curated verified VSSM v4.0 sample seeds across all subreddits and temperatures
 const SAMPLE_SEEDS = [
   {
-    id: 'askred_sound',
+    id: 'askred_song',
     subIdx: 0,
     sub: 'r/ASKRED',
     seed: 0x295C,
     tempMul: 2,
     temp: 'BAL',
-    preview: 'REDDIT, WHAT / IS YOUR / FAVORITE / SOUND?',
+    preview: 'WHAT IS YOUR / FAVORITE / SONG OF YOUR / LIFE?',
   },
   {
-    id: 'aita_son',
+    id: 'aita_mom',
     subIdx: 1,
     sub: 'r/AITA',
-    seed: 0xA909,
-    tempMul: 2,
-    temp: 'BAL',
-    preview: 'AITA FOR / BEING UPSET / MY SON?',
-  },
-  {
-    id: 'eli5_romans',
-    subIdx: 2,
-    sub: 'r/ELI5',
-    seed: 0x010D,
+    seed: 0xCAFE,
     tempMul: 4,
     temp: 'CALM',
-    preview: 'HOW DID THE / ROMANS GET / MILKING / SOUNDING?',
+    preview: 'AITA FOR / BEING UPSET / AT MY MOM?',
   },
   {
-    id: 'dadjok_dream',
+    id: 'eli5_sleep',
+    subIdx: 2,
+    sub: 'r/ELI5',
+    seed: 0x1998,
+    tempMul: 2,
+    temp: 'BAL',
+    preview: 'WHY DOES / SLEEP BRAIN / WORK?',
+  },
+  {
+    id: 'dadjok_micro',
     subIdx: 3,
     sub: 'r/DADJOK',
     seed: 0x730D,
     tempMul: 2,
     temp: 'BAL',
-    preview: 'WHAT DO YOU / CALL A DOG / BEEN STREET / OF A DREAM?',
+    preview: 'WHAT DO YOU / CALL A / TATTOO TO / MICROWAVE?',
   },
   {
-    id: 'askred_1998',
+    id: 'askred_life',
     subIdx: 0,
     sub: 'r/ASKRED',
+    seed: 0xCAFE,
+    tempMul: 4,
+    temp: 'CALM',
+    preview: 'WHAT WOULD / YOU DO WITH / YOUR LIFE?',
+  },
+  {
+    id: 'aita_moon',
+    subIdx: 1,
+    sub: 'r/AITA',
     seed: 0x1998,
     tempMul: 2,
     temp: 'BAL',
-    preview: 'WHAT IS YOUR / FAVORITE / FREE BIGGEST / BIRTHDAY?',
+    preview: 'AITA FOR / BEING MAD TO / THE MOON?',
   },
   {
-    id: 'aita_greedy',
-    subIdx: 1,
-    sub: 'r/AITA',
-    seed: 0xACE1,
-    tempMul: 0,
-    temp: 'GRDY',
-    preview: "AITA FOR / BEING UPSET / MY FRIEND'S / PARTY?",
-  },
-  {
-    id: 'dadjok_told',
+    id: 'dadjok_plane',
     subIdx: 3,
     sub: 'r/DADJOK',
-    seed: 0xEEC9,
+    seed: 0x1998,
     tempMul: 2,
     temp: 'BAL',
-    preview: 'I WAS TOLD / MY DAD JOKES',
+    preview: 'MY DAD IS / FAST FROM AN / AIRPLANE',
   },
   {
-    id: 'any_dc01',
+    id: 'any_face',
     subIdx: 4,
     sub: 'r/ALL',
-    seed: 0xDC01,
-    tempMul: 2,
-    temp: 'BAL',
-    preview: 'AITA FOR / TELLING MY / SISTER OUT / OF MY MOM?',
+    seed: 0xFACE,
+    tempMul: 4,
+    temp: 'CALM',
+    preview: 'AITA FOR / SPEAKING UP / WITH MY / FRIEND',
   },
 ];
 
-// Speed profiles: LC8670 cycles executed per 60 Hz animation frame
+// Speed profiles: LC8670 cycles executed per 60 Hz animation frame (VSSM v4.0: ~3.79M cyc/tok)
 const SPEED_PROFILES = {
   '600khz': {
     label: '600 kHz',
     cyclesPerSec: 100_000,   // 600 kHz RC / 6 = 100 kHz cycle rate
     maxFrameCycles: 1_667,
     maxWallMs: 8,
-    note: '~25 s/token (battery)',
+    note: '~38 s/token (battery)',
   },
   '6mhz': {
     label: '6 MHz',
     cyclesPerSec: 1_000_000, // 6 MHz controller clock / 6 = 1 MHz
     maxFrameCycles: 16_667,
     maxWallMs: 10,
-    note: '~2.5 s/token (docked)',
+    note: '~3.8 s/token (docked)',
   },
   'turbo': {
     label: 'Turbo',
     cyclesPerSec: 100_000_000,
-    maxFrameCycles: 1_270_000,
-    maxWallMs: 12,
-    note: '~40 ms/token',
+    maxFrameCycles: 1_900_000,
+    maxWallMs: 14,
+    note: '~50 ms/token',
   },
 };
 
@@ -179,7 +179,12 @@ class VMULiveApp {
     this._initLcdCanvas();
     this._bindControls();
     this._renderSampleSeeds();
-    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'));
+    this.explainer = initVisualExplainer(document.getElementById('visual-explainer'), {
+      getLiveHeadline: () => ({
+        sub: this.emu.readAppState().subName,
+        text: this.transcriptText.trim(),
+      }),
+    });
     this.codeTour = createVmuCodeTour(document.getElementById('code-tour-root'));
     this._bindArchTabs();
     renderArchitectureDiagram(document.getElementById('arch-diagram-wrap'));
@@ -240,8 +245,9 @@ class VMULiveApp {
       this.explainer?.attachRom(this.romBytes, meta);
       this.codeTour?.attachRom(this.romBytes);
       if (this.romMetaEl && meta) {
+        const kb = Math.round(this.romBytes.length / 1024);
         this.romMetaEl.innerHTML =
-          `<code>vmu_ssm.vms</code> &middot; 59 KB &middot; ${meta.L}-layer MinGRU &middot; ${meta.V}-token vocab`;
+          `<code>vmu_ssm.vms</code> &middot; ${kb} KB (v${meta.ver}.0) &middot; ${meta.L}-layer ALL-INT4 MinGRU &middot; ${meta.V}-token vocab`;
       }
 
       this._setStatus('Press A', 'ready');
@@ -614,7 +620,7 @@ class VMULiveApp {
       if (curTok !== 1 && this.transcriptText.length < 192) {
         const piece = this.emu.vocab[curTok];
         if (piece) {
-          const clean = piece.replace(/\\n/g, ' ').replace(/\n/g, ' ');
+          const clean = piece.replace(/␣/g, ' ').replace(/\\n/g, ' ').replace(/\n/g, ' ');
           this.transcriptText = (this.transcriptText + clean).slice(0, 192);
         }
       }
