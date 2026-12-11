@@ -5025,9 +5025,9 @@ a:hover {
     white-space: nowrap;
   }
   .vct-controls {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: auto;
+    display: flex;
+    justify-content: flex-end;
   }
   .vct-pre {
     font-size: 0.66rem;
@@ -5850,50 +5850,11 @@ a:hover {
   margin-bottom: 16px;
 }
 
-.tp-step-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.tp-pill {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-alt);
-  color: var(--ink-2);
-  font-family: var(--sans);
-  font-size: 0.76rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
-}
-
-.tp-pill span {
+.tp-cue {
   font-family: var(--mono);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 0.72rem;
   color: var(--ink-muted);
-}
-
-.tp-pill:hover {
-  border-color: var(--accent);
-  color: var(--ink);
-}
-
-.tp-pill.is-active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.tp-pill.is-active span {
-  color: var(--accent);
+  letter-spacing: 0.02em;
 }
 
 .tp-svg-wrap {
@@ -5913,6 +5874,15 @@ a:hover {
 .tp-node {
   cursor: pointer;
   outline: none;
+}
+
+.tp-node rect {
+  transition: stroke 0.14s ease, stroke-width 0.14s ease, opacity 0.14s ease;
+}
+
+.tp-node:hover:not(.is-selected) rect:first-of-type {
+  stroke: var(--accent);
+  stroke-width: 2;
 }
 
 .tp-node:focus-visible rect:first-of-type {
@@ -6071,12 +6041,6 @@ a:hover {
   padding: 2px 8px;
 }
 
-.tp-nav-btns {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
 .tp-summary {
   margin: 0 0 14px;
   font-size: 0.89rem;
@@ -6152,13 +6116,6 @@ a:hover {
   }
   .tp-specs-grid {
     grid-template-columns: 1fr;
-  }
-  .tp-step-pills {
-    width: 100%;
-  }
-  .tp-pill {
-    font-size: 0.72rem;
-    padding: 4px 8px;
   }
   .tp-formula-pre {
     font-size: 0.7rem;

@@ -157,7 +157,7 @@ const STEPS = [
       [16, ".wait_byte:"],
       [17, "    cmp $2140 : bne .wait_byte"],
       [18, "    inx : inx : cpx #24 : bcc .tx_pair"],
-      [19, "    rts                      ; total transfer < 0.4 ms — zero audio gap!"],
+      [19, "    rts                      ; total transfer < 0.4 ms (zero audio gap)"],
     ],
   },
   {
@@ -500,7 +500,7 @@ export function createMusicCodeTour(model) {
 
     ctx.font = "600 9px ui-monospace, Menlo, monospace";
     ctx.fillStyle = "#98a2b3";
-    ctx.fillText("Cart SRAM $70:0100 — 24-Byte Encoded Bar Packet", 12, 16);
+    ctx.fillText("Cart SRAM $70:0100 · 24-Byte Encoded Bar Packet", 12, 16);
 
     const cols = 8;
     const cw = (w - 24) / cols;

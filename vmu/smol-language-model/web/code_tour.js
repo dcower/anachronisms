@@ -156,7 +156,7 @@ const STEPS = [
     tag: "pack_vec_sm_b1 · dot_int4_row_v4",
     lineRange: "L1388–1407, L1469–1493, L1541–1542",
     summary:
-      "Before each ALL-INT4 matrix pass, pack_vec_sm_b1 converts x[k] in-place to (sign<<7)|(|x|>>1) and saves the 64 LSBs in SM_LSB0..7 ($08..$0F) for lossless restore. dot_int4_row_v4 then runs a 122 B short-dbnz loop using not1 sign-XOR, hardware MUL, and xch C — cutting 1.06M cycles/token.",
+      "Before each ALL-INT4 matrix pass, pack_vec_sm_b1 converts x[k] in-place to (sign<<7)|(|x|>>1) and saves the 64 LSBs in SM_LSB0..7 ($08..$0F) for lossless restore. dot_int4_row_v4 then runs a 122 B short-dbnz loop using not1 sign-XOR, hardware MUL, and xch C, cutting 1.06M cycles/token.",
     lines: [
       [1388, ".pv_inner:"],
       [1390, "    ld @R0"],
@@ -409,9 +409,7 @@ export function createVmuCodeTour(container) {
         </div>
 
         <div class="vct-controls">
-          <button type="button" class="vct-btn" id="vmu-ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="vct-btn vct-btn-play is-active" id="vmu-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="vct-btn" id="vmu-ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -603,9 +601,7 @@ export function createVmuCodeTour(container) {
     connPath: container.querySelector("#vmu-ct-conn-path"),
     connPulse: container.querySelector("#vmu-ct-conn-pulse"),
     connDot: container.querySelector("#vmu-ct-conn-dot"),
-    btnPrev: container.querySelector("#vmu-ct-prev"),
     btnPlay: container.querySelector("#vmu-ct-play"),
-    btnNext: container.querySelector("#vmu-ct-next"),
     pills: Array.from(container.querySelectorAll("[data-vct-step]")),
     blocks: Array.from(container.querySelectorAll("[data-vct-block]")),
     panes: Array.from(container.querySelectorAll("[data-vct-pane]")),
@@ -1190,8 +1186,6 @@ export function createVmuCodeTour(container) {
     });
   });
 
-  dom.btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener("click", () => setPlaying(!st.playing));
 
   dom.embBi.addEventListener("input", () => {

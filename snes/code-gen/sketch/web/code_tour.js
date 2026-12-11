@@ -104,7 +104,7 @@ const STEPS = [
     blockTag: "Block 4 · $01:8800",
     lineRange: "L647–665, L701–721",
     summary:
-      "Every linear layer in Bank $41 packs 4 ternary trits per byte. Zero trits (00) branch straight past the SRAM load in 3 cycles; non-zero trits sign-extend and add or subtract into R4 before a single hardware FMULT; ROL rescales the row.",
+      "Every linear layer in Bank $41 packs 4 ternary trits per byte. Zero trits (00) branch past the SRAM load in 3 cycles; non-zero trits sign-extend and add or subtract into R4 before a single hardware FMULT; ROL rescales the row.",
     lines: [
       [647, "macro trit_fast()"],
       [648, "    lsr                      ; CY = b0"],
@@ -138,7 +138,7 @@ const STEPS = [
     blockTag: "Block 8 · $01:9000",
     lineRange: "L1144–1175",
     summary:
-      "After rasterizing each candidate onto scratch buffer G_CAND_BUF, Block 8 counts intersection (R7) and union (R5) over all 256 pixels and cross-multiplies via LMULT. Because 255 × 256 = 65,280 fits in uint16, the GSU picks the exact best IoU without a single division.",
+      "After rasterizing each candidate onto scratch buffer G_CAND_BUF, Block 8 counts intersection (R7) and union (R5) over all 256 pixels and cross-multiplies via LMULT. Because 255 × 256 = 65,280 fits in uint16, the GSU picks the exact best IoU without division.",
     lines: [
       [1144, "    iwt r1, #!G_CAND_BUF : iwt r2, #!G_TARGET"],
       [1147, ".ev_iou:"],
@@ -251,7 +251,6 @@ export function createSketchCodeTour(container) {
         </div>
         <div class="ct-controls">
           <button type="button" class="ct-btn ct-btn-play active" id="ct-play-btn">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="ct-next-btn">Next →</button>
         </div>
       </div>
 
@@ -386,7 +385,6 @@ export function createSketchCodeTour(container) {
   const visTitle = container.querySelector("#ct-vis-title");
   const visDesc = container.querySelector("#ct-vis-desc");
   const playBtn = container.querySelector("#ct-play-btn");
-  const nextBtn = container.querySelector("#ct-next-btn");
   const bridge = container.querySelector("#ct-bridge");
   const bracePath = container.querySelector("#ct-brace-path");
   const connGlow = container.querySelector("#ct-conn-glow");
@@ -810,7 +808,6 @@ export function createSketchCodeTour(container) {
     playBtn.classList.toggle("active", st.playing);
     playBtn.textContent = st.playing ? "❚❚ Pause" : "▶ Play";
   });
-  nextBtn.addEventListener("click", () => selectStep(st.stepIdx + 1));
 
   container.querySelectorAll("[data-prim]").forEach((btn) => {
     btn.addEventListener("click", () => {

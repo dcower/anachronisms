@@ -60,7 +60,6 @@ export function createDiffExplainer() {
     rfModeBtns: document.querySelectorAll("[data-rf-mode]"),
 
     stripCanvas: document.getElementById("exp-strip-canvas"),
-    stripPills: document.getElementById("exp-strip-pills"),
     stripPlay: document.getElementById("exp-strip-play"),
     stripRange: document.getElementById("exp-strip-range"),
     sramBar: document.getElementById("exp-sram-bar"),
@@ -386,24 +385,6 @@ export function createDiffExplainer() {
 
   // ---- 2. Live 8-Strip SRAM Sliding-Window Memory Map ----
 
-  function buildStripPills() {
-    if (!el.stripPills) return;
-    el.stripPills.innerHTML = "";
-    for (let s = 0; s < 8; s++) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "strip-pill" + (s === state.activeStrip ? " active" : "");
-      btn.textContent = String(s + 1);
-      btn.setAttribute("aria-label", `Inspect strip ${s + 1} of 8`);
-      btn.addEventListener("click", () => {
-        stopStripPlay();
-        state.activeStrip = s;
-        renderStripSramLab();
-      });
-      el.stripPills.appendChild(btn);
-    }
-  }
-
   function renderStripSramLab() {
     if (!state.traj || !state.model || !el.stripCanvas) return;
     const g = getDiffStripGeometry(state.activeStrip);
@@ -480,12 +461,7 @@ export function createDiffExplainer() {
       ctx.strokeRect(2, 2, cw - 4, ch - 4);
     }
 
-    // Update strip pills & slider
-    if (el.stripPills) {
-      el.stripPills.querySelectorAll(".strip-pill").forEach((p, idx) => {
-        p.classList.toggle("active", idx === state.activeStrip);
-      });
-    }
+    // Update slider
     if (el.stripRange) el.stripRange.value = String(state.activeStrip);
     el.sramPhaseBtns.forEach((b) => b.classList.toggle("active", b.dataset.sramPhase === state.sramPhase));
 
@@ -764,8 +740,6 @@ export function createDiffExplainer() {
     renderRfChart();
     renderComparisonLab();
   });
-
-  buildStripPills();
 
   return {
     init(model) {

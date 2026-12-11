@@ -595,7 +595,6 @@
               </div>
               <div class="rot-card-foot">
                 <span class="mono" id="rot-fill-ratio">Disc fill is ~8.3&times; rotation</span>
-                <button type="button" class="rot-asm-link" id="rot-try-pointcloud">Compare Point Cloud &rarr;</button>
               </div>
             </article>
           </div>
@@ -909,7 +908,7 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">Training</div>
-          <h2>Training for 256 colors and Bayer dithering</h2>
+          <h2>Quantization-Aware Training</h2>
           <p class="section-desc">
             Quantizing standard 3D Gaussian Splats straight to a 15-bit palette and 4×4 Bayer dithering costs
             5–7 dB. Fine-tuning with a smooth straight-through estimator recovers
@@ -1021,7 +1020,7 @@
 
         <div class="rom-hero">
           <div class="rom-hero-info">
-            <h3><code>snes_3dgs.sfc</code> — All 4 scenes</h3>
+            <h3><code>snes_3dgs.sfc</code> (All 4 Scenes)</h3>
             <p>
               256 KB SuperFX ROM. Boots in <code>bsnes</code>, <code>Mesen</code>, <code>Snes9x</code>, and on real
               hardware via FXPAK Pro. Press <code>SELECT</code> to switch scenes, <code>Y</code> for 6 real-time VFX modes, and <code>X</code> for point-cloud mode.

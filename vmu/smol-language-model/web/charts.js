@@ -33,7 +33,7 @@ const TRAIN_PIPELINE_STAGES = [
       'Filter: every word ∈ (/usr/share/dict/words ∪ train_v3) OR doc_freq ≥ 8  (val_v2 OOV: 2.98% → 2.03%)\n' +
       'Epoch balance: 56,000 × 4 = 224,000 titles/epoch (exact 25% per subreddit, 5% <ANY> dropout)\n' +
       'Pruned-BPE: train(448 + 48) → drop dead merges (WIB=0, WIBT, AVOR, GIR, FAM) → 3× Viterbi EM (2.14 → 2.21 c/t)',
-    takeawayTitle: 'Why prune BPE + add Viterbi?',
+    takeawayTitle: 'Pruned BPE + Viterbi',
     takeaway:
       'Standard greedy BPE leaves intermediate bridge tokens in the table even after later merges absorb every occurrence (for example, WIB had zero remaining occurrences once WIBTA formed). Oversampling by 48, dropping dead merges, and switching to Viterbi DP cut sequence length by 3.2% with zero extra ROM bytes.',
   },
@@ -55,7 +55,7 @@ const TRAIN_PIPELINE_STAGES = [
     ],
     flowLabel: 'Top-24 + tail cache',
     summary:
-      'Trains two independently seeded FP32 Causal Transformers (seeds 1998 and 2026; L=5, d=384, 6 heads, d_ff=1536; 18,139,392 combined parameters, ~72.6 MB) on the 223.7K corpus with V=448 pruned-BPE Viterbi tokens. Softmax-averaging their output distributions cuts held-out test BPC to 1.3788 (7.148 PPL)—0.3595 BPC sharper than the old v3 single 3.29M teacher (1.7383 BPC).',
+      'Trains two independently seeded FP32 Causal Transformers (seeds 1998 and 2026; L=5, d=384, 6 heads, d_ff=1536; 18,139,392 combined parameters, ~72.6 MB) on the 223.7K corpus with V=448 pruned-BPE Viterbi tokens. Softmax-averaging their output distributions cuts held-out test BPC to 1.3788 (7.148 PPL), 0.3595 BPC lower than the v3 single 3.29M teacher (1.7383 BPC).',
     specs: [
       { k: 'Architecture', v: '2× (L=5, d=384, h=6, d_ff=1536)' },
       { k: 'Schedule', v: '12 ep · AdamW lr=1.5e-3 · wd=0.05' },
@@ -66,7 +66,7 @@ const TRAIN_PIPELINE_STAGES = [
       'p_ens(v | x_<t) = 0.5 · softmax(z_1 / 1.0) + 0.5 · softmax(z_2 / 1.0)\n' +
       'Cache per (title, pos): top_ids[24] (int16), top_logp[24] (fp16), p_tail = 1 − Σ_{k=1..24} exp(top_logp[k])\n' +
       'Measured mass outside Top-24: 18.1% median probability mass preserved via explicit tail bucket',
-    takeawayTitle: 'Why cache Top-24 + tail mass instead of full 448 logits?',
+    takeawayTitle: 'Top-24 + Tail Mass Cache',
     takeaway:
       'Evaluating two 9.1M Transformers live inside a 60-epoch QAT loop slows student experiments by >6×. Caching Top-24 fp16 log-probs keeps student training fast on MPS, while tracking the exact residual probability p_tail = 1 − Σ p_k avoids truncating the 18.1% probability mass sitting outside Top-24.',
   },
@@ -99,7 +99,7 @@ const TRAIN_PIPELINE_STAGES = [
       'Main (60 ep): L = (1−α)·CE + α·(0.80·FwdKL + 0.20·RevKL)·T² + 5e-3·(LSE(z) − 6.8)²   [EMA 0.997 → 1.7517 int]\n' +
       'Polish (18 ep): L_KD = −Σ_{k∈Top24} p_t(k)·log p_s(k) − p_{t,tail}·log(1 − Σ p_s(k))   [T = 1.0, α: 0.65 → 0.45]\n' +
       'Range guard: L_range = 5e-4·ReLU(|z| − 7.5)²   (0 distortion in [−7.5, +7.5], cushions ±7.94 int8 wall)',
-    takeawayTitle: 'Why naive v3.3 KD failed—and what fixed both drift and flattening',
+    takeawayTitle: 'Fixing v3.3 KD Flattening & Logit Drift',
     takeaway:
       'In v3.3, fixed T=2.0 full-vocab KD flattened 8-bit Q4.4 logits and hurt BPC (1.9309 → 1.9882); meanwhile unconstrained CE let int8 logits drift to a −56.5 mean with 17% clipped at −127. Centering LSE near 6.8 during main QAT stopped −127 clipping, and then switching to exact Top-24 + 18.1% tail-mass T=1.0 KL with a zero-distortion |z|>7.5 hinge and micro-LR cooling (2.5e-4 → 3e-6, EMA 0.998) stopped INT4 boundary chatter and dropped BPC to 1.7441 PyT.',
   },
@@ -121,7 +121,7 @@ const TRAIN_PIPELINE_STAGES = [
     ],
     flowLabel: '59,339 B .bin',
     summary:
-      'Freezes every discrete 4-bit weight nibble and exports directly into the pure-integer VSSMModel (ref_infer.py). Runs 2-pass coordinate descent on bit-exact integer NLL over 2,400 training calibration titles—optimizing per-row lm_head scales, global logit bias offset, per-layer scale_u8, EMB_LUT[16], and pos_lut[16]—accepting updates only when disjoint val_v2 improves.',
+      'Freezes every discrete 4-bit weight nibble and exports directly into the pure-integer VSSMModel (ref_infer.py). Runs 2-pass coordinate descent on exact integer NLL over 2,400 training calibration titles, optimizing per-row lm_head scales, global logit bias offset, per-layer scale_u8, EMB_LUT[16], and pos_lut[16], accepting updates only when disjoint val_v2 improves.',
     specs: [
       { k: 'Frozen State', v: 'All sign-mag INT4 nibbles locked' },
       { k: 'Tuned Params', v: 'scale_u8 (per-row LM), bias, LUTs' },
@@ -132,7 +132,7 @@ const TRAIN_PIPELINE_STAGES = [
       '1. lm_head row_scales[448] × {0.95..1.05}  +  lm_head bias_i8 shift ±{1,2,4,6}\n' +
       '2. Layer scale_u8 ±{1,2,3} across W_z, W_h, W_o, 2×(W_up, W_dn) in all 3 layers\n' +
       '3. EMB_LUT[16] ±{1,3} (keeping LUT[8] == LUT[0])  +  pos_lut[16] ±{1,2}  →  1.7470 → 1.7460 int BPC (12.069 PPL)',
-    takeawayTitle: 'Why polish directly on integer silicon math?',
+    takeawayTitle: 'Integer Silicon Calibration',
     takeaway:
       'Even with STE matching |x|>>1 and scale_u8 >> shift_u8, exporting continuous weights to discrete power-of-two shifts and int8 clamps introduces tiny rounding bias across 3 recurrent layers. Two fast coordinate passes against exact integer NLL eliminate almost the entire PyTorch-to-hardware gap (+0.0019 BPC) without ever touching benchmark_test.json.',
   },
@@ -140,7 +140,7 @@ const TRAIN_PIPELINE_STAGES = [
     id: 'rom',
     num: '05',
     shortName: '64 KB VMU ROM',
-    title: '64 KB Dreamcast .vms Image & 3-Way Bit-Exact Verification',
+    title: '64 KB Dreamcast .vms Image & 3-Way Verification',
     script: 'rom/build_rom.py · rom/verify_golden.py · web/verify_lc8670.mjs',
     tone: 'amber',
     badgeRight: '0xC8DA',
@@ -154,7 +154,7 @@ const TRAIN_PIPELINE_STAGES = [
     ],
     flowLabel: '',
     summary:
-      'Packs 59,339 B of weights (CRC-16 0x6D1B, +53 B under $1800) together with the 5,744 B waterbear-assembled LC8670 kernel (+400 B free below $1800) into a bootable 65,536 B (128-block) Dreamcast VMU image (CRC-16 0xC8DA). Enables decode_cfg=0x03 inside Top-12 selection and verifies all 10 golden traces (143 steps) bit-for-bit across Python, C, and browser JS.',
+      'Packs 59,339 B of weights (CRC-16 0x6D1B, +53 B under $1800) together with the 5,744 B waterbear-assembled LC8670 kernel (+400 B free below $1800) into a bootable 65,536 B (128-block) Dreamcast VMU image (CRC-16 0xC8DA). Enables decode_cfg=0x03 inside Top-12 selection and verifies all 10 golden traces (143 steps) with exact integer match across Python, C, and browser JS.',
     specs: [
       { k: 'ROM Packing', v: '5,744 B ASM + 59,339 B wts = 65,536 B' },
       { k: 'WRAM / Speed', v: '491/512 B · 0 B VTRBF · 3.79M cyc/tok' },
@@ -165,7 +165,7 @@ const TRAIN_PIPELINE_STAGES = [
       'vmu_ssm.vms (65,536 B, VMS CRC-16 0xC8DA): $0050 font/assets | $0200 VMS hdr | $0480 kernel | $1800 weights (0x6D1B)\n' +
       'decode_cfg = 0x03: b0 = 4×12 wrap & blank-line guard (CUR_COL + len ≤ 12), b1 = 4-tok BPE rep penalty (−24 = −1.5 nats)\n' +
       'Per-subreddit int test BPC: AITA 1.2719 · ASKRED 1.7372 · DADJOK 2.0035 · ELI5 2.0115  (overall 1.7460)',
-    takeawayTitle: 'Zero-BPC-distortion formatting guard in < 1,500 cycles/token',
+    takeawayTitle: '4×12 Decode Guard',
     takeaway:
       'Because decode_cfg=0x03 runs only inside filter_and_insert_topk after a single fast-reject comparison against TOP_LOG[11], ~95% of vocabulary rows skip it completely (<0.04% cycle cost). Raw lm_head logits stay completely untouched for honest BPC measurement while real VMU output hits 100.0% valid 4×12 layout.',
   },
@@ -257,17 +257,9 @@ export function initTrainingPipeline(container) {
     <div class="explorer-head tp-head">
       <div>
         <div class="eyebrow">Training &amp; Distillation Recipe &middot; 5 Stages</div>
-        <h3>How r/VMU v4.0 Is Trained</h3>
+        <h3>Training &amp; Distillation Pipeline</h3>
       </div>
-      <div class="tp-step-pills" role="tablist" aria-label="Training pipeline stages">
-        ${TRAIN_PIPELINE_STAGES.map(
-          (st, idx) => `
-          <button type="button" class="tp-pill${idx === activeIdx ? ' is-active' : ''}"
-                  data-tp-idx="${idx}" role="tab" aria-selected="${idx === activeIdx}">
-            <span>${st.num}</span>${escHtml(st.shortName)}
-          </button>`
-        ).join('')}
-      </div>
+      <span class="tp-cue">Select a stage</span>
     </div>
     <div class="tp-svg-wrap" id="tp-svg-wrap"></div>
     <div class="tp-detail" id="tp-detail" aria-live="polite"></div>
@@ -275,7 +267,6 @@ export function initTrainingPipeline(container) {
 
   const svgWrap = container.querySelector('#tp-svg-wrap');
   const detailEl = container.querySelector('#tp-detail');
-  const pills = Array.from(container.querySelectorAll('[data-tp-idx]'));
 
   function toneTokens(tone) {
     switch (tone) {
@@ -478,10 +469,6 @@ export function initTrainingPipeline(container) {
           <span class="tp-script-chip">${escHtml(st.script)}</span>
           <h4>${escHtml(st.title)}</h4>
         </div>
-        <div class="tp-nav-btns">
-          <button type="button" class="vexp-mini-btn" id="tp-prev" aria-label="Previous stage">&larr; Prev</button>
-          <button type="button" class="vexp-mini-btn" id="tp-next" aria-label="Next stage">Next &rarr;</button>
-        </div>
       </div>
 
       <p class="tp-summary">${escHtml(st.summary)}</p>
@@ -503,16 +490,9 @@ export function initTrainingPipeline(container) {
         <strong>${escHtml(st.takeawayTitle)}:</strong> ${escHtml(st.takeaway)}
       </div>
     `;
-
-    detailEl.querySelector('#tp-prev')?.addEventListener('click', () => {
-      setActive((activeIdx + TRAIN_PIPELINE_STAGES.length - 1) % TRAIN_PIPELINE_STAGES.length);
-    });
-    detailEl.querySelector('#tp-next')?.addEventListener('click', () => {
-      setActive((activeIdx + 1) % TRAIN_PIPELINE_STAGES.length);
-    });
   }
 
-  function drawSvg() {
+  function drawSvg(focusActive = false) {
     svgWrap.innerHTML = isMobile ? buildMobileSvg() : buildDesktopSvg();
     svgWrap.querySelectorAll('[data-tp-node]').forEach((node) => {
       const idx = Number(node.getAttribute('data-tp-node'));
@@ -523,26 +503,26 @@ export function initTrainingPipeline(container) {
       node.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          setActive(idx);
+          setActive(idx, true);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          setActive((idx + 1) % TRAIN_PIPELINE_STAGES.length, true);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          setActive((idx + TRAIN_PIPELINE_STAGES.length - 1) % TRAIN_PIPELINE_STAGES.length, true);
         }
       });
     });
+    if (focusActive) {
+      svgWrap.querySelector(`[data-tp-node="${activeIdx}"]`)?.focus();
+    }
   }
 
-  function setActive(idx) {
+  function setActive(idx, focusActive = false) {
     activeIdx = Math.max(0, Math.min(TRAIN_PIPELINE_STAGES.length - 1, idx));
-    pills.forEach((btn, i) => {
-      const on = i === activeIdx;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', String(on));
-    });
-    drawSvg();
+    drawSvg(focusActive);
     renderDetail();
   }
-
-  pills.forEach((btn) => {
-    btn.addEventListener('click', () => setActive(Number(btn.getAttribute('data-tp-idx'))));
-  });
 
   if (window.matchMedia) {
     const mq = window.matchMedia('(max-width: 720px)');
@@ -872,7 +852,7 @@ export function renderArchitectureDiagram(container) {
         </defs>
 
         <!-- Top Bar: 64 KB Flash ROM Budget (65,536 B exact, 128 VMU blocks) -->
-        <text x="16" y="20" class="arch-kicker">64 KB SINGLE-BANK LDC FLASH ROM — 65,536 B (5,744 B KERNEL + 59,339 B WEIGHTS @ $1800)</text>
+        <text x="16" y="20" class="arch-kicker">64 KB SINGLE-BANK LDC FLASH ROM &middot; 65,536 B (5,744 B KERNEL + 59,339 B WEIGHTS @ $1800)</text>
         <g transform="translate(16, 30)">
           <rect x="0" y="0" width="888" height="44" rx="6" fill="var(--svg-rom-bg)" stroke="var(--border-strong)" />
           <rect x="2" y="2" width="88" height="40" rx="4" fill="var(--svg-rom-kernel)" />

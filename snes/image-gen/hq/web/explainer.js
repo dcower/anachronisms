@@ -205,7 +205,6 @@ export function createExplainer(opts = {}) {
     stage4: document.getElementById("exp-stage-4"),
 
     stripCanvas: document.getElementById("exp-strip-canvas"),
-    stripPills: document.getElementById("exp-strip-pills"),
     stripPlay: document.getElementById("exp-strip-play"),
     stripRange: document.getElementById("exp-strip-range"),
     sramBar: document.getElementById("exp-sram-bar"),
@@ -239,24 +238,6 @@ export function createExplainer(opts = {}) {
     ears: { x0: 8, y0: 4 },
     fur: { x0: 36, y0: 34 },
   };
-
-  function buildStripPills() {
-    if (!el.stripPills) return;
-    el.stripPills.innerHTML = "";
-    for (let s = 0; s < 8; s++) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "strip-pill" + (s === state.activeStrip ? " active" : "");
-      btn.textContent = String(s + 1);
-      btn.setAttribute("aria-label", `Inspect strip ${s + 1} of 8`);
-      btn.addEventListener("click", () => {
-        notifyInteract();
-        stopStripPlay();
-        setActiveStrip(s);
-      });
-      el.stripPills.appendChild(btn);
-    }
-  }
 
   function buildBayerMini() {
     if (!el.bayerMini || !state.model) return;
@@ -384,11 +365,7 @@ export function createExplainer(opts = {}) {
     ctx.lineWidth = 2;
     ctx.strokeRect(1, g.y64Lo * scale + 1, cw - 2, 8 * scale - 2);
 
-    // Update pills + slider
-    if (el.stripPills) {
-      const pills = el.stripPills.querySelectorAll(".strip-pill");
-      pills.forEach((p, idx) => p.classList.toggle("active", idx === state.activeStrip));
-    }
+    // Update slider
     if (el.stripRange) {
       el.stripRange.value = String(state.activeStrip);
     }
@@ -622,7 +599,6 @@ export function createExplainer(opts = {}) {
 
   bindCropPointer(el.cropRaw);
   bindCropPointer(el.cropSnes);
-  buildStripPills();
 
   return {
     init(model) {

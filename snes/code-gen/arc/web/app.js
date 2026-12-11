@@ -875,7 +875,7 @@ async function boot() {
         const tag = preview.bestTry === 0 ? "pass@1" : `pass@${preview.bestTry + 1} rescue`;
         return `<option value="${idx}">${String(idx + 1).padStart(2, "0")}. ${p.name} (${tag})</option>`;
       });
-      opts.push(`<option value="custom">✦ Custom Editable Puzzle…</option>`);
+      opts.push(`<option value="custom">Custom Editable Puzzle…</option>`);
       dom.puzzleSelect.innerHTML = opts.join("");
     }
 

@@ -43,7 +43,7 @@
 
       <nav class="nav-links" aria-label="Section navigation">
         <a href="#viewport">Live Demo</a>
-        <a href="#architecture">How It Works</a>
+        <a href="#architecture">Architecture</a>
         <a href="#cartridges">Cartridge</a>
       </nav>
 
@@ -259,7 +259,7 @@
       </div>
     </section>
 
-    <!-- How It Works: Visual Pipeline | Inside the Assembly -->
+    <!-- Architecture: Visual Pipeline | Inside the Assembly -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
@@ -322,7 +322,7 @@
             <div class="safety-grid">
               <div class="safety-item">
                 <div class="safety-badge">0 Branches</div>
-                <h4>Strictly Straight-Line Body</h4>
+                <h4>Straight-Line Body</h4>
                 <p>None of the 39 emitted body sequences contain <code>BRA</code>, <code>JMP</code>, or <code>R15</code> writes. Execution always flows linearly into the fixed hardware epilogue.</p>
               </div>
               <div class="safety-item">
@@ -333,12 +333,12 @@
               <div class="safety-item">
                 <div class="safety-badge">Protected Regs</div>
                 <h4>Only R0, R7, R8 &amp; R14 Mutable</h4>
-                <p>Coordinates (<code>R1–R5</code>), LUT bases (<code>R9–R10</code>), pixel index (<code>R11</code>), and hardware <code>LOOP</code> registers (<code>R12–R13</code>) are strictly read-only inside the body.</p>
+                <p>Coordinates (<code>R1–R5</code>), LUT bases (<code>R9–R10</code>), pixel index (<code>R11</code>), and hardware <code>LOOP</code> registers (<code>R12–R13</code>) are read-only inside the body.</p>
               </div>
               <div class="safety-item">
                 <div class="safety-badge">&le; 297 B / 512 B</div>
-                <h4>Guaranteed Single I-Cache Fit</h4>
-                <p>At most 27 body tokens (&le; 162&nbsp;B) plus 48&nbsp;B prologue and 87&nbsp;B epilogue stay well below the 512-byte cache ceiling, and every token leaves prefix flags reset (<code>ALT1=ALT2=B=0</code>).</p>
+                <h4>Single I-Cache Fit</h4>
+                <p>At most 27 body tokens (&le; 162&nbsp;B) plus 48&nbsp;B prologue and 87&nbsp;B epilogue stay under the 512-byte cache limit, and every token leaves prefix flags reset (<code>ALT1=ALT2=B=0</code>).</p>
               </div>
             </div>
           </div>
@@ -593,7 +593,7 @@
                     <span class="icache-bytes" id="icache-sram-bytes">~175 / 512 B (34.2%)</span>
                   </div>
                   <div class="icache-track"><div class="icache-fill b2" id="icache-sram-fill" style="width: 34.2%"></div></div>
-                  <div class="icache-sub">Prologue (48&nbsp;B) + AI body (32–56&nbsp;B typical, 162&nbsp;B max) + 2&times;2 <code>PLOT</code> epilogue (87&nbsp;B) executes with zero cache misses.</div>
+                  <div class="icache-sub">Prologue (48&nbsp;B) + AI body (32–56&nbsp;B typical, 162&nbsp;B max) + 2&times;2 <code>PLOT</code> epilogue (87&nbsp;B) executes without cache misses.</div>
                 </div>
               </div>
             </div>
@@ -610,7 +610,7 @@
                     <span>Zero bank switches</span>
                   </div>
                   <code>62,184 B weights + polar/trig LUTs + EMIT_TBL &lt; 64 KB</code>
-                  <p>The entire quantized model, emission byte table, spatial LUTs, and 6 palettes live inside Bank&nbsp;<code>$41</code>.</p>
+                  <p>The quantized model, emission byte table, spatial LUTs, and 6 palettes live inside Bank&nbsp;<code>$41</code>.</p>
                 </div>
                 <div class="math-item">
                   <div class="math-item-head">

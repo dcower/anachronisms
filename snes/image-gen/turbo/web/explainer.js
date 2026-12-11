@@ -206,7 +206,6 @@ export function createTurboExplainer() {
 
     // 16-slice SRAM explorer
     stripCanvas: document.getElementById("exp-strip-canvas"),
-    stripPills: document.getElementById("exp-strip-pills"),
     stripPlay: document.getElementById("exp-strip-play"),
     stripRange: document.getElementById("exp-strip-range"),
     sramBar: document.getElementById("exp-sram-bar"),
@@ -425,23 +424,6 @@ export function createTurboExplainer() {
 
   // ---- 3. 16-Slice Sharpening & 64 KB SRAM Explorer ----
 
-  function buildStripPills() {
-    if (!el.stripPills) return;
-    el.stripPills.innerHTML = "";
-    for (let s = 0; s < 16; s++) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "strip-pill" + (s === st.activeStrip ? " active" : "");
-      btn.textContent = String(s + 1);
-      btn.setAttribute("aria-label", `Inspect sharpening slice ${s + 1} of 16`);
-      btn.addEventListener("click", () => {
-        stopStripPlay();
-        setActiveStrip(s);
-      });
-      el.stripPills.appendChild(btn);
-    }
-  }
-
   function renderStripExplorer() {
     if (!st.cat || !st.model || !el.stripCanvas) return;
     const g = getFastStripGeometry(st.activeStrip);
@@ -523,11 +505,6 @@ export function createTurboExplainer() {
     ctx.lineWidth = 2;
     ctx.strokeRect(1, g.y64Lo * scale64 + 1, cw - 2, 4 * scale64 - 2);
 
-    if (el.stripPills) {
-      el.stripPills.querySelectorAll(".strip-pill").forEach((p, idx) => {
-        p.classList.toggle("active", idx === st.activeStrip);
-      });
-    }
     if (el.stripRange) el.stripRange.value = String(st.activeStrip);
 
     // Live 64 KB SRAM breakdown
@@ -620,7 +597,6 @@ export function createTurboExplainer() {
     setActiveStrip(Number(el.stripRange.value));
   });
 
-  buildStripPills();
   drawConvVisualizers();
 
   return {

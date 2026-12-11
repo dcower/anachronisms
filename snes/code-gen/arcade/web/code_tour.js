@@ -75,7 +75,7 @@ const STEPS = [
     blockTag: "GSU-2 Block 2 · $01:8400 · 276 B",
     lineRange: "L297–315, L350–370",
     summary:
-      "Every ROM weight byte packs 4 ternary weights {-1, 0, +1} LSB-first. Zero trits branch past Cart SRAM reads in 8 cycles, non-zero trits accumulate directly into r4, and one hardware FMULT; ROL rescales the entire 96-element dot product.",
+      "Every ROM weight byte packs 4 ternary weights {-1, 0, +1} LSB-first. Zero trits branch past Cart SRAM reads in 8 cycles, non-zero trits accumulate directly into r4, and one hardware FMULT; ROL rescales the 96-element dot product.",
     lines: [
       [297, "macro trit_fast()"],
       [298, "    lsr                      ; CY = b0"],
@@ -160,7 +160,7 @@ const STEPS = [
     blockTag: "65C816 Bank $00 · CompileGame",
     lineRange: "L199–253, L278–314",
     summary:
-      "Once the SuperFX writes HALT into Cart SRAM at $70:0100, the 65C816 scans the 24–40 byte program once, dispatching opcodes into WRAM GameConfig slots. ENT_A and ENT_B switch index register Y and reset per-entity triggers so every rule comes strictly from explicit ON_* bytes.",
+      "Once the SuperFX writes HALT into Cart SRAM at $70:0100, the 65C816 scans the 24–40 byte program once, dispatching opcodes into WRAM GameConfig slots. ENT_A and ENT_B switch index register Y and reset per-entity triggers so every rule comes from explicit ON_* bytes.",
     lines: [
       [199, ".cg_lp:"],
       [200, "    cpx !TEL_PROGLEN"],
@@ -258,9 +258,7 @@ export function createArcadeCodeTour() {
           ).join("")}
         </div>
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="ct-prev">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play" id="ct-play" aria-pressed="false">▶ Auto</button>
-          <button type="button" class="ct-btn" id="ct-next">Next →</button>
         </div>
       </div>
 
@@ -416,8 +414,6 @@ export function createArcadeCodeTour() {
   const connDot = root.querySelector("#ct-conn-dot");
   const visualCard = root.querySelector("#ct-visual-card");
 
-  const btnPrev = root.querySelector("#ct-prev");
-  const btnNext = root.querySelector("#ct-next");
   const btnPlay = root.querySelector("#ct-play");
 
   const cMatvec = root.querySelector("#ct-c-matvec");
@@ -823,8 +819,6 @@ export function createArcadeCodeTour() {
 
   pills.forEach((p) => p.addEventListener("click", () => setStep(Number(p.dataset.ctStep))));
   blocks.forEach((b) => b.addEventListener("click", () => setStep(Number(b.dataset.ctBlock), false)));
-  btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   btnPlay.addEventListener("click", () => {
     st.autoPlay = !st.autoPlay;
     btnPlay.classList.toggle("active", st.autoPlay);

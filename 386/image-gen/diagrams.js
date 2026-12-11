@@ -44,7 +44,7 @@
       badgeBg: '#EFF6FF',
       formula: 'FID = ‖μ_g − μ_r‖₂² + Tr(Σ_g + Σ_r − 2·(Σ_g Σ_r)^½)   [512-d ResNet18 pool]',
       plain: 'Measures the distance between generated cats and real Oxford-IIIT Persian photos in frozen ImageNet ResNet18 feature space (512 dimensions, bicubic-resized to 224×224). Penalizes both mean feature shift (‖μ_g − μ_r‖²) and covariance mismatch (trace term).',
-      caveat: 'Why N=16 has a ~174 floor: 16 samples in 512 dimensions produce a rank-≤15 covariance matrix, creating a finite-sample floor (~174 even for real-vs-real). Because FID includes covariance Σ_g, it also catches mode collapse: v26 scores 92.6% Sim yet 302.4 FID64 because its samples collapse onto one prototype (Σ_g ≈ 0).',
+      caveat: 'N=16 finite-sample floor (~174): 16 samples in 512 dimensions produce a rank-≤15 covariance matrix, creating a finite-sample floor (~174 even for real-vs-real). Because FID includes covariance Σ_g, it also catches mode collapse: v26 scores 92.6% Sim yet 302.4 FID64 because its samples collapse onto one prototype (Σ_g ≈ 0).',
       benchmarks: [
         { label: 'v1 (32×32 blob)', val: '535.1', pct: 100, note: '118K INT8' },
         { label: 'v26 (R3GAN collapse)', val: '304.7 / 302.4', pct: 57, note: 'Div 0.05%' },
@@ -477,10 +477,6 @@
     const key = METRIC_SPECS[activeKey] ? activeKey : 'fid';
     const spec = METRIC_SPECS[key];
 
-    const tabsHtml = Object.values(METRIC_SPECS).map(m =>
-      `<button class="p-btn${m.key === key ? ' active' : ''}" data-mkey="${m.key}">${esc(m.shortName)}</button>`
-    ).join('');
-
     const barsHtml = spec.benchmarks.map(b => `
       <div class="mx-bar-row${b.ref ? ' is-ref' : ''}">
         <span class="mx-bar-lbl">${esc(b.label)}</span>
@@ -496,10 +492,9 @@
       <div class="mx-head">
         <div>
           <span class="mono" style="font-size:0.72rem;font-weight:700;color:var(--amber);letter-spacing:0.05em;">FIG. 1 · EVALUATION PIPELINE (eval_metrics.py)</span>
-          <div style="font-size:0.78rem;color:var(--ink-2);">Click any branch or metric pill to inspect its formula, blind spots, and real-photo benchmark.</div>
+          <div style="font-size:0.78rem;color:var(--ink-2);">Click any branch or metric node in the diagram to inspect its formula, blind spots, and real-photo benchmark.</div>
         </div>
         <div class="row" style="gap:0.35rem;">
-          <div class="row" id="mx-tabs">${tabsHtml}</div>
           <button class="p-btn" id="mx-close-btn" title="Collapse metrics explainer">Hide ×</button>
         </div>
       </div>
@@ -533,9 +528,6 @@
       </div>
     `;
 
-    container.querySelectorAll('#mx-tabs .p-btn').forEach(b => {
-      b.addEventListener('click', () => onSelectMetric(b.dataset.mkey));
-    });
     container.querySelectorAll('#eval-pipeline-svg .eval-node').forEach(g => {
       g.addEventListener('click', () => onSelectMetric(g.dataset.explain));
     });

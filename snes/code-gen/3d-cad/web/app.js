@@ -776,9 +776,6 @@ function setupControls() {
     startGeneration({ seed: state.seed > 1 ? state.seed - 1 : 99 });
   });
   els.btnSeedNext.addEventListener("click", () => {
-    startGeneration({ seed: state.seed + 1 });
-  });
-  els.btnSeedNew.addEventListener("click", () => {
     flashBtn(els.padA);
     startGeneration({ seed: state.seed + 1 });
   });
@@ -992,7 +989,6 @@ async function init() {
     promptBar: document.getElementById("prompt-bar"),
     btnSeedPrev: document.getElementById("btn-seed-prev"),
     btnSeedNext: document.getElementById("btn-seed-next"),
-    btnSeedNew: document.getElementById("btn-seed-new"),
     seedDisplay: document.getElementById("seed-display"),
     btnWireToggle: document.getElementById("btn-wire-toggle"),
     wireChipLabel: document.getElementById("wire-chip-label"),

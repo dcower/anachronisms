@@ -488,7 +488,7 @@ export class VssmPipelineEngine {
   }
 
   /**
-   * Run one complete bit-exact VSSM v4.0 forward pass on `tok`, mutating `st`
+   * Run one complete exact-integer VSSM v4.0 forward pass on `tok`, mutating `st`
    * in-place and returning rich per-stage telemetry for all 5 visual stages.
    */
   forwardTrace(st, tok) {

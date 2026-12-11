@@ -76,7 +76,7 @@ const STEPS = [
     blockTag: "Block 11 · $01:9600 · 153 / 512 B",
     lineRange: "L1304–1324",
     summary:
-      "Pressing A seeds a 16-bit LCG (seed ^ $ACE1) and indexes Bank $41's 256-byte GAUSS_LUT 12,288 times straight into persistent X_STATE ($D000)—filling the 64×64 canvas with pure TV static before denoising starts.",
+      "Pressing A seeds a 16-bit LCG (seed ^ $ACE1) and indexes Bank $41's 256-byte GAUSS_LUT 12,288 times into persistent X_STATE ($D000), filling the 64×64 canvas with Gaussian static before denoising starts.",
     lines: [
       [1304, "; 3. PRNG fill X_STATE ($D000, 12,288 B): state = (seed ^ 0xACE1)"],
       [1305, "    ibt r0, #!LUT_BANK : romb"],
@@ -311,9 +311,7 @@ export function createDiffCodeTour(container) {
         </div>
 
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="diff-ct-prev">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="diff-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="diff-ct-next">Next →</button>
         </div>
       </div>
 
@@ -514,8 +512,6 @@ export function createDiffCodeTour(container) {
   const visTag = container.querySelector("#diff-ct-vis-tag");
   const visTitle = container.querySelector("#diff-ct-vis-title");
   const visDesc = container.querySelector("#diff-ct-vis-desc");
-  const btnPrev = container.querySelector("#diff-ct-prev");
-  const btnNext = container.querySelector("#diff-ct-next");
   const btnPlay = container.querySelector("#diff-ct-play");
 
   function renderRegs(targetId, entries) {
@@ -996,8 +992,6 @@ export function createDiffCodeTour(container) {
     });
   });
 
-  btnPrev.addEventListener("click", () => selectStep(st.stepIdx - 1, true));
-  btnNext.addEventListener("click", () => selectStep(st.stepIdx + 1, true));
   btnPlay.addEventListener("click", () => {
     st.playing = !st.playing;
     btnPlay.classList.toggle("active", st.playing);

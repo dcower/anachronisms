@@ -161,7 +161,7 @@ const STEPS = [
     blockTag: "65C816 Bank $00 · CompileMix",
     lineRange: "L263–296, L331–345",
     summary:
-      "After the SuperFX halts, the 65C816 scans PROG_BUF and ORs concurrent tool and world flags into CFG_TOOLS and CFG_WORLD. Three tiny safety guards ensure every unseen combination always has an active target, a usable weapon, and scoring rules.",
+      "After the SuperFX halts, the 65C816 scans PROG_BUF and ORs concurrent tool and world flags into CFG_TOOLS and CFG_WORLD. Three safety guards ensure every unseen combination has an active target, a usable weapon, and scoring rules.",
     lines: [
       [263, ".cm_lp:"],
       [264, "    cpx !TEL_PROGLEN : bcc + : jmp .cm_done : +"],
@@ -253,9 +253,7 @@ export function createMixerCodeTour() {
           ).join("")}
         </div>
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="ct-play" aria-pressed="true">❚❚ Live</button>
-          <button type="button" class="ct-btn" id="ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -784,8 +782,6 @@ export function createMixerCodeTour() {
 
   pills.forEach((p) => p.addEventListener("click", () => selectStep(Number(p.dataset.ctStep))));
   blocks.forEach((b) => b.addEventListener("click", () => selectStep(Number(b.dataset.ctBlock))));
-  document.getElementById("ct-prev").addEventListener("click", () => selectStep(st.stepIdx - 1));
-  document.getElementById("ct-next").addEventListener("click", () => selectStep(st.stepIdx + 1));
   playBtn.addEventListener("click", () => {
     st.playing = !st.playing;
     playBtn.classList.toggle("active", st.playing);

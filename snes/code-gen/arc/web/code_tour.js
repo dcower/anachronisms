@@ -77,7 +77,7 @@ const STEPS = [
     blockTag: "Blocks 2 & 3 · $01:8400 / $01:8600",
     lineRange: "L359–399, L564–569",
     summary:
-      "Every (cur, out) grid pair expands into 352 signed bytes in Cart SRAM $70:0400: 144+144 one-hots, a 4×4 color confusion table, bounding boxes, row/column densities, and LR/TB symmetry—pure integer adds with zero division and guaranteed int16 headroom.",
+      "Every (cur, out) grid pair expands into 352 signed bytes in Cart SRAM $70:0400: 144+144 one-hots, a 4×4 color confusion table, bounding boxes, row/column densities, and LR/TB symmetry, using integer adds with no division and bounded int16 headroom.",
     lines: [
       [359, "    to r5 : ldb (r1)         ; r5 = a = cur[i] (0..3)"],
       [360, "    to r6 : ldb (r2)         ; r6 = b = out[i] (0..3)"],
@@ -264,9 +264,7 @@ export function createArcCodeTour(container) {
         </div>
 
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="arc-ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="arc-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="arc-ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -375,9 +373,7 @@ export function createArcCodeTour(container) {
     pills: container.querySelectorAll(".ct-pill"),
     blocks: container.querySelectorAll(".ct-block"),
     panes: container.querySelectorAll(".ct-pane"),
-    btnPrev: container.querySelector("#arc-ct-prev"),
     btnPlay: container.querySelector("#arc-ct-play"),
-    btnNext: container.querySelector("#arc-ct-next"),
     svg: container.querySelector("#arc-ct-svg"),
     brace: container.querySelector("#arc-ct-brace"),
     conn: container.querySelector("#arc-ct-conn"),
@@ -705,8 +701,6 @@ export function createArcCodeTour(container) {
     });
   });
 
-  dom.btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener("click", () => setPlaying(!st.playing));
 
   dom.btnNextByte.addEventListener("click", () => {

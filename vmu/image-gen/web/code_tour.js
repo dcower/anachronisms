@@ -347,9 +347,7 @@ export function createCatCodeTour(container) {
         </div>
 
         <div class="vct-controls">
-          <button type="button" class="vct-btn" id="cat-ct-prev" aria-label="Previous assembly block">&larr; Prev</button>
           <button type="button" class="vct-btn vct-btn-play is-active" id="cat-ct-play" aria-pressed="true">&#10074;&#10074; Pause</button>
-          <button type="button" class="vct-btn" id="cat-ct-next" aria-label="Next assembly block">Next &rarr;</button>
         </div>
       </div>
 
@@ -525,9 +523,7 @@ export function createCatCodeTour(container) {
     connPath: container.querySelector("#cat-ct-conn-path"),
     connPulse: container.querySelector("#cat-ct-conn-pulse"),
     connDot: container.querySelector("#cat-ct-conn-dot"),
-    btnPrev: container.querySelector("#cat-ct-prev"),
     btnPlay: container.querySelector("#cat-ct-play"),
-    btnNext: container.querySelector("#cat-ct-next"),
     pills: Array.from(container.querySelectorAll("[data-vct-step]")),
     blocks: Array.from(container.querySelectorAll("[data-vct-block]")),
     panes: Array.from(container.querySelectorAll("[data-vct-pane]")),
@@ -996,8 +992,6 @@ export function createCatCodeTour(container) {
     });
   });
 
-  dom.btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener("click", () => setPlaying(!st.playing));
 
   dom.ternPresets.forEach((btn, i) => {

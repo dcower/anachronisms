@@ -2658,8 +2658,7 @@ code,
 
   .ct-controls {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
   }
 
   .ct-pre { font-size: 0.66rem; }

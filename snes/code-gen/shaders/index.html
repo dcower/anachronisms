@@ -42,7 +42,7 @@
 
       <nav class="nav-links" aria-label="Section navigation">
         <a href="#viewport">Live Demo</a>
-        <a href="#architecture">How It Works</a>
+        <a href="#architecture">Architecture</a>
         <a href="#cartridges">Cartridge</a>
       </nav>
 
@@ -233,7 +233,7 @@
       </div>
     </section>
 
-    <!-- How It Works: Visual Pipeline | Inside the Assembly -->
+    <!-- Architecture: Visual Pipeline | Inside the Assembly -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
@@ -336,8 +336,8 @@
                 <h4 class="stage-title">Stack-Specialized Compiler</h4>
                 <div class="stage-box stage-dtc-box" id="pipe-dtc-box"></div>
                 <p>
-                  Before rendering, a tiny GSU compiler tracks exact stack depth <code>0..8</code>, strips
-                  <code>NOP</code>s, and fuses <code>Spill+Push</code> so the pixel loop runs zero bounds checks.
+                  Before rendering, a GSU compiler tracks exact stack depth <code>0..8</code>, strips
+                  <code>NOP</code>s, and fuses <code>Spill+Push</code> so the pixel loop runs without bounds checks.
                 </p>
               </article>
 
@@ -502,7 +502,7 @@
             <div class="panel">
               <div class="panel-head">
                 <h3 class="panel-title">512-Byte I-Cache Hot Loops</h3>
-                <span class="panel-note">Zero cache misses</span>
+                <span class="panel-note">Fits 512 B cache</span>
               </div>
               <div class="icache-bars">
                 <div class="icache-row">
@@ -632,7 +632,7 @@
             <h3><code>snes_ai_demoscene.sfc</code> — Bootable 128 KB SuperFX ROM</h3>
             <p>
               Boots in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, and on
-              real SNES consoles via FXPAK Pro / SD2SNES. Press <code>A</code> to generate a brand-new shader,
+              real SNES consoles via FXPAK Pro / SD2SNES. Press <code>A</code> to generate a new shader,
               <code>L/R</code> to switch vibes, and <code>X</code> to toggle the live bytecode listing.
             </p>
           </div>

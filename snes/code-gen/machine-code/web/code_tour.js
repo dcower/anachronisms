@@ -72,7 +72,7 @@ const STEPS = [
     fileTag: "gsu_jit.asm · Cache Block 2 ($01:8400)",
     lineRange: "gsu_jit.asm L324–343, L375–385",
     summary:
-      "Every MinGRU and FFN matrix packs four 1.58-bit weights ({−1, 0, +1}) into one Bank $41 byte. Two right shifts unpack each trit into the Carry flag—zero weights branch straight past the SRAM load.",
+      "Every MinGRU and FFN matrix packs four 1.58-bit weights ({−1, 0, +1}) into one Bank $41 byte. Two right shifts unpack each trit into the Carry flag, so zero weights branch past the SRAM load.",
     lines: [
       [324, "macro trit_fast()"],
       [325, "    lsr                      ; CY = b0"],
@@ -152,7 +152,7 @@ const STEPS = [
     fileTag: "main.asm L507 & gsu_jit.asm L909",
     lineRange: "main.asm L507–515, L1518–1529 · gsu_jit.asm L909–960",
     summary:
-      "The 65C816 literally points the SuperFX Program Bank Register at Cart SRAM ($70) and writes R15 = $0100. After the AI body finishes each pixel, the appended epilogue maps R0 through COLOR_MAP and flushes two 2×2 scanlines via hardware PLOT.",
+      "The 65C816 points the SuperFX Program Bank Register at Cart SRAM ($70) and writes R15 = $0100. After the AI body finishes each pixel, the appended epilogue maps R0 through COLOR_MAP and flushes two 2×2 scanlines via hardware PLOT.",
     lines: [
       [507, "RunJitKernel:                ; 65C816 launches SRAM kernel"],
       [512, "    lda #$70 : sta $3034     ; PBR = $70 (CART SRAM!)"],
@@ -179,8 +179,8 @@ const STEPS = [
   {
     id: "safety",
     num: "04",
-    shortTitle: "Safety Guarantees",
-    title: "Safety by Construction: Zero Crashes, Zero Branches, Zero Stores",
+    shortTitle: "Safety Invariants",
+    title: "Safety by Construction: No Branches, No Stores",
     fileTag: "gsu_jit.asm L894–923 & EMIT_TBL",
     lineRange: "gsu_jit.asm L894–923 · 40-Token Closed ISA",
     summary:
@@ -249,9 +249,7 @@ export function createJitCodeTour(container) {
           `).join("")}
         </div>
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="ct-prev" aria-label="Previous step">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="ct-next" aria-label="Next step">Next →</button>
         </div>
       </div>
 
@@ -375,7 +373,7 @@ export function createJitCodeTour(container) {
                 </div>
                 <div class="ct-reg-grid">
                   <div class="ct-reg"><span class="ct-reg-k">Decoded GSU-2</span><span class="ct-reg-v gold" id="ct-safe-asm">LOB; TO R14; ADD R9; GETBS</span></div>
-                  <div class="ct-reg"><span class="ct-reg-k">Branches / Stores</span><span class="ct-reg-v emerald">0 / 0 (Guaranteed)</span></div>
+                  <div class="ct-reg"><span class="ct-reg-k">Branches / Stores</span><span class="ct-reg-v emerald">0 / 0</span></div>
                   <div class="ct-reg"><span class="ct-reg-k">Prefix Exit State</span><span class="ct-reg-v indigo">ALT1=ALT2=B=0</span></div>
                 </div>
               </div>
@@ -390,9 +388,7 @@ export function createJitCodeTour(container) {
     pills: container.querySelectorAll("[data-ct-step]"),
     blocks: container.querySelectorAll("[data-ct-block]"),
     panes: container.querySelectorAll("[data-ct-pane]"),
-    prev: container.querySelector("#ct-prev"),
     play: container.querySelector("#ct-play"),
-    next: container.querySelector("#ct-next"),
     stage: container.querySelector("#ct-stage"),
     codeBody: container.querySelector("#ct-code-body"),
     bridge: container.querySelector("#ct-bridge"),
@@ -474,7 +470,7 @@ export function createJitCodeTour(container) {
     dom.tritHex.textContent = `$${fmtHex2(byteVal)} (${byteVal.toString(2).padStart(8, "0")})`;
 
     const decodeMap = [
-      { bits: "00", val: "0",  cls: "zero",  act: "Skip SRAM", vCls: "skip", verdict: "00 → Zero weight: skips SRAM read completely (8 cycles)" },
+      { bits: "00", val: "0",  cls: "zero",  act: "Skip SRAM", vCls: "skip", verdict: "00 → Zero weight: skips SRAM read (8 cycles)" },
       { bits: "01", val: "+1", cls: "plus",  act: "acc += x",  vCls: "add",  verdict: "01 → +1 weight: ldb (r7); sex; add r2 into R4" },
       { bits: "10", val: "−1", cls: "minus", act: "acc −= x",  vCls: "sub",  verdict: "10 → −1 weight: ldb (r7); sex; sub r2 from R4" },
       { bits: "11", val: "0",  cls: "zero",  act: "Skip SRAM", vCls: "skip", verdict: "11 → Unused zero: skips SRAM read" },
@@ -643,8 +639,6 @@ export function createJitCodeTour(container) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectStep(i); }
     });
   });
-  dom.prev.addEventListener("click", () => selectStep(st.stepIdx - 1));
-  dom.next.addEventListener("click", () => selectStep(st.stepIdx + 1));
   dom.play.addEventListener("click", () => {
     st.playing = !st.playing;
     dom.play.classList.toggle("active", st.playing);

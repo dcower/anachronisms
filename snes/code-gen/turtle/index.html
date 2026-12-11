@@ -4,16 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AI Turtle Conceptual Fusion on a 1993 SNES</title>
-  <meta name="description" content="A 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses 1,280 Subject, Element, Form, and Accent concepts—including 384 unseen pairs—into 56-opcode vector bytecode and sketches them live." />
+  <meta name="description" content="A 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses 1,280 Subject, Element, Form, and Accent concepts (including 384 unseen pairs) into 56-opcode vector bytecode and sketches them live." />
   <link rel="canonical" href="https://dcower.com/anachronisms/snes/code-gen/turtle/">
   <meta property="og:title" content="AI Turtle Conceptual Fusion on a 1993 SNES">
-  <meta property="og:description" content="A 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses 1,280 Subject, Element, Form, and Accent concepts—including 384 unseen pairs—into 56-opcode vector bytecode and sketches them live.">
+  <meta property="og:description" content="A 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses 1,280 Subject, Element, Form, and Accent concepts (including 384 unseen pairs) into 56-opcode vector bytecode and sketches them live.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/snes/code-gen/turtle/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/code-gen/turtle/rom/out/turtle_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AI Turtle Conceptual Fusion on a 1993 SNES">
-  <meta name="twitter:description" content="A 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses 1,280 Subject, Element, Form, and Accent concepts—including 384 unseen pairs—into 56-opcode vector bytecode and sketches them live.">
+  <meta name="twitter:description" content="A 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses 1,280 Subject, Element, Form, and Accent concepts (including 384 unseen pairs) into 56-opcode vector bytecode and sketches them live.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/code-gen/turtle/rom/out/turtle_grid_bsnes.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%2334d399' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%2334d399'/%3E%3Ccircle cx='16' cy='7' r='3' fill='%23f2c14e'/%3E%3C/svg%3E" />
   <script>
@@ -42,7 +42,7 @@
 
       <nav class="nav-links" aria-label="Section navigation">
         <a href="#viewport">Live Demo</a>
-        <a href="#architecture">How It Works</a>
+        <a href="#architecture">Architecture</a>
         <a href="#cartridge">Real Hardware</a>
       </nav>
 
@@ -133,8 +133,7 @@
                 <span class="ood-tag" id="ood-tag">[OOD] Unseen Fusion</span>
                 <span class="ood-note" id="ood-note">Held out from training</span>
               </div>
-              <button type="button" class="ood-cycle-btn" id="btn-try-ood" title="Cycle 12 strictly held-out OOD conceptual fusions (SELECT)">
-                <span class="ood-cycle-spark" aria-hidden="true">✦</span>
+              <button type="button" class="ood-cycle-btn" id="btn-try-ood" title="Cycle 12 held-out OOD conceptual fusions (SELECT)">
                 <span>Try Unseen [OOD]</span>
               </button>
             </div>
@@ -365,7 +364,7 @@
             <div class="pipeline-header">
               <div>
                 <h3 class="panel-title">Live 4-Stage Conceptual Fusion Pipeline</h3>
-                <p class="pipeline-sub">Follow one strictly held-out <code>[OOD]</code> fusion from 4 prompt tokens to a finished Mode&nbsp;3 drawing.</p>
+                <p class="pipeline-sub">Follow one held-out <code>[OOD]</code> fusion from 4 prompt tokens to a finished Mode&nbsp;3 drawing.</p>
               </div>
               <div class="segmented" id="pipe-prompt-pills" role="group" aria-label="Select held-out OOD fusion"></div>
             </div>
@@ -668,7 +667,7 @@
 
           <figure class="capture-card" style="margin:0">
             <div class="capture-frame">
-              <img src="./rom/out/turtle_grid_bsnes.png" alt="Six strictly held-out unseen fusions rendered on bsnes: Cat+Ice, Castle+Fire, Rocket+Floral, Tree+Cyber, Dragon+Ice, and Owl+Cosmic" loading="lazy" />
+              <img src="./rom/out/turtle_grid_bsnes.png" alt="Six held-out unseen fusions rendered on bsnes: Cat+Ice, Castle+Fire, Rocket+Floral, Tree+Cyber, Dragon+Ice, and Owl+Cosmic" loading="lazy" />
             </div>
             <figcaption class="capture-cap">
               Six held-out <code>[OOD]</code> fusions (Cat+Ice, Castle+Fire, Rocket+Floral, Tree+Cyber, Dragon+Ice, and Owl+Cosmic) generated and rasterized on the cartridge.

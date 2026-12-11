@@ -336,9 +336,7 @@ export function createCatCodeTour(container) {
         </div>
 
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="cat-ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="cat-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="cat-ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -554,9 +552,7 @@ export function createCatCodeTour(container) {
     connPath: container.querySelector("#cat-ct-conn-path"),
     connPulse: container.querySelector("#cat-ct-conn-pulse"),
     connDot: container.querySelector("#cat-ct-conn-dot"),
-    btnPrev: container.querySelector("#cat-ct-prev"),
     btnPlay: container.querySelector("#cat-ct-play"),
-    btnNext: container.querySelector("#cat-ct-next"),
     pills: Array.from(container.querySelectorAll("[data-ct-step]")),
     blocks: Array.from(container.querySelectorAll("[data-ct-block]")),
     panes: Array.from(container.querySelectorAll("[data-ct-pane]")),
@@ -1358,8 +1354,6 @@ export function createCatCodeTour(container) {
     });
   });
 
-  dom.btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener("click", () => setPlaying(!st.playing));
 
   // Step 0 controls

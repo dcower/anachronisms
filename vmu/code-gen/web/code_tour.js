@@ -333,9 +333,7 @@ export function createVmuCodeTour(container, opts = {}) {
         </div>
 
         <div class="vct-controls">
-          <button type="button" class="vct-btn" id="vmu-ct-prev" aria-label="Previous assembly block">&larr; Prev</button>
           <button type="button" class="vct-btn vct-btn-play is-active" id="vmu-ct-play" aria-pressed="true">&#10074;&#10074; Pause</button>
-          <button type="button" class="vct-btn" id="vmu-ct-next" aria-label="Next assembly block">Next &rarr;</button>
         </div>
       </div>
 
@@ -492,9 +490,7 @@ export function createVmuCodeTour(container, opts = {}) {
     connPath: container.querySelector('#vmu-ct-conn-path'),
     connPulse: container.querySelector('#vmu-ct-conn-pulse'),
     connDot: container.querySelector('#vmu-ct-conn-dot'),
-    btnPrev: container.querySelector('#vmu-ct-prev'),
     btnPlay: container.querySelector('#vmu-ct-play'),
-    btnNext: container.querySelector('#vmu-ct-next'),
     pills: Array.from(container.querySelectorAll('[data-vct-step]')),
     blocks: Array.from(container.querySelectorAll('[data-vct-block]')),
     panes: Array.from(container.querySelectorAll('[data-vct-pane]')),
@@ -921,8 +917,6 @@ export function createVmuCodeTour(container, opts = {}) {
     });
   });
 
-  dom.btnPrev.addEventListener('click', () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener('click', () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener('click', () => setPlaying(!st.playing));
 
   dom.wramBtns.forEach((btn) => {

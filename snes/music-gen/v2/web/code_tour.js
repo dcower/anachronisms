@@ -74,7 +74,7 @@ const STEPS = [
     blockTag: "CPU 1 · SuperFX GSU-2 (21.47 MHz) · Bank $41",
     lineRange: "Lines 467–492 · 218–249",
     summary:
-      "All 22,006 bytes of weights, LUTs, and formant tables live in linear ROM Bank $41 with zero bank crossings. Each byte unpacks 4 ternary trits with zero-skips, scales via single-cycle FMULT; ROL, and slices the 96-row LM_HEAD down to each slot's valid [lo..hi] window—cutting output matvec work by 84%.",
+      "All 22,006 bytes of weights, LUTs, and formant tables live in linear ROM Bank $41 with zero bank crossings. Each byte unpacks 4 ternary trits with zero-skips, scales via single-cycle FMULT; ROL, and slices the 96-row LM_HEAD down to each slot's valid [lo..hi] window, cutting output matvec work by 84%.",
     lines: [
       [467, ".row_lp:"],
       [468, "    move r14, r9"],
@@ -631,7 +631,7 @@ export function createMusicCodeTour(model) {
 
     ctx.font = "600 9px ui-monospace, Menlo, monospace";
     ctx.fillStyle = "#98a2b3";
-    ctx.fillText("WRAM !NEXT_BAR_BUF — 30-Token Bar Packet (+ 72 B AI BRR)", 10, 14);
+    ctx.fillText("WRAM !NEXT_BAR_BUF · 30-Token Bar Packet (+ 72 B AI BRR)", 10, 14);
 
     const cols = 10;
     const cw = (w - 20) / cols;

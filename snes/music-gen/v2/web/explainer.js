@@ -327,7 +327,7 @@ export function createMusicExplainer(model, synth) {
     }
 
     if (brrDescEl) {
-      brrDescEl.innerHTML = `<strong>${meta.name}</strong> · <span class="magenta">${meta.formant}</span> — ${meta.desc}`;
+      brrDescEl.innerHTML = `<strong>${meta.name}</strong> · <span class="magenta">${meta.formant}</span> · ${meta.desc}`;
     }
 
     if (brrHexGrid) {
@@ -568,7 +568,7 @@ export function createMusicExplainer(model, synth) {
         return `${midiToName(m)} (0x${p.toString(16).toUpperCase().padStart(4, "0")})`;
       });
       harmReadout.innerHTML = `
-        <strong>${CHORD_NAMES[selChord]}</strong> · <span>${ARP_NAMES[selArp]}</span> — ${ARP_FEELS[selArp]}
+        <strong>${CHORD_NAMES[selChord]}</strong> · <span>${ARP_NAMES[selArp]}</span> · ${ARP_FEELS[selArp]}
         <span class="harm-pitch-list">VxPITCH: ${pitches.join(" · ")}</span>
       `;
     }

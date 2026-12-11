@@ -103,7 +103,7 @@ const STEPS = [
     blockTag: "Block 4 · $01:8800 · GsuRunDWChan (250/512 B)",
     lineRange: "L523–544",
     summary:
-      "Instead of mixing channels inside 3×3 spatial passes, each channel convolves independently across 9 precomputed SRAM row pointers. Out-of-bounds edges load neutral biased zero (128) cleanly with zero border copies.",
+      "Instead of mixing channels inside 3×3 spatial passes, each channel convolves independently across 9 precomputed SRAM row pointers. Out-of-bounds edges load neutral biased zero (128) with no border copies.",
     lines: [
       [523, "    ibt r10, #!V_TAP0"],
       [524, "    ibt r12, #9"],
@@ -322,9 +322,7 @@ export function createFastCodeTour(container) {
         </div>
 
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="fast-ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="fast-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="fast-ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -517,9 +515,7 @@ export function createFastCodeTour(container) {
     connPath: container.querySelector("#fast-ct-conn-path"),
     connPulse: container.querySelector("#fast-ct-conn-pulse"),
     connDot: container.querySelector("#fast-ct-conn-dot"),
-    btnPrev: container.querySelector("#fast-ct-prev"),
     btnPlay: container.querySelector("#fast-ct-play"),
-    btnNext: container.querySelector("#fast-ct-next"),
     pills: Array.from(container.querySelectorAll("[data-ct-step]")),
     blocks: Array.from(container.querySelectorAll("[data-ct-block]")),
     panes: Array.from(container.querySelectorAll("[data-ct-pane]")),
@@ -1077,8 +1073,6 @@ export function createFastCodeTour(container) {
   dom.blocks.forEach((b) => {
     b.addEventListener("click", () => selectStep(Number(b.dataset.ctBlock), false));
   });
-  dom.btnPrev.addEventListener("click", () => selectStep(st.stepIdx - 1, true));
-  dom.btnNext.addEventListener("click", () => selectStep(st.stepIdx + 1, true));
   dom.btnPlay.addEventListener("click", () => {
     st.playing = !st.playing;
     dom.btnPlay.classList.toggle("active", st.playing);

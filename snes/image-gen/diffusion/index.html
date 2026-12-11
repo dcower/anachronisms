@@ -42,7 +42,7 @@
 
       <nav class="nav-links" aria-label="Section navigation">
         <a href="#viewport">Diffuser</a>
-        <a href="#how-it-works">How It Works</a>
+        <a href="#how-it-works">Architecture</a>
         <a href="#training">Training</a>
         <a href="#rom">ROM</a>
       </nav>
@@ -261,7 +261,7 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">Architecture</div>
-          <h2>Iterative pixel diffusion inside 64 KB of SRAM</h2>
+          <h2>Rectified Flow U-Net &amp; 64 KB SRAM Layout</h2>
           <p class="section-desc">
             Standard diffusion models take 50 to 1,000 floating-point steps and gigabytes of VRAM. Straightening
             the noise-to-image flow with Rectified Flow + 1-round reflow cuts inference to 4–6 integer Euler steps,
@@ -287,7 +287,7 @@
           <div class="panel rf-panel">
             <div class="rf-header">
               <div>
-                <h3 class="panel-title">Rectified Flow + 1-Round Reflow: Straightening Diffusion for 1993 Silicon</h3>
+                <h3 class="panel-title">Rectified Flow + 1-Round Reflow</h3>
                 <p class="pipeline-sub">
                   Curved DDPM paths veer off-course when taking large jumps. Reflow retrains on deterministic
                   (noise, cat) pairs so velocity vectors point straight toward the target cat, making 4–6 coarse
@@ -391,8 +391,6 @@
                 </div>
 
                 <div class="strip-controls-col">
-                  <div class="strip-pills" id="exp-strip-pills" role="group" aria-label="Select strip 1 to 8"></div>
-
                   <div class="scrub-controls">
                     <button type="button" class="play-btn" id="exp-strip-play" aria-pressed="false">
                       <span class="play-icon" aria-hidden="true">▶</span>
@@ -608,7 +606,7 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">Training &amp; Reflow</div>
-          <h2>Trained for straight trajectories and 8-bit integer math</h2>
+          <h2>Reflow Distillation &amp; Quantization-Aware Training</h2>
           <p class="section-desc">
             The U-Net starts as a continuous-time Rectified Flow teacher trained on 64×64 Persian cat portraits
             across six coat classes, then goes through a 1-round Reflow pass on deterministic noise-to-cat pairs to

@@ -92,7 +92,6 @@ async function boot() {
   const seedInputEl = document.getElementById("seed-input");
   const btnSeedPrev = document.getElementById("btn-seed-prev");
   const btnSeedNext = document.getElementById("btn-seed-next");
-  const btnNewGame = document.getElementById("btn-new-game");
 
   const btnPaceLive = document.getElementById("btn-pace-live");
   const btnPaceInstant = document.getElementById("btn-pace-instant");
@@ -417,7 +416,6 @@ async function boot() {
     st.seed = val;
     startGeneration(false);
   });
-  btnNewGame.addEventListener("click", () => inventNewSeed());
   btnInspectToggle.addEventListener("click", () => toggleInspect());
 
   // Display bar controls

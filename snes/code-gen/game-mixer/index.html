@@ -4,16 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AI Game Mixer on a 1993 SNES</title>
-  <meta name="description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses up to 3 arcade genres plus a twist across 1,008 combinations—forging custom 16x16 4bpp sprites and playable 60 FPS bytecode live on hardware." />
+  <meta name="description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses up to 3 arcade genres plus a twist across 1,008 combinations, forging custom 16x16 4bpp sprites and playable 60 FPS bytecode on hardware." />
   <link rel="canonical" href="https://dcower.com/anachronisms/snes/code-gen/game-mixer/">
   <meta property="og:title" content="AI Game Mixer on a 1993 SNES">
-  <meta property="og:description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses up to 3 arcade genres plus a twist across 1,008 combinations—forging custom 16x16 4bpp sprites and playable 60 FPS bytecode live on hardware.">
+  <meta property="og:description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses up to 3 arcade genres plus a twist across 1,008 combinations, forging custom 16x16 4bpp sprites and playable 60 FPS bytecode on hardware.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/snes/code-gen/game-mixer/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/code-gen/game-mixer/rom/out/mixer_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AI Game Mixer on a 1993 SNES">
-  <meta name="twitter:description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses up to 3 arcade genres plus a twist across 1,008 combinations—forging custom 16x16 4bpp sprites and playable 60 FPS bytecode live on hardware.">
+  <meta name="twitter:description" content="A 128 KB 1993 SNES SuperFX cartridge running a 1.58-bit MinGRU language model that fuses up to 3 arcade genres plus a twist across 1,008 combinations, forging custom 16x16 4bpp sprites and playable 60 FPS bytecode on hardware.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/code-gen/game-mixer/rom/out/mixer_grid_bsnes.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='13' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
   <script>
@@ -42,7 +42,7 @@
 
       <nav class="nav-links" aria-label="Section navigation">
         <a href="#viewport">Live Demo</a>
-        <a href="#architecture">How It Works</a>
+        <a href="#architecture">Architecture</a>
         <a href="#cartridge">Real Hardware</a>
       </nav>
 
@@ -112,7 +112,7 @@
               <div
                 class="ood-pill is-ood"
                 id="ood-badge"
-                title="This mashup combination was strictly held out from training"
+                title="This mashup combination was held out from training"
                 aria-live="polite"
               >
                 <span class="ood-dot" aria-hidden="true"></span>
@@ -123,9 +123,8 @@
                 type="button"
                 class="ood-cycle-btn"
                 id="btn-try-ood"
-                title="Cycle curated strictly held-out [OOD] 2-game and 3-game mashups (SELECT)"
+                title="Cycle curated held-out [OOD] 2-game and 3-game mashups (SELECT)"
               >
-                <span class="ood-cycle-spark" aria-hidden="true">✦</span>
                 <span>Try Unseen [OOD]</span>
               </button>
             </div>
@@ -380,8 +379,8 @@
               <p>
                 DMAs the newly forged 4bpp sprites straight from Cart SRAM into OBJ VRAM during VBlank, blends
                 the two genres' 15-bit palettes with shift-and-add halving, compiles Part&nbsp;2 bytecode into
-                concurrent bitmask channels, and drives the entire Mode&nbsp;1 + OAM mashup at a locked
-                <strong>60.0&nbsp;FPS</strong> with zero hardware division.
+                concurrent bitmask channels, and drives the Mode&nbsp;1 + OAM mashup at
+                <strong>60.0&nbsp;FPS</strong> with no hardware division.
               </p>
             </div>
           </div>
@@ -392,7 +391,7 @@
               <div>
                 <h3 class="panel-title">Live 4-Stage Mashup Pipeline</h3>
                 <p class="pipeline-sub">
-                  Trace a strictly held-out <code>[OOD]</code> combination from 4 prompt slots to custom sprites and live 60&nbsp;FPS gameplay.
+                  Trace a held-out <code>[OOD]</code> combination from 4 prompt slots to custom sprites and live 60&nbsp;FPS gameplay.
                 </p>
               </div>
               <div class="segmented" id="pipe-mashup-pills" role="group" aria-label="Select unseen OOD mashup"></div>
@@ -498,7 +497,7 @@
             <div class="panel ood-panel">
               <div class="panel-head">
                 <h3 class="panel-title">Held-Out Generalization: 99.55% Playable (656 Unseen)</h3>
-                <span class="panel-note">Zero-leakage holdout</span>
+                <span class="panel-note">Held-out split</span>
               </div>
               <p class="panel-desc">
                 Only 352 of the 1,008 genre combinations appear in training. The other <strong>656 combinations
@@ -544,7 +543,7 @@
                 </div>
                 <div class="ood-reason">
                   <strong>Shared coordinate physics &amp; compiler guards.</strong>
-                  <span>Every entity lives in the same 240&times;184 Q8.8 arena with shared collision rules, plus three 65C816 safety guards that guarantee an active target, a player weapon when enemies or bricks exist, and non-empty sprites.</span>
+                  <span>Every entity lives in the same 240&times;184 Q8.8 arena with shared collision rules, plus three 65C816 safety guards that ensure an active target, a player weapon when enemies or bricks exist, and non-empty sprites.</span>
                 </div>
               </div>
             </div>
@@ -730,12 +729,12 @@
             <div class="capture-frame">
               <img
                 src="./rom/out/mixer_grid_bsnes.png"
-                alt="Six strictly held-out unseen game mashups captured live on bsnes"
+                alt="Six held-out unseen game mashups captured live on bsnes"
                 loading="lazy"
               />
             </div>
             <figcaption class="capture-cap">
-              Six strictly held-out <code>[OOD]</code> 2-game and 3-game mashups synthesized, sprite-forged, and played live on the 1993 SNES cartridge.
+              Six held-out <code>[OOD]</code> 2-game and 3-game mashups synthesized, sprite-forged, and played live on the 1993 SNES cartridge.
             </figcaption>
           </figure>
         </div>

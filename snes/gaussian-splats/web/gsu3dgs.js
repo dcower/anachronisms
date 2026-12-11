@@ -29,7 +29,7 @@ export const MIN_CAM_DIST = 12288;     // 1.5 in Q3.13 (SNES L bumper limit)
 export const MAX_CAM_DIST = 26624;     // 3.25 in Q3.13 (SNES R bumper limit)
 
 export const VFX_MODES = [
-  { id: 0, key: "off", label: "Clean", hudBadge: "OFF  ", desc: "Original bit-exact 3DGS" },
+  { id: 0, key: "off", label: "Clean", hudBadge: "OFF  ", desc: "Original base 3DGS" },
   { id: 1, key: "relight", label: "Relight", hudBadge: "LIGHT", desc: "Dynamic orbiting 3D directional light" },
   { id: 2, key: "twist", label: "Twist", hudBadge: "TWIST", desc: "3D tornado helix deformation" },
   { id: 3, key: "wobble", label: "Wobble", hudBadge: "WOBBL", desc: "3D jelly wave + breathing scale" },

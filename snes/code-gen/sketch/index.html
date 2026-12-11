@@ -42,7 +42,7 @@
 
       <nav class="nav-links" aria-label="Section navigation">
         <a href="#viewport">Draw &amp; Synthesize</a>
-        <a href="#architecture">How It Works</a>
+        <a href="#architecture">Architecture</a>
         <a href="#cartridge">Real Hardware</a>
       </nav>
 
@@ -105,7 +105,7 @@
             </div>
 
             <!-- 12 Unseen OOD Shape Quick-Pick Grid -->
-            <div class="preset-strip" id="preset-strip" role="group" aria-label="12 never-seen showcase shapes"></div>
+            <div class="preset-strip" id="preset-strip" role="group" aria-label="12 held-out showcase shapes"></div>
 
             <!-- Seamless Screen + Docked SNES Controller -->
             <div class="console-unit">
@@ -338,7 +338,7 @@
             <div class="pipeline-header">
               <div>
                 <h3 class="panel-title">Live 4-Stage Closed-Loop Synthesis</h3>
-                <p class="pipeline-sub">Inspect one synthesis step on a never-seen shape from raw pixel error to verified bytecode.</p>
+                <p class="pipeline-sub">Inspect one synthesis step on a held-out shape from raw pixel error to verified bytecode.</p>
               </div>
               <div class="segmented" id="pipe-shape-pills" role="group" aria-label="Select unseen showcase shape"></div>
             </div>
@@ -403,27 +403,23 @@
                   <canvas id="pipe-stage-3" width="160" height="128" aria-label="Stage 4: Updated reconstruction after committing winning primitive"></canvas>
                 </div>
                 <p>
-                  Only a strictly improving stroke commits; otherwise the chip emits <code>HALT</code>.
-                  The updated canvas immediately becomes the next step's error map.
+                  Only an improving stroke commits; otherwise the chip emits <code>HALT</code>.
+                  The updated canvas becomes the next step's error map.
                 </p>
               </article>
             </div>
           </div>
 
-          <!-- Zero-Memorization Generalization & Additive/Subtractive Sculpting Explorer -->
+          <!-- Generalization & Additive/Subtractive Sculpting Explorer -->
           <div class="panel gen-panel">
             <div class="pipeline-header">
               <div>
-                <h3 class="panel-title">Zero-Memorization Generalization: 60,000 Random Shapes → 85.2% Unseen IoU</h3>
+                <h3 class="panel-title">Generalization: 60,000 Random Shapes → 85.2% Unseen IoU</h3>
                 <p class="pipeline-sub">
-                  Trained exclusively on random procedural CSG compositions, the model scores <strong>85.2% mean IoU</strong>
+                  Trained on random procedural CSG compositions, the model scores <strong>85.2% mean IoU</strong>
                   on 12 held-out icons, matching its <strong>85.2% IoU</strong> on 200 random validation shapes.
                   Click any shape below to inspect its ADD/SUB sequence or load it into the sketchpad.
                 </p>
-              </div>
-              <div class="gen-stat-pills">
-                <span class="gen-pill gold">12 Unseen Icons: <strong>85.2%</strong></span>
-                <span class="gen-pill cyan">200 Random Val: <strong>85.2%</strong></span>
               </div>
             </div>
 
@@ -544,7 +540,7 @@
                     <span>576 int8 inputs</span>
                   </div>
                   <code>v_in = [48·(T − R), ±48·T, 3·miss_row/col, 3·over_row/col]</code>
-                  <p>Bounding every input to <code>[-48, +48]</code> guarantees the 576-wide dot product never exceeds <code>±27,648</code>, staying inside a 16-bit signed accumulator.</p>
+                  <p>Bounding every input to <code>[-48, +48]</code> keeps the 576-wide dot product within <code>±27,648</code>, staying inside a 16-bit signed accumulator.</p>
                 </div>
                 <div class="math-item">
                   <div class="math-item-head">
@@ -552,7 +548,7 @@
                     <span>4 trits / byte</span>
                   </div>
                   <code>val = (acc * mult_q15) &gt;&gt; 15; out = clamp_i8(val + bias)</code>
-                  <p>Zero trits skip Cart SRAM reads entirely, while a single hardware <code>FMULT; ROL</code> scales each row without floating point or 32-bit math.</p>
+                  <p>Zero trits skip Cart SRAM reads, while a single hardware <code>FMULT; ROL</code> scales each row without floating point or 32-bit math.</p>
                 </div>
               </div>
             </div>
@@ -569,7 +565,7 @@
                     <span>4 bytes / op</span>
                   </div>
                   <code>RECT± · CIRC± · HLIN+ · VLIN+ · DGR+ · DGL+ · TRI+ · HALT</code>
-                  <p>Giving the chip erase primitives (<code>RECT-</code>, <code>CIRC-</code>) lets it lay down a bold silhouette first and punch out doors, eyes, and letter counters afterward.</p>
+                  <p>Giving the chip erase primitives (<code>RECT-</code>, <code>CIRC-</code>) lets it lay down a silhouette first and punch out doors, eyes, and letter counters afterward.</p>
                 </div>
                 <div class="math-item">
                   <div class="math-item-head">
@@ -577,7 +573,7 @@
                     <span>Max 65,280</span>
                   </div>
                   <code>inter * best_union &gt; best_inter * union</code>
-                  <p>Because <code>inter ≤ 255</code> and <code>union ≤ 256</code>, cross-multiplying IoU fractions fits inside unsigned 16-bit <code>LMULT</code> without division, guaranteeing monotonic IoU improvement on every step.</p>
+                  <p>Because <code>inter ≤ 255</code> and <code>union ≤ 256</code>, cross-multiplying IoU fractions fits inside unsigned 16-bit <code>LMULT</code> without division, ensuring monotonic IoU improvement on every step.</p>
                 </div>
               </div>
             </div>

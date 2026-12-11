@@ -2461,9 +2461,9 @@ a:hover {
     white-space: nowrap;
   }
   .vct-controls {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: auto;
+    display: flex;
+    justify-content: flex-end;
   }
   .vct-pre {
     font-size: 0.66rem;

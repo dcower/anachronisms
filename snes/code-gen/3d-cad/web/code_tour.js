@@ -77,7 +77,7 @@ const STEPS = [
     blockTag: "Blocks 2 & 4 · $01:8400 / $01:8800",
     lineRange: "L417–435, L469–487, L756–761",
     summary:
-      "Each ROM byte holds 4 ternary weights (-1, 0, +1). When a trit decodes as 00, trit_fast() skips the SRAM load completely—turning inner-loop multiplies into sparse adds/subs scaled once per row with FMULT; ROL.",
+      "Each ROM byte holds 4 ternary weights (-1, 0, +1). When a trit decodes as 00, trit_fast() skips the SRAM load, turning inner-loop multiplies into sparse adds/subs scaled once per row with FMULT; ROL.",
     lines: [
       [417, "macro trit_fast()"],
       [418, "    lsr                      ; CY = b0"],
@@ -164,7 +164,7 @@ const STEPS = [
     blockTag: "Blocks 12–13 · $01:9800–$01:9A00",
     lineRange: "L1898–1909, L2012–2040",
     summary:
-      "Front-facing triangles walk back-to-front from bucket 255 to 0. Edge slopes come from one FMULT; ROL against INV_DY_LUT, and the tightest inner loop is just LOOP / PLOT—streaming straight into 8bpp Mode 3 bitplanes.",
+      "Front-facing triangles walk back-to-front from bucket 255 to 0. Edge slopes come from one FMULT; ROL against INV_DY_LUT, and the inner loop is LOOP / PLOT, streaming straight into 8bpp Mode 3 bitplanes.",
     lines: [
       [1898, "    ; da_q6 = step_q6(x2-x0, y2-y0) via INV_DY_LUT"],
       [1903, "    from r7 : sub r3                 ; dx = x2 - x0"],
@@ -209,9 +209,7 @@ export function createMesh3dCodeTour(root, model) {
         </div>
         <div class="ct-step-pills" id="ct-step-pills"></div>
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="ct-prev">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play" id="ct-play">▶ Auto Tour</button>
-          <button type="button" class="ct-btn" id="ct-next">Next →</button>
         </div>
       </div>
 
@@ -651,8 +649,6 @@ export function createMesh3dCodeTour(root, model) {
       playTimer = setInterval(() => selectStep(activeIdx + 1), 4200);
     }
   });
-  root.querySelector("#ct-prev").addEventListener("click", () => { stopAuto(); selectStep(activeIdx - 1); });
-  root.querySelector("#ct-next").addEventListener("click", () => { stopAuto(); selectStep(activeIdx + 1); });
 
   codeBody.addEventListener("scroll", () => requestAnimationFrame(updateBridge));
   window.addEventListener("resize", () => requestAnimationFrame(updateBridge));

@@ -370,7 +370,6 @@ export function createVisualExplainer({ onSelectScene, onInspectAssembly } = {})
     rotMiniGaus: document.getElementById("rot-mini-gaus"),
     rotMiniStock: document.getElementById("rot-mini-stock"),
     rotJumpAsm: document.getElementById("rot-jump-asm"),
-    rotTryPointCloud: document.getElementById("rot-try-pointcloud"),
 
     splatGpu: document.getElementById("exp-splat-gpu"),
     splatBayerGrid: document.getElementById("exp-bayer-grid"),
@@ -1044,10 +1043,6 @@ export function createVisualExplainer({ onSelectScene, onInspectAssembly } = {})
     if (els.rotLegDmaLbl) els.rotLegDmaLbl.innerHTML = `<strong>${dmaLabel}</strong>`;
     if (els.rotLegDma) els.rotLegDma.textContent = `~${segDma} ms`;
     if (els.rotVerdict) els.rotVerdict.textContent = verdict;
-    if (els.rotTryPointCloud) {
-      els.rotTryPointCloud.textContent =
-        mode === "pointcloud" ? "Back to Gaussian Blend →" : "Compare Point Cloud (X) →";
-    }
   }
 
   if (els.rotModeTabs) {
@@ -1061,12 +1056,6 @@ export function createVisualExplainer({ onSelectScene, onInspectAssembly } = {})
       if (typeof onInspectAssembly === "function") {
         onInspectAssembly(0);
       }
-    });
-  }
-
-  if (els.rotTryPointCloud) {
-    els.rotTryPointCloud.addEventListener("click", () => {
-      setRotMode(local.rotMode === "pointcloud" ? "gaussian" : "pointcloud");
     });
   }
 

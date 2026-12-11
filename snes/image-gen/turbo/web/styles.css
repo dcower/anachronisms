@@ -2442,7 +2442,7 @@ code,
   .ct-toolbar { padding: 10px 11px; gap: 8px; }
   .ct-step-pills { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ct-step-pills .ct-pill:last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }
-  .ct-controls { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ct-controls { display: inline-flex; }
   .ct-pre { font-size: 0.67rem; }
   .ct-ln { width: 32px; padding-right: 7px; }
   .ct-dual-canvas { grid-template-columns: minmax(0, 1fr); }

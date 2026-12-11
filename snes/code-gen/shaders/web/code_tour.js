@@ -76,7 +76,7 @@ const STEPS = [
     blockTag: "Cache Block 2 · $01:8400",
     lineRange: "L319–338, L370–380",
     summary:
-      "Every linear layer packs four 1.58-bit weights ({−1, 0, +1}) into one ROM byte LSB-first. Two right shifts decode each trit into the Carry flag—when a weight is 00, the branch skips SRAM completely.",
+      "Every linear layer packs four 1.58-bit weights ({−1, 0, +1}) into one ROM byte LSB-first. Two right shifts decode each trit into the Carry flag; when a weight is 00, the branch skips the SRAM load.",
     lines: [
       [319, "macro trit_fast()"],
       [320, "    lsr                      ; CY = b0"],
@@ -184,7 +184,7 @@ const STEPS = [
     blockTag: "Cache Block 6 · $01:8C00",
     lineRange: "L902–992, L1040–1050",
     summary:
-      "Every single VM opcode, fused Spill+Push entry point, central threaded dispatch hub, and 2×2 Mode 3 hardware PLOT flush fits inside one 512-byte I-cache block—zero cache misses across all 5,120 pixels.",
+      "All 32 VM opcodes, fused Spill+Push entry points, the threaded dispatch hub, and the 2×2 Mode 3 hardware PLOT flush fit inside one 512-byte I-cache block with no cache misses across all 5,120 pixels.",
     lines: [
       [902, "VmOp00_X_S:   stw (r8) : inc r8 : inc r8"],
       [903, "VmOp00_X:     move r0, r1 : iwt r15, #VmNext : nop"],
@@ -286,9 +286,7 @@ export function createDemosceneCodeTour(container) {
         </div>
 
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="dsfx-ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="dsfx-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="dsfx-ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -451,9 +449,7 @@ export function createDemosceneCodeTour(container) {
     connPath: container.querySelector("#dsfx-ct-conn-path"),
     connPulse: container.querySelector("#dsfx-ct-conn-pulse"),
     connDot: container.querySelector("#dsfx-ct-conn-dot"),
-    btnPrev: container.querySelector("#dsfx-ct-prev"),
     btnPlay: container.querySelector("#dsfx-ct-play"),
-    btnNext: container.querySelector("#dsfx-ct-next"),
     pills: Array.from(container.querySelectorAll("[data-ct-step]")),
     blocks: Array.from(container.querySelectorAll("[data-ct-block]")),
     panes: Array.from(container.querySelectorAll("[data-ct-pane]")),
@@ -613,7 +609,7 @@ export function createDemosceneCodeTour(container) {
       dom.tritVerdict.textContent = `10 (−1) → ldb (r7) = ${fmtSigned(activeVec)} → R4 −= ${activeVec}`;
     } else {
       dom.tritVerdict.className = "ct-verdict skip";
-      dom.tritVerdict.textContent = `00 (0) → bcc ?done — skipped SRAM load!`;
+      dom.tritVerdict.textContent = `00 (0) → bcc ?done (skipped SRAM load)`;
     }
 
     const totalSeen = st.byteIdx * 4 + st.tritSub + 1;
@@ -954,8 +950,6 @@ export function createDemosceneCodeTour(container) {
     });
   });
 
-  dom.btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener("click", () => setPlaying(!st.playing));
 
   dom.byteSlider.addEventListener("input", () => {

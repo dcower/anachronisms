@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SNES AI Symphony — Infinite 5-Track AI Music &amp; Live BRR Synth on a 1993 SNES</title>
+  <title>SNES AI Symphony: Infinite 5-Track AI Music &amp; Live BRR Synth on a 1993 SNES</title>
   <meta name="description" content="A 1993 SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU symphony composer AND a live on-chip 72-byte Sony BRR vocal formant synthesizer across all three console chips, backed by a 36.8 KB multi-cycle SNES soundfont." />
   <link rel="canonical" href="https://dcower.com/anachronisms/snes/music-gen/v2/">
-  <meta property="og:title" content="SNES AI Symphony — Infinite 5-Track AI Music &amp; Live BRR Synth on a 1993 SNES">
+  <meta property="og:title" content="SNES AI Symphony: Infinite 5-Track AI Music &amp; Live BRR Synth on a 1993 SNES">
   <meta property="og:description" content="A 1993 SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU symphony composer AND a live on-chip 72-byte Sony BRR vocal formant synthesizer across all three console chips, backed by a 36.8 KB multi-cycle SNES soundfont.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/snes/music-gen/v2/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/music-gen/v2/rom/out/music_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="SNES AI Symphony — Infinite 5-Track AI Music &amp; Live BRR Synth on a 1993 SNES">
+  <meta name="twitter:title" content="SNES AI Symphony: Infinite 5-Track AI Music &amp; Live BRR Synth on a 1993 SNES">
   <meta name="twitter:description" content="A 1993 SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU symphony composer AND a live on-chip 72-byte Sony BRR vocal formant synthesizer across all three console chips, backed by a 36.8 KB multi-cycle SNES soundfont.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/music-gen/v2/rom/out/music_grid_bsnes.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23e879f9' stroke-width='2'/%3E%3Cpath d='M12 22V10l10-2v12' fill='none' stroke='%23f2c14e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='9.5' cy='22' r='2.5' fill='%2334d399'/%3E%3Ccircle cx='19.5' cy='20' r='2.5' fill='%23e879f9'/%3E%3C/svg%3E" />
@@ -42,7 +42,7 @@
 
       <nav class="nav-links" aria-label="Section navigation">
         <a href="#studio">Live Studio</a>
-        <a href="#architecture">How It Works</a>
+        <a href="#architecture">Architecture</a>
         <a href="#cartridge">Real Hardware</a>
       </nav>
 
@@ -539,10 +539,10 @@
                 <button type="button" class="mini-action-btn emerald" id="btn-harmony-play">▶ Audition</button>
               </div>
               <p class="panel-desc">
-                Click any lush JRPG chord (<code>Cadd9</code>, <code>Fmaj7</code>, <code>G/B</code>, <code>Esus4</code>)
-                and arpeggio mode to audition the real multi-cycle BRR strings/harp and inspect the 8-step key-on matrix.
+                Click any chord (<code>Cadd9</code>, <code>Fmaj7</code>, <code>G/B</code>, <code>Esus4</code>)
+                and arpeggio mode to audition the multi-cycle BRR strings/harp and inspect the 8-step key-on matrix.
               </p>
-              <div class="harm-chip-row" id="harmony-chord-grid" aria-label="16 lush JRPG chords"></div>
+              <div class="harm-chip-row" id="harmony-chord-grid" aria-label="16 chords"></div>
               <div class="harm-chip-row arp-row" id="harmony-arp-grid" aria-label="8 S-DSP arpeggio patterns"></div>
               <div class="canvas-stage compact">
                 <canvas id="harmony-canvas" width="520" height="124" aria-label="8-step 3-voice chord and arpeggio bitmask grid"></canvas>
@@ -771,7 +771,7 @@
             />
           </div>
           <figcaption class="capture-cap">
-            16-bar macro song arcs across all 8 musical worlds plus a continuous 12-bar live style morph
+            16-bar macro song arcs across all 8 styles plus a continuous 12-bar live style morph
             (<code>Overworld → Boss → Water</code>) with persistent recurrent memory and live vocal BRR waveforms.
           </figcaption>
         </figure>

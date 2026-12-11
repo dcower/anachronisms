@@ -37,7 +37,7 @@ const EVAL_SPLITS = {
     lift: "+30.4%",
     recovered: 80,
     avgTries: "2.8 tries",
-    note: "120 ordered 2-op pairs were completely excluded from training (and barred from appearing as subsequences in 3-op training examples). Verification lifts unseen test accuracy by +30.4%.",
+    note: "120 ordered 2-op pairs were excluded from training (and barred from appearing as subsequences in 3-op training examples). Verification lifts unseen test accuracy by +30.4%.",
   },
   ood3: {
     label: "Held-Out 3-Op",

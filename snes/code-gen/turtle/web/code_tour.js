@@ -163,7 +163,7 @@ const STEPS = [
     blockTag: "Blocks 8 & 10 · $01:9000 / $01:9400",
     lineRange: "L1551–1570, L1848–1866, L1888–1904",
     summary:
-      "Cache Block 10 adds zero-multiply filled diamonds (DIAM_8/14), inverted triangles (INV_TRI_14), and crisp 9×9 sparkles (STAR_8). Every horizontal span runs a 2-instruction LOOP; PLOT that auto-increments R1 and repeats at 160 − x when MIRROR_X is on.",
+      "Cache Block 10 adds zero-multiply filled diamonds (DIAM_8/14), inverted triangles (INV_TRI_14), and 9×9 sparkles (STAR_8). Every horizontal span runs a 2-instruction LOOP; PLOT that auto-increments R1 and repeats at 160 − x when MIRROR_X is on.",
     lines: [
       [1848, ".dm_up:                      ; DIAM_8 / DIAM_14 top half"],
       [1849, "    from r6 : to r3 : sub r5 ; x0 = cx - span"],
@@ -274,9 +274,7 @@ export function createTurtleCodeTour(container) {
         </div>
 
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="trtl-ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="trtl-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="trtl-ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -448,8 +446,6 @@ export function createTurtleCodeTour(container) {
     pills: Array.from(container.querySelectorAll("[data-ct-step]")),
     blocks: Array.from(container.querySelectorAll("[data-ct-block]")),
     panes: Array.from(container.querySelectorAll("[data-ct-pane]")),
-    btnPrev: container.querySelector("#trtl-ct-prev"),
-    btnNext: container.querySelector("#trtl-ct-next"),
     btnPlay: container.querySelector("#trtl-ct-play"),
 
     trits: container.querySelector("#trtl-ct-trits"),
@@ -1008,8 +1004,6 @@ export function createTurtleCodeTour(container) {
     });
   });
 
-  dom.btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener("click", () => setPlaying(!st.playing));
 
   dom.btnNextTok.addEventListener("click", () => {

@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386</title>
-  <meta name="description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <meta name="description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
   <link rel="canonical" href="https://dcower.com/anachronisms/386/image-gen/" />
   <meta property="og:title" content="PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386" />
-  <meta property="og:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <meta property="og:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dcower.com/anachronisms/386/image-gen/" />
   <meta property="og:image" content="https://dcower.com/anachronisms/386/image-gen/out/v27_c_coats.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386" />
-  <meta name="twitter:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <meta name="twitter:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
   <meta name="twitter:image" content="https://dcower.com/anachronisms/386/image-gen/out/v27_c_coats.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161614'/%3E%3Crect x='9' y='9' width='14' height='14' rx='1' fill='none' stroke='%23e5a952' stroke-width='2'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e5a952'/%3E%3Cpath d='M12 5v4M20 5v4M12 23v4M20 23v4M5 12h4M5 20h4M23 12h4M23 20h4' stroke='%23b9b5ab' stroke-width='1.8' stroke-linecap='square'/%3E%3C/svg%3E" />
   <script>
@@ -885,14 +885,6 @@
       margin-bottom: 0.6rem;
     }
     .mg-controls input[type="range"] { flex: 1 1 130px; min-width: 100px; accent-color: var(--accent); }
-    .mg-round-pills { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.6rem; }
-    .mg-rpill {
-      appearance: none; font-family: var(--mono); font-size: 0.68rem;
-      padding: 0.22rem 0.45rem; border-radius: 4px; cursor: pointer;
-      border: 1px solid var(--border); background: var(--bg-subtle); color: var(--ink-2);
-    }
-    .mg-rpill.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
-    [data-theme="dark"] .mg-rpill.is-active { color: #121211; }
     .mg-grid {
       display: grid; grid-template-columns: repeat(16, minmax(0, 1fr));
       gap: 2px; padding: 5px; border-radius: 4px;
@@ -1148,7 +1140,7 @@
         </button>
       </div>
       <p class="act-lead">
-        From 125 KB 32&times;32 U-Nets in <code>v1</code> to 128&times;128 Rectified Flow (<code>v20–v23, v25</code>), Latent DiT (<code>v24</code>), Single-Pass R3GAN (<code>v26</code>), and MaskGIT + VQGAN (<code>v27</code>). Every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against 386 INT8 C, or click <code>[?]</code> to inspect each metric (including why <code>v26</code> scores 93.4% Sim with 0.07% Diversity).
+        From 125 KB 32&times;32 U-Nets in <code>v1</code> to 128&times;128 Rectified Flow (<code>v20–v23, v25</code>), Latent DiT (<code>v24</code>), Single-Pass R3GAN (<code>v26</code>), and MaskGIT + VQGAN (<code>v27</code>). Every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against 386 INT8 C, or click <code>[?]</code> to inspect each metric (such as <code>v26</code> scoring 93.4% Sim with 0.07% Diversity).
       </p>
 
       <div class="paper-box">
@@ -1189,27 +1181,27 @@
               <div class="row" id="chart-btns" style="gap:0.35rem;">
                 <span class="metric-chip">
                   <button class="p-btn active" data-m="c_int8_fid">FID ↓</button>
-                  <button class="q-btn" data-explain="fid" title="How 386 INT8 FID is computed">[?]</button>
+                  <button class="q-btn" data-explain="fid" title="Inspect 386 INT8 FID formula">[?]</button>
                 </span>
                 <span class="metric-chip">
                   <button class="p-btn" data-m="c_int8_aligned_fid">Aligned FID ↓</button>
-                  <button class="q-btn" data-explain="aligned_fid" title="How Aligned FID is computed">[?]</button>
+                  <button class="q-btn" data-explain="aligned_fid" title="Inspect Aligned FID formula">[?]</button>
                 </span>
                 <span class="metric-chip">
                   <button class="p-btn" data-m="c_int8_sim">Sim % ↑</button>
-                  <button class="q-btn" data-explain="sim" title="How Persian Cosine Similarity % is computed">[?]</button>
+                  <button class="q-btn" data-explain="sim" title="Inspect Persian Cosine Similarity formula">[?]</button>
                 </span>
                 <span class="metric-chip">
                   <button class="p-btn" data-m="c_int8_diversity">Diversity ↑</button>
-                  <button class="q-btn" data-explain="diversity" title="How Pairwise ResNet18 Diversity % catches mode collapse">[?]</button>
+                  <button class="q-btn" data-explain="diversity" title="Inspect Pairwise ResNet18 Diversity formula">[?]</button>
                 </span>
                 <span class="metric-chip">
                   <button class="p-btn" data-m="c_int8_vit_persian">P(Persian) ↑</button>
-                  <button class="q-btn" data-explain="vit_persian" title="How ViT P(Persian) is computed">[?]</button>
+                  <button class="q-btn" data-explain="vit_persian" title="Inspect ViT P(Persian) formula">[?]</button>
                 </span>
                 <span class="metric-chip">
                   <button class="p-btn" data-m="c_int8_lap_var">Sharpness ↑</button>
-                  <button class="q-btn" data-explain="lap_var" title="How Laplacian Sharpness & 2x2 Ratio are computed">[?]</button>
+                  <button class="q-btn" data-explain="lap_var" title="Inspect Laplacian Sharpness & 2x2 Ratio formulas">[?]</button>
                 </span>
               </div>
             </div>
@@ -1430,7 +1422,6 @@
               <input type="range" id="mg-round-slider" min="0" max="8" value="4" />
               <span class="mono" id="mg-round-readout" style="font-size:0.76rem;min-width:68px;text-align:right;">4 / 8</span>
             </div>
-            <div class="mg-round-pills" id="mg-round-pills" role="group" aria-label="MaskGIT round selector"></div>
             <div class="mg-grid" id="mg-grid" role="grid" aria-label="16 by 16 discrete VQGAN spatial token grid"></div>
             <div class="mg-inspect" id="mg-inspect">
               Hover or tap any of the 256 spatial cells to inspect its <code>8&times;8</code> pixel patch and codebook ID.
@@ -3252,7 +3243,6 @@
         ];
 
         const gridEl = document.getElementById('mg-grid');
-        const pillsEl = document.getElementById('mg-round-pills');
         const sliderEl = document.getElementById('mg-round-slider');
         const readoutEl = document.getElementById('mg-round-readout');
         const playBtn = document.getElementById('mg-play-btn');
@@ -3308,11 +3298,6 @@
         let focusIdx = 6 * 16 + 5; // Eye anchor by default
         let playTimer = null;
 
-        // Build round pills (R0..R8)
-        pillsEl.innerHTML = Array.from({ length: 9 }, (_, r) =>
-          `<button type="button" class="mg-rpill${r === curRound ? ' is-active' : ''}" data-mg-round="${r}">R${r}</button>`
-        ).join('');
-
         // Build 256 grid buttons
         gridEl.innerHTML = cells.map((cell) =>
           `<button type="button" class="mg-cell" data-mg-idx="${cell.idx}" aria-label="Row ${cell.r} Col ${cell.c}"></button>`
@@ -3353,10 +3338,6 @@
           barNoteEl.textContent = curRound === 0
             ? 'All 256 tokens start as [MASK]'
             : `+${UNMASK_COUNTS[curRound - 1]} unmasked in R${curRound}`;
-
-          pillsEl.querySelectorAll('[data-mg-round]').forEach((b) => {
-            b.classList.toggle('is-active', Number(b.dataset.mgRound) === curRound);
-          });
 
           for (let i = 0; i < 256; i++) {
             const cell = cells[i];
@@ -3406,14 +3387,6 @@
         sliderEl.addEventListener('input', () => {
           stopPlay();
           curRound = Number(sliderEl.value);
-          renderMaskgit();
-        });
-
-        pillsEl.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-mg-round]');
-          if (!btn) return;
-          stopPlay();
-          curRound = Number(btn.dataset.mgRound);
           renderMaskgit();
         });
 

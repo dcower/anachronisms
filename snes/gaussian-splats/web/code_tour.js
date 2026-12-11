@@ -82,7 +82,7 @@ const STEPS = [
     blockTag: "Cache Block 1 · $01:8200",
     lineRange: "L235–246",
     summary:
-      "The 3×3 Q1.15 camera matrix is built once per frame with R01 = 0 (no roll). Each splat runs just 8 four-cycle hardware FMULTs to rotate (3 vz, 2 vx, 3 vy) plus 3 to project—only ~10–12 ms for 1,500 splats.",
+      "The 3×3 Q1.15 camera matrix is built once per frame with R01 = 0 (no roll). Each splat runs 8 four-cycle hardware FMULTs to rotate (3 vz, 2 vx, 3 vy) plus 3 to project (~10–12 ms for 1,500 splats).",
     lines: [
       [235, "; Compute vz_rel = fmult(x,R20) + fmult(y,R21) + fmult(z,R22) + (cam_dist-8192)"],
       [236, "    lms r6, (!V_R20)"],
@@ -262,9 +262,7 @@ export function createSnesCodeTour(container) {
         </div>
 
         <div class="ct-controls">
-          <button type="button" class="ct-btn" id="snes-ct-prev" aria-label="Previous assembly block">← Prev</button>
           <button type="button" class="ct-btn ct-btn-play active" id="snes-ct-play" aria-pressed="true">❚❚ Pause</button>
-          <button type="button" class="ct-btn" id="snes-ct-next" aria-label="Next assembly block">Next →</button>
         </div>
       </div>
 
@@ -443,9 +441,7 @@ export function createSnesCodeTour(container) {
     connPath: container.querySelector("#snes-ct-conn-path"),
     connPulse: container.querySelector("#snes-ct-conn-pulse"),
     connDot: container.querySelector("#snes-ct-conn-dot"),
-    btnPrev: container.querySelector("#snes-ct-prev"),
     btnPlay: container.querySelector("#snes-ct-play"),
-    btnNext: container.querySelector("#snes-ct-next"),
     pills: Array.from(container.querySelectorAll("[data-ct-step]")),
     blocks: Array.from(container.querySelectorAll("[data-ct-block]")),
     panes: Array.from(container.querySelectorAll("[data-ct-pane]")),
@@ -1102,8 +1098,6 @@ export function createSnesCodeTour(container) {
     });
   });
 
-  dom.btnPrev.addEventListener("click", () => setStep(st.stepIdx - 1));
-  dom.btnNext.addEventListener("click", () => setStep(st.stepIdx + 1));
   dom.btnPlay.addEventListener("click", () => setPlaying(!st.playing));
 
   dom.yawSlider.addEventListener("input", () => {
