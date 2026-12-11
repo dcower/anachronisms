@@ -47,13 +47,14 @@
       </nav>
 
       <div class="nav-ext">
-        <a class="pill-link" href="../../../">
-          <span aria-hidden="true">←</span>
-          <span>Archive</span>
-        </a>
         <a class="pill-link" href="../../gaussian-splats/">
           <span>SNES 3DGS</span>
           <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -77,10 +78,9 @@
             <div class="eyebrow">SuperFX · 1993</div>
             <h1>AI Demoscene Coder on a 1993 SNES</h1>
             <p class="hero-sub">
-              A 1.58-bit MinGRU language model runs on a 21.47&nbsp;MHz SuperFX cartridge, writes brand-new
-              shader bytecode token by token, and immediately executes its own code per pixel in 256-color
-              Mode&nbsp;3. This screen runs the exact integer neural net and Stack-VM directly on
-              <code>demo_llm.bin</code>—press <strong>A</strong> to roll a fresh shader.
+              A 1.58-bit MinGRU runs on a 21.47&nbsp;MHz SuperFX cartridge, generates shader bytecode token by token,
+              and executes it per pixel in 256-color Mode&nbsp;3. This viewport runs the integer neural net and
+              Stack-VM directly from <code>demo_llm.bin</code>. Press <strong>A</strong> to generate a new shader.
             </p>
           </div>
 
@@ -237,13 +237,13 @@
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">How It Works</div>
-          <h2>How is this even possible?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>1.58-Bit Inference &amp; Direct-Threaded Shader VM</h2>
           <p class="section-desc">
-            A stock 1990 SNES CPU can't even multiply two 16-bit numbers in one instruction—let alone run a
-            language model and a live pixel shader back-to-back. The secret is the 21.47&nbsp;MHz SuperFX
-            (<code>GSU-2</code>) RISC chip inside the cartridge, paired with 1.58-bit ternary weights and a
-            stack-specialized bytecode compiler that lives inside a single 512-byte instruction cache block.
+            The stock 1990 SNES CPU lacks a single-cycle 16-bit multiply, making neural inference and per-pixel
+            shading impractical on the main processor. The cartridge's 21.47&nbsp;MHz SuperFX (<code>GSU-2</code>)
+            RISC chip handles both stages: a 1.58-bit ternary MinGRU and a stack-specialized bytecode VM whose 32
+            opcode handlers fit inside a single 512-byte instruction cache block.
           </p>
         </div>
 
@@ -270,7 +270,7 @@
               <p>
                 An 8/16-bit CPU with no fast 16-bit multiply and a planar PPU that splits every 256-color
                 Mode&nbsp;3 pixel across <strong>8 separate bitplanes</strong>. Running a 3-layer neural net and
-                plotting 5,120 dynamic pixels in software would take half a minute per shader and crawl below
+                plotting 5,120 dynamic pixels in software takes around 30 seconds per shader and runs below
                 <strong>0.3&nbsp;FPS</strong>.
               </p>
             </div>
@@ -280,11 +280,11 @@
                 <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
               </div>
               <p>
-                <strong>6&times; the clock</strong> plus four silicon weapons: single-cycle <code>FMULT</code> &amp;
-                <code>UMULT</code> for neural requantization and MinGRU gates, a <strong>512-byte I-cache</strong>
-                that holds all 32 VM opcodes at once, and a hardware <code>PLOT</code> unit that writes 2&times;2
-                Mode&nbsp;3 pixels directly into bitplanes—generating a new shader in <strong>~2 seconds</strong>
-                and animating it live at <strong>7–10&nbsp;FPS</strong>.
+                <strong>6&times; the clock</strong> plus dedicated math and pixel hardware: single-cycle
+                <code>FMULT</code> and <code>UMULT</code> for requantization and MinGRU gates, a
+                <strong>512-byte I-cache</strong> holding all 32 VM opcodes at once, and a hardware <code>PLOT</code>
+                unit that writes 2&times;2 Mode&nbsp;3 pixels directly into bitplanes. It generates a shader in
+                <strong>~2 seconds</strong> and animates it at <strong>7–10&nbsp;FPS</strong>.
               </p>
             </div>
           </div>
@@ -364,8 +364,8 @@
               <div>
                 <h3 class="panel-title">Interactive Stack-VM Step Visualizer</h3>
                 <p class="pipeline-sub">
-                  Step through the AI's current shader one opcode at a time—watch the 80&times;64 field evolve and
-                  click any pixel to inspect its live 16-bit stack.
+                  Step through the current shader one opcode at a time. Watch the 80&times;64 field update and click
+                  any pixel to inspect its 16-bit stack.
                 </p>
               </div>
               <div class="vm-stepper-controls">
@@ -520,7 +520,7 @@
                     <span class="icache-bytes">Fits 1 block each</span>
                   </div>
                   <div class="icache-track"><div class="icache-fill b1" style="width: 68%"></div></div>
-                  <div class="icache-sub">Blends hidden states via <code>UMULT</code> and samples the top 8 opcodes with a Galois LFSR—no division anywhere.</div>
+                  <div class="icache-sub">Blends hidden states via <code>UMULT</code> and samples the top 8 opcodes with a Galois LFSR without division.</div>
                 </div>
 
                 <div class="icache-row">
@@ -545,7 +545,7 @@
 
             <div class="panel">
               <div class="panel-head">
-                <h3 class="panel-title">Cartridge Engineering Tricks</h3>
+                <h3 class="panel-title">Fixed-Point &amp; Cache Layout</h3>
                 <span class="panel-note">100% integer</span>
               </div>
               <div class="math-list">
@@ -555,7 +555,7 @@
                     <span>Zero bank switches</span>
                   </div>
                   <code>146K ternary params + 8 LUTs + 6 palettes &lt; 64 KB</code>
-                  <p>Everything the LLM and VM read lives inside Bank <code>$41</code>—never crossing a ROM bank boundary mid-loop.</p>
+                  <p>Everything the LLM and VM read sits inside Bank <code>$41</code>, avoiding ROM bank switches mid-loop.</p>
                 </div>
                 <div class="math-item">
                   <div class="math-item-head">
@@ -600,8 +600,8 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running natively in <code>bsnes</code></h2>
           <p class="section-desc">
-            Nothing on the cartridge is pre-rendered or streamed from a host PC. These captures come straight
-            from cycle-accurate <code>bsnes</code> booting the 128&nbsp;KB SuperFX ROM at standard 21.47&nbsp;MHz speed.
+            These captures come directly from cycle-accurate <code>bsnes</code> booting the unmodified 128&nbsp;KB
+            SuperFX ROM at 21.47&nbsp;MHz, with all shader synthesis and Mode&nbsp;3 rendering running on-cartridge.
           </p>
         </div>
 

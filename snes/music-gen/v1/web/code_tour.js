@@ -103,7 +103,7 @@ const STEPS = [
     blockTag: "CPU 1 · SuperFX GSU-2 · Cart SRAM $70:0200",
     lineRange: "GenerateBar & Top8Sample",
     summary:
-      "The 128-byte MinGRU state h[2][64] is never cleared between bars. Each bar prefills <STYLE> and <PHRASE_POS>, emits 24 chord-first tokens via Top-8 sampling with the chosen temperature EXP_LUT and 16-bit Galois LFSR (0xB400), and commits LEAD_7 back into h so Bar N+1 continues the melody seamlessly.",
+      "The 128-byte MinGRU state h[2][64] is never cleared between bars. Each bar prefills <STYLE> and <PHRASE_POS>, emits 24 chord-first tokens via Top-8 sampling with the chosen temperature EXP_LUT and 16-bit Galois LFSR (0xB400), and commits LEAD_7 back into h so Bar N+1 continues the melody across barlines.",
     lines: [
       [1, "GenerateBar:                 ; h[2][64] persists across infinite bars"],
       [2, "    lms r0, (!V_STYLE_ID)    ; 0..7 (switching live morphs next bar!)"],

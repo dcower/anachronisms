@@ -2836,6 +2836,10 @@ code,
   }
 }
 
+.hub-label-short {
+  display: none;
+}
+
 @media (max-width: 600px) {
   .container {
     padding: 0 12px;
@@ -2847,6 +2851,14 @@ code,
 
   .hide-sm-pill {
     display: none;
+  }
+
+  .hub-label-full {
+    display: none;
+  }
+
+  .hub-label-short {
+    display: inline;
   }
 
   .topbar-inner {

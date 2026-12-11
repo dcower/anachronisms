@@ -52,9 +52,9 @@
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#samples">Cats</a>
-        <a href="#architecture">How It Fits</a>
+        <a href="#architecture">Architecture</a>
         <a href="#downloads">ROM</a>
-        <a class="nav-pill" href="../../">All Projects &nearr;</a>
+        <a class="nav-pill hub-link" href="../../">&larr; <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span></a>
         <button type="button" class="theme-toggle" id="btn-theme-toggle" aria-label="Toggle color theme" title="Switch light / dark theme">
           <svg class="theme-ico theme-ico-sun" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="4.2"/>
@@ -75,10 +75,9 @@
       <div class="eyebrow">1998 Sega Dreamcast VMU</div>
       <h1>Generating Persian cats in 512 bytes of RAM.</h1>
       <p class="hero-lead">
-        This is a real 51 KB Dreamcast memory card binary (<code>vmu_cats.vms</code>) booting on a
-        Sanyo LC8670 emulator right in your browser. Every fluffy ear, eye, button nose, and piezo
-        click is computed live in 8-bit assembly by a 3-layer MinGRU neural net—no API, no JavaScript
-        shortcuts, just 512 bytes of RAM.
+        A 51 KB Dreamcast memory card binary (<code>vmu_cats.vms</code>) booting on a Sanyo LC8670
+        emulator in your browser. Every 8&times;8 tile and piezo click is computed in 8-bit assembly
+        by a 3-layer MinGRU inside 512 bytes of RAM.
       </p>
       <div class="hero-stats">
         <span><strong>466 / 512 B</strong> RAM used</span>
@@ -280,15 +279,15 @@
       <div class="cat-seeds-grid" id="sample-seeds-grid"></div>
     </section>
 
-    <!-- How Is This Even Possible? (Visual Pipeline | Inside the Assembly) -->
+    <!-- Architecture & 512-Byte Memory Budget (Visual Pipeline | LC8670 Assembly) -->
     <section class="wrap content-section" id="architecture">
       <div class="section-head">
         <div>
-          <h2>How is this even possible?</h2>
+          <h2>Architecture &amp; 512-Byte Memory Budget</h2>
           <p class="section-sub">
-            Even a single tiny convolutional feature map overflows the VMU's 512 bytes of RAM twice
-            over. Explore the visual tile pipeline, ordered Bayer dithering trick, and real LC8670
-            assembly that make Persian cats fit.
+            A single 8&times;8&times;16 convolutional feature map takes 1,024 bytes (double the VMU's
+            RAM). Below: the 24-tile autoregressive pipeline, ordered 4&times;4 Bayer dithering, and
+            the LC8670 assembly that fit inside 466 bytes.
           </p>
         </div>
       </div>
@@ -299,7 +298,7 @@
             Visual Pipeline
           </button>
           <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
-            Inside the Assembly
+            LC8670 Assembly
           </button>
         </div>
       </div>
@@ -355,7 +354,7 @@
         <div>CAT512 — Sanyo LC8670 assembly &amp; 3-layer MinGRU in 512 B of RAM.</div>
         <div class="footer-links">
           <a href="../smol-language-model/">Also: 512-Byte VMU Language Model &rarr;</a>
-          <a href="../../">All Retro AI Projects &rarr;</a>
+          <a href="../../">Anachronistic Computing</a>
         </div>
       </div>
       <p class="footer-disclaimer">

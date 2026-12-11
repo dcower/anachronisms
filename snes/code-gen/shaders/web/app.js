@@ -2,7 +2,7 @@
  * Interactive Web App for SNES SuperFX AI Demoscene Coder
  *
  * Loads ./ml/out/demo_llm.bin (60,448 B) and ./rom/out/hud_font.bin (6,656 B),
- * streams tokens live from the bit-exact 1.58-bit MinGRU at authentic 21.47 MHz
+ * streams tokens live from the integer 1.58-bit MinGRU at 21.47 MHz
  * pace (or Instant), then executes the freshly written bytecode live in Mode 3.
  */
 

@@ -2326,8 +2326,12 @@ code,
   .nav-links { display: none; }
 }
 
+.hub-label-short { display: none; }
+
 @media (max-width: 600px) {
   .hide-sm { display: none; }
+  .hub-label-full { display: none; }
+  .hub-label-short { display: inline; }
   .container { padding: 0 12px; }
   .topbar-inner { height: 48px; gap: 8px; }
   .brand { font-size: 0.74rem; gap: 6px; }

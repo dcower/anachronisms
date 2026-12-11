@@ -280,7 +280,7 @@ export function createMusicExplainer(model, synth) {
       ctx.font = "600 9.5px ui-monospace, Menlo, monospace";
       ctx.fillText(`Decoded 128-Sample BRR (${meta.name})`, 8, 13);
       ctx.fillStyle = pal.emerald;
-      ctx.fillText("Seamless Loop (Filter 0 @ Blk 0)", w / 2 + 8, 13);
+      ctx.fillText("Click-Free Loop (Filter 0 @ Blk 0)", w / 2 + 8, 13);
     }
 
     if (brrHarmCanvas) {

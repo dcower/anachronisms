@@ -54,8 +54,9 @@
           <span>Game Mixer</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../index.html">
-          <span>All Demos</span>
+        <a class="pill-link" href="../../../">
+          <span aria-hidden="true">←</span>
+          <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -79,12 +80,12 @@
             <div class="eyebrow">3-CPU SNES · SuperFX + 65C816 + Sony SPC700 · Live BRR Synth</div>
             <h1>Infinite 5-Track AI Symphony on a 1993 SNES</h1>
             <p class="hero-sub">
-              Inside one <strong>21.5&nbsp;KB</strong> SuperFX ROM bank sits a persistent-state 1.58-bit MinGRU
-              orchestral composer paired with a live on-chip <strong>Sony BRR vocal synthesizer</strong>. While the
+              One <strong>21.5&nbsp;KB</strong> SuperFX ROM bank holds a persistent-state 1.58-bit MinGRU
+              composer and an on-chip <strong>Sony BRR vocal synthesizer</strong>. While the
               SPC700 plays Bar&nbsp;<em>N</em> through a <strong>36.8&nbsp;KB multi-cycle SNES soundfont</strong> with
               16th-note vibrato, slides, and stereo echo, the 21.47&nbsp;MHz SuperFX composes a 30-token Bar&nbsp;<em>N</em>+1
-              across a 16-bar song arc and forges a fresh <strong>72-byte vocal BRR patch</strong> for Voice&nbsp;4 before
-              every downbeat. This page decodes those exact Sony BRR samples directly in Web Audio.
+              across a 16-bar song arc and encodes a new <strong>72-byte vocal BRR patch</strong> for Voice&nbsp;4 before
+              each downbeat. This page decodes those Sony BRR samples directly in Web Audio.
             </p>
           </div>
 
@@ -398,13 +399,13 @@
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>Two SuperFX Engines, One 36.8&nbsp;KB Soundfont, Zero Stalls</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>Two SuperFX Engines &amp; a 36.8&nbsp;KB Multi-Cycle Soundfont</h2>
           <p class="section-desc">
-            Every bar combines two integer engines on the 21.47&nbsp;MHz SuperFX: a persistent-state 1.58-bit MinGRU
-            that composes 30 orchestral tokens across a 16-bar song arc, followed by a 2-millisecond formant synthesizer
-            that forges a click-free 72-byte Sony BRR vocal wave. Meanwhile, the 65C816 draws the 60&nbsp;FPS tracker
-            out of WRAM and double-buffers both streams to the Sony SPC700 before the barline arrives.
+            Each bar runs two integer engines on the 21.47&nbsp;MHz SuperFX: a persistent-state 1.58-bit MinGRU
+            that composes 30 tokens across a 16-bar song arc, followed by a 2-millisecond formant synthesizer
+            that encodes a click-free 72-byte Sony BRR vocal wave. Meanwhile, the 65C816 draws the 60&nbsp;FPS tracker
+            from WRAM and double-buffers both streams to the Sony SPC700 before the barline.
           </p>
         </div>
 
@@ -442,7 +443,7 @@
               </div>
               <p>
                 Uploads the <strong>36.8&nbsp;KB multi-cycle soundfont</strong> from Bank&nbsp;<code>$42</code> at boot,
-                then executes out of WRAM at 60&nbsp;FPS while SuperFX holds the ROM bus—streaming each 32-byte bar and
+                then executes from WRAM at 60&nbsp;FPS while SuperFX holds the ROM bus, streaming each 32-byte bar and
                 72-byte AI BRR patch across <code>$2140–$2143</code>.
               </p>
             </div>
@@ -467,8 +468,8 @@
                 <h3 class="panel-title">3-CPU Real-Time Concurrency Timeline</h3>
                 <p class="pipeline-sub">
                   Even at 136&nbsp;BPM (<code>Boss</code>, 1.76&nbsp;s/bar), combined neural composition + live BRR
-                  synthesis finishes in <strong>~1.15&nbsp;s</strong>—leaving 34% to 56% real-time headroom across all
-                  8 styles with zero audio stalls.
+                  synthesis finishes in <strong>~1.15&nbsp;s</strong>, leaving 34% to 56% real-time headroom across all
+                  8 styles with no audio stalls.
                 </p>
               </div>
               <div class="segmented" id="timeline-style-pills" role="group" aria-label="Select tempo for concurrency timeline"></div>
@@ -522,9 +523,9 @@
                 <button type="button" class="mini-action-btn" id="btn-hstate-morph">Step Style Morph →</button>
               </div>
               <p class="panel-desc">
-                All recurrent musical memory—melodic contour, chord tension, song section energy, and phrase cadence—lives
+                Recurrent musical state (melodic contour, chord tension, song section energy, and phrase cadence) lives
                 in these <strong>128 signed bytes</strong>. Because <code>h[2][64]</code> never resets between bars,
-                switching styles mid-song glides organically into the new world.
+                switching styles mid-song carries the phrase directly into the new style.
               </p>
               <div class="canvas-stage compact">
                 <canvas id="hstate-canvas" width="520" height="122" aria-label="Live 2 by 64 MinGRU hidden state heatmap"></canvas>
@@ -640,7 +641,7 @@
                 <h3>30-Slot Masked-Vocab Bar Map</h3>
                 <p class="slotmap-sub">
                   Each bar is generated as 30 structured slots (<code>0&ndash;29</code>) across a 96-token vocabulary.
-                  At every slot, the SuperFX masks <code>LM_HEAD</code> to only the valid slice <code>[lo..hi]</code>—cutting
+                  At every slot, the SuperFX masks <code>LM_HEAD</code> to only the valid slice <code>[lo..hi]</code>, cutting
                   output projection work by <strong>84.2%</strong> (<code>456</code> vs <code>2,880</code> rows) and preventing
                   syntax or harmony errors by construction.
                 </p>
@@ -679,12 +680,12 @@
     <section class="section" id="cartridge">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Real Cartridge</div>
-          <h2>Captured Straight from <code>bsnes</code> &amp; Bootable 256&nbsp;KB Cartridge</h2>
+          <div class="section-kicker">Hardware Capture &amp; ROM</div>
+          <h2>Running in <code>bsnes</code> &amp; 256&nbsp;KB Cartridge ROM</h2>
           <p class="section-desc">
-            Every audio recording below was captured directly off the Sony S-DSP inside cycle-accurate
-            <code>bsnes</code> running <code>snes_ai_music.sfc</code>—playing the 36.8&nbsp;KB multi-cycle BRR
-            soundfont and live SuperFX-synthesized vocal patches with zero host assistance.
+            Every audio recording below was captured directly from the Sony S-DSP inside cycle-accurate
+            <code>bsnes</code> running <code>snes_ai_music.sfc</code>, playing the 36.8&nbsp;KB multi-cycle BRR
+            soundfont and live SuperFX-synthesized vocal patches with no host assistance.
           </p>
         </div>
 
@@ -777,7 +778,7 @@
 
         <div class="rom-hero">
           <div class="rom-hero-info">
-            <h3><code>snes_ai_music.sfc</code> — Bootable 256&nbsp;KB SuperFX + SPC700 Cartridge</h3>
+            <h3><code>snes_ai_music.sfc</code> (256&nbsp;KB SuperFX + SPC700 Cartridge)</h3>
             <p>
               Runs in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, or on original
               SNES hardware via FXPAK Pro. Press <code>L</code>/<code>R</code> to morph styles live, <code>Up</code>/<code>Down</code>
@@ -804,7 +805,7 @@
           <a href="./ml/SPEC.md">Technical Spec</a>
           <a href="../../code-gen/game-mixer/">Game Mixer →</a>
           <a href="../../code-gen/turtle/">AI Turtle →</a>
-          <a href="../../../index.html">All Demos</a>
+          <a href="../../../">Anachronistic Computing</a>
         </div>
       </div>
       <p class="footer-disclaimer">

@@ -852,7 +852,7 @@ async function boot() {
       cpu1Sub.textContent = `Engine A (Bank $41 MinGRU) -> Engine B (72 B Vocal BRR)`;
     } else {
       cpu1Status.textContent = `Bar ${nextNum} Ready · ~1.15s`;
-      cpu1Sub.textContent = `30 tokens + 72 B vocal BRR forged in SRAM (zero stalls)`;
+      cpu1Sub.textContent = `30 tokens + 72 B vocal BRR written to SRAM (zero stalls)`;
     }
 
     const cpu2Pct = ipcFlash > 0.1 ? 84 : isPlaying ? 30 : 18;

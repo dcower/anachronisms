@@ -64,6 +64,10 @@
           </svg>
           <span class="hide-sm">GitHub</span>
         </a>
+        <a class="pill-link" href="../../../">
+          <span aria-hidden="true">←</span>
+          <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span>
+        </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
@@ -86,10 +90,10 @@
             <div class="eyebrow">SuperFX · 1993</div>
             <h1>A Persian Cat Generator on a 1993 SNES</h1>
             <p class="hero-sub">
-              No stored sprites or compressed photo sheets—every cat is invented from scratch by an integer
-              neural network running natively on a 1993 SuperFX cartridge. Pick a coat, hit <strong>A</strong>,
-              or switch to <strong>SuperFX</strong> speed to watch it stream down in 256-color Mode&nbsp;3
-              directly from <code>persian_snes.bin</code>.
+              Every 64×64 portrait is synthesized from a 32-value integer latent vector by a neural network
+              running natively on a 1993 SuperFX cartridge. Pick a coat, press <strong>A</strong>,
+              or switch to <strong>SuperFX</strong> speed to watch the eight strips stream into 256-color
+              Mode&nbsp;3 directly from <code>persian_snes.bin</code>.
             </p>
           </div>
 
@@ -215,17 +219,17 @@
       </div>
     </section>
 
-    <!-- Interactive Visual "How is this even possible?" Section -->
+    <!-- Interactive Visual Architecture & Strip-Tiled Inference Section -->
     <section class="section" id="how-it-works">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">How It Works</div>
-          <h2>How is this even possible?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>SuperFX Hardware &amp; Strip-Tiled Inference</h2>
           <p class="section-desc">
-            Generating a 64×64 image takes about 14.5 million multiply-accumulates—way too much for a stock
-            1990 SNES CPU. Moving the network onto the 1993 SuperFX cartridge chip, running every layer in
-            unsigned 8-bit math, and streaming the high-res layers in horizontal strips fits a neural image
-            generator onto a 512&nbsp;KB cartridge in ~17 seconds.
+            Generating a 64×64 image takes 14.5 million multiply-accumulates, far beyond the stock
+            3.58&nbsp;MHz SNES CPU. Running the network on the 21.47&nbsp;MHz SuperFX coprocessor in
+            unsigned 8-bit arithmetic and streaming the high-resolution layers in horizontal strips fits
+            a neural image generator onto a 512&nbsp;KB cartridge with a ~17-second runtime.
           </p>
         </div>
 
@@ -249,9 +253,9 @@
               <span class="sfx-vs-clock">5A22 · 3.58 MHz</span>
             </div>
             <p>
-              Built for 2D scrolling sprites, not dense matrix math. Its 8-bit hardware multiply needs slow
-              memory-mapped register waits, and Mode&nbsp;3 splits every pixel across 8 planar bitplanes.
-              Running 14.5 million neural ops here would take <strong>several minutes per cat</strong>.
+              Designed for 2D tilemaps and sprites. Its 8-bit hardware multiply requires memory-mapped
+              register waits, and Mode&nbsp;3 splits every pixel across 8 planar bitplanes.
+              Running 14.5 million neural ops on the 5A22 would take <strong>several minutes per cat</strong>.
             </p>
           </div>
 
@@ -261,10 +265,10 @@
               <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
             </div>
             <p>
-              <strong>6× the clock</strong> plus the exact primitives a tiny neural net wants: a
-              <strong>1-cycle 8×8 multiply</strong> (<code>UMULT</code>) for inner convolution loops,
-              <strong>64&nbsp;KB of cart SRAM</strong>, a <strong>512-byte instruction cache</strong> for every
-              hot kernel, and hardware <code>PLOT</code> to pack 256-color tiles automatically—finishing in
+              <strong>6× the clock</strong> plus hardware primitives suited to integer convolutions: a
+              <strong>1-cycle 8×8 multiply</strong> (<code>UMULT</code>) for inner loops,
+              <strong>64&nbsp;KB of cart SRAM</strong>, a <strong>512-byte instruction cache</strong> for
+              hot kernels, and hardware <code>PLOT</code> to pack 256-color tiles automatically, finishing in
               <strong>~17 seconds</strong>.
             </p>
           </div>
@@ -319,7 +323,7 @@
               <div class="stage-frame">
                 <canvas id="exp-stage-2" width="128" height="128" aria-label="16 by 16 neural feature map"></canvas>
               </div>
-              <p>Eye sockets, flat nose bridge, and muzzle lock in—this is the last stage kept whole in RAM.</p>
+              <p>Eye sockets, flat nose bridge, and muzzle lock in; this is the last stage kept whole in RAM.</p>
             </article>
 
             <article class="stage-card">
@@ -412,8 +416,8 @@
 
             <p class="lab-note">
               Every 3×3 convolution and 2× upsample only needs one row above and below. Carrying that
-              ±1-row overlap halo—and using per-pixel Channel-RMSNorm instead of whole-image stats—means
-              8 streamed strips produce the exact same pixels as computing the whole frame at once, with zero seams.
+              ±1-row overlap halo and using per-pixel Channel-RMSNorm instead of whole-image statistics lets
+              8 streamed strips match whole-frame output with zero seams.
             </p>
           </div>
 
@@ -592,11 +596,11 @@
     <section class="section" id="rom">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Real Emulator Proof</div>
-          <h2>Running natively in <code>bsnes</code></h2>
+          <div class="section-kicker">Emulator Capture</div>
+          <h2>Running in <code>bsnes</code></h2>
           <p class="section-desc">
             Captured straight from <code>bsnes</code> booting <code>snes_persian_cat.sfc</code> at standard
-            21.47&nbsp;MHz SuperFX speed. Each finished strip DMAs cleanly during VBlank with zero screen blanking.
+            21.47&nbsp;MHz SuperFX speed. Each finished strip transfers via DMA during VBlank without screen blanking.
           </p>
         </div>
 
@@ -632,7 +636,7 @@
 
         <div class="rom-hero">
           <div class="rom-hero-info">
-            <h3><code>snes_persian_cat.sfc</code> — Bootable SuperFX Cartridge</h3>
+            <h3><code>snes_persian_cat.sfc</code> (512 KB SuperFX Cartridge)</h3>
             <p>
               512&nbsp;KB SuperFX ROM with 64&nbsp;KB cart SRAM. Boots in <code>bsnes</code>, <code>Mesen</code>,
               <code>Ares</code>, <code>Snes9x</code>, and on real SNES hardware via FXPAK Pro. Press <code>A</code>
@@ -655,7 +659,7 @@
       <div class="footer-inner">
         <div class="mono">SNES Persian Gen</div>
         <div class="footer-links">
-          <a href="../../../">All Exhibits</a>
+          <a href="../../../">Anachronistic Computing</a>
           <a href="https://github.com/dcower/anachronisms" target="_blank" rel="noopener">GitHub</a>
           <a href="./ml/SPEC.md">Binary format</a>
           <a href="../../gaussian-splats/">SNES 3DGS →</a>

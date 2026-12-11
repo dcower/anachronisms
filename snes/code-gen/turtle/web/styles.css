@@ -2671,8 +2671,12 @@ code,
   .nav-links { display: none; }
 }
 
+.hub-label-short { display: none; }
+
 @media (max-width: 640px) {
   .container { padding: 0 12px; }
+  .hub-label-full { display: none; }
+  .hub-label-short { display: inline; }
   .topbar-inner { height: 48px; gap: 8px; }
   .brand { font-size: 0.78rem; gap: 7px; }
   .pill-link { min-height: 34px; padding: 5px 10px; font-size: 0.72rem; }

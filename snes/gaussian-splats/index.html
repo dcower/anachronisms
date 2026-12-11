@@ -58,6 +58,10 @@
           </svg>
           <span class="hide-sm">GitHub</span>
         </a>
+        <a class="pill-link" href="../../">
+          <span aria-hidden="true">←</span>
+          <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span>
+        </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
@@ -81,7 +85,7 @@
             <h1>3D Gaussian Splatting on a 1993 SNES</h1>
             <p class="hero-sub">
               Four 3D scenes trained in PyTorch, packed into 16-bit integer math and 256 colors, and running
-              natively on a SuperFX cartridge. Drag the screen or use the controller below—this viewport runs the
+              natively on a SuperFX cartridge. Drag the screen or use the controller below. This viewport runs the
               same fixed-point renderer directly on <code>splats.bin</code>.
             </p>
           </div>
@@ -244,14 +248,14 @@
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">How It Works</div>
-          <h2>How is this even possible?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>SuperFX Hardware &amp; Rendering Pipeline</h2>
           <p class="section-desc">
-            A stock 1990 SNES can't come close to real-time 3D splatting—the magic is the
-            21.47&nbsp;MHz SuperFX (<code>GSU-2</code>) RISC coprocessor built into the cartridge
-            (the same family that powered <em>Star Fox</em> and <em>Yoshi's Island</em>). Combine that
-            silicon with fixed-point math, 256 depth buckets, and Bayer-dithered opaque
-            <code>PLOT</code> writes, and 1,500 volumetric splats run live on a 1993 console.
+            A stock 1990 SNES cannot splat 3D Gaussians in real time. The renderer runs on the
+            21.47&nbsp;MHz SuperFX (<code>GSU-2</code>) RISC coprocessor inside the cartridge
+            (the same family used in <em>Star Fox</em> and <em>Yoshi's Island</em>), combining
+            16-bit fixed-point math, 256 depth buckets, and Bayer-dithered opaque
+            <code>PLOT</code> writes to render up to 1,532 splats interactively.
           </p>
         </div>
 
@@ -276,8 +280,8 @@
             </div>
             <p>
               No signed 16-bit multiply, narrow 8-bit bus, and SNES Mode&nbsp;3 splits every pixel
-              across <strong>8 planar bitplanes</strong>—meaning software pixel plotting takes dozens
-              of bit-shifts per pixel. 1,000+ splats would crawl below <strong>0.5&nbsp;FPS</strong>.
+              across <strong>8 planar bitplanes</strong>, so software pixel plotting takes dozens
+              of bit-shifts per pixel. 1,000+ splats would run below <strong>0.5&nbsp;FPS</strong>.
             </p>
           </div>
           <div class="sfx-vs-card sfx-vs-highlight">
@@ -286,10 +290,10 @@
               <span class="sfx-vs-clock">GSU-2 &middot; 21.47 MHz</span>
             </div>
             <p>
-              <strong>6&times; the clock</strong> plus three hardware superpowers: 16&times;16
+              <strong>6&times; the clock</strong> plus three dedicated hardware features: 16&times;16
               fixed-point <code>FMULT</code> for 3D rotation, a hardware <code>PLOT</code> unit that
               packs pixels into 8bpp bitplanes automatically, and a <strong>512-byte instruction cache</strong>
-              that keeps the hot rendering loops running at full speed—pushing real hardware to <strong>9.4–12.7&nbsp;FPS</strong> (and up to <strong>30&nbsp;FPS</strong> in Point Cloud mode).
+              that keeps the hot rendering loops at full speed, reaching <strong>9.4–12.7&nbsp;FPS</strong> on real hardware (up to <strong>30&nbsp;FPS</strong> in Point Cloud mode).
             </p>
           </div>
         </div>
@@ -316,7 +320,7 @@
               </div>
               <p>
                 Rotate 16-bit world positions with hardware <code>FMULT</code> and project into 160&times;128
-                using a 256-entry <code>1/z</code> lookup table—zero division.
+                using a 256-entry <code>1/z</code> lookup table with no division.
               </p>
             </article>
 
@@ -376,16 +380,16 @@
         <div class="panel vfx-trick-panel" aria-label="2-byte padding normal packing for real-time SuperFX VFX">
           <div class="vfx-trick-head">
             <div>
-              <div class="rot-kicker">Zero Extra ROM Bytes</div>
-              <h3 class="vfx-trick-title">2 free padding bytes per splat &rarr; real-time 3D relighting &amp; VFX</h3>
+              <div class="rot-kicker">Splat Binary Layout</div>
+              <h3 class="vfx-trick-title">Packing 5-5-5 Surface Normals into 2 Alignment Bytes</h3>
             </div>
             <span class="panel-note">12 B / splat · 0 B added</span>
           </div>
           <p class="vfx-trick-copy">
             Every 12-byte splat in <code>splats.bin</code> already ended with <strong>2 unused alignment bytes (<code>10..11</code>)</strong>.
-            We packed a quantized <code>5-5-5</code> outward 3D surface normal into those two free bytes.
-            In <code>FX: Clean</code> the SuperFX skips them completely (bit-exact original render); press <code>Y</code> and the GSU-2
-            runs real-time directional relighting against a deterministic <code>3&times;256</code> shadow/highlight remap of each scene's existing palette—plus
+            Those bytes now store a quantized <code>5-5-5</code> outward 3D surface normal.
+            In <code>FX: Clean</code> the SuperFX skips them (identical to the base render); press <code>Y</code> and the GSU-2
+            runs real-time directional relighting against a deterministic <code>3&times;256</code> shadow/highlight remap of each scene's existing palette, plus
             five <code>SIN_LUT</code> integer 3D geometry shaders (<code>Twist</code>, <code>Wobble</code>, <code>Shatter</code>, <code>Slice</code>, <code>Morph</code>),
             each fitting inside a <code>&le; 512 B</code> instruction-cache block.
           </p>
@@ -417,13 +421,13 @@
         <div class="panel rot-panel" id="rot-explainer-panel">
           <div class="rot-header">
             <div class="rot-head-copy">
-              <div class="rot-kicker">The Surprising Bottleneck</div>
-              <h3 class="rot-title">Wait — isn't rotating 1,500 3D points crazy expensive?</h3>
+              <div class="rot-kicker">Frame Time Profile</div>
+              <h3 class="rot-title">Frame Time Budget: 3D Transform vs. Pixel Fill</h3>
               <p class="rot-lede">
-                Not on a 21.47&nbsp;MHz SuperFX. Rotating, projecting, culling, and bucket-sorting every splat takes only
+                On the 21.47&nbsp;MHz SuperFX, rotating, projecting, culling, and bucket-sorting every splat takes
                 <strong>~6–9&nbsp;ms</strong> (~6% of the frame). Filling overlapping Bayer-dithered discs takes
-                <strong>~90–115&nbsp;ms</strong>—which is why pressing <code>X</code> (Point Cloud) jumps straight from
-                ~9.4–12.7&nbsp;FPS to <strong>19–30&nbsp;FPS</strong>.
+                <strong>~90–115&nbsp;ms</strong>, which is why pressing <code>X</code> (Point Cloud) raises framerate from
+                9.4–12.7&nbsp;FPS to <strong>19–30&nbsp;FPS</strong>.
               </p>
             </div>
             <div class="rot-head-right">
@@ -489,7 +493,7 @@
             </div>
 
             <p class="rot-verdict" id="rot-verdict">
-              Rotation &amp; projection consume just ~8 ms—rasterizing overlapping Bayer discs takes 13&times; longer.
+              Rotation and projection take ~8 ms; rasterizing overlapping Bayer discs takes 13&times; longer.
             </p>
           </div>
 
@@ -500,12 +504,12 @@
                 <h4>Matrix 1&times;/frame + <code>R01 = 0</code></h4>
               </div>
               <p>
-                The SNES looks up <code>sin</code>/<code>cos</code> and builds the 3&times;3 Q1.15 camera matrix
-                <strong>once per frame</strong>, not per point. With no camera roll, <code>R01 = 0</code>—so each
-                splat needs just <strong>8</strong> 4-cycle hardware <code>FMULT</code>s to rotate
+                The SNES computes <code>sin</code>/<code>cos</code> and builds the 3&times;3 Q1.15 camera matrix
+                <strong>once per frame</strong>. With no camera roll, <code>R01 = 0</code>, so each
+                splat needs <strong>8</strong> 4-cycle hardware <code>FMULT</code> instructions to rotate
                 (<code>3</code> for <code>vz</code>, <code>2</code> for <code>vx</code>, <code>3</code> for <code>vy</code>)
-                plus <strong>3</strong> more to project using a 256-entry <code>1/z</code> table. Zero division, zero
-                floats, and early Z/X/Y culling drops off-screen splats mid-loop.
+                plus <strong>3</strong> more to project using a 256-entry <code>1/z</code> table. Early Z/X/Y culling
+                drops off-screen splats mid-loop with no division or floating-point math.
               </p>
               <div class="rot-matrix-mini" aria-label="3 by 3 rotation matrix with R01 equal to zero skipped">
                 <div class="rot-mat-row">
@@ -543,9 +547,9 @@
               </div>
               <p>
                 Modern GPU 3DGS rotates a 3&times;3 ellipsoid covariance matrix and evaluates spherical harmonics for
-                every splat. Restricting splats to spherical (isotropic) Gaussians gives a huge shortcut:
-                <strong>a rotated sphere is still a sphere</strong>. Projecting its screen radius is literally one
-                multiply—<code>FMULT(radius, 1/z)</code>.
+                every splat. Restricting splats to spherical (isotropic) Gaussians avoids that cost:
+                <strong>a rotated sphere stays a sphere</strong>. Projecting its screen radius takes one
+                multiply: <code>FMULT(radius, 1/z)</code>.
               </p>
               <div class="rot-cov-compare" aria-label="GPU ellipsoid covariance versus SNES isotropic sphere">
                 <div class="rot-cov-row">
@@ -566,13 +570,13 @@
             <article class="rot-insight-card">
               <div class="rot-card-head">
                 <span class="rot-card-num">03</span>
-                <h4>Pixel fill dominates—not 3D math</h4>
+                <h4>Pixel fill dominates frame time</h4>
               </div>
               <p id="rot-card3-copy">
-                Filling hundreds of overlapping Bayer-dithered discs pixel by pixel burns ~60–85&nbsp;ms of each frame,
-                dwarfing the ~6–9&nbsp;ms transform pass. Skip the disc loop with <code>X</code> (Point Cloud) and
-                framerate jumps to <strong>19–30&nbsp;FPS</strong>—while a stock 3.58&nbsp;MHz SNES without a
-                16&times;16 multiplier would burn <strong>200+&nbsp;ms</strong> rotating 1,500 points before drawing a
+                Filling hundreds of overlapping Bayer-dithered discs pixel by pixel takes ~60–85&nbsp;ms per frame,
+                far exceeding the ~6–9&nbsp;ms transform pass. Skipping the disc loop with <code>X</code> (Point Cloud)
+                raises framerate to <strong>19–30&nbsp;FPS</strong>. By contrast, a stock 3.58&nbsp;MHz SNES without a
+                16&times;16 multiplier would spend <strong>200+&nbsp;ms</strong> rotating 1,500 points before drawing a
                 single pixel.
               </p>
               <div class="rot-speed-mini" aria-label="Framerate comparison across render modes">
@@ -853,7 +857,7 @@
 
           <div class="panel">
             <div class="panel-head">
-              <h3 class="panel-title">Fixed-Point Tricks</h3>
+              <h3 class="panel-title">Fixed-Point Pipeline</h3>
               <span class="panel-note">16-bit integer</span>
             </div>
             <div class="math-list">
@@ -887,7 +891,7 @@
                   <span>4×4 dither</span>
                 </div>
                 <code>((op * GAUSS[r][dy,dx]) &gt;&gt; 8) &gt; BAYER4[y&amp;3,x&amp;3]</code>
-                <p>Per-splat phase offsets let opaque <code>PLOT</code> writes fake soft translucency.</p>
+                <p>Per-splat phase offsets approximate soft translucency with opaque <code>PLOT</code> writes.</p>
               </div>
             </div>
           </div>
@@ -1073,7 +1077,7 @@
       <div class="footer-inner">
         <div class="mono">SNES 3DGS</div>
         <div class="footer-links">
-          <a href="../../">All Exhibits</a>
+          <a href="../../">Anachronistic Computing</a>
           <a href="https://github.com/dcower/anachronisms" target="_blank" rel="noopener">GitHub</a>
           <a href="./ml/SPEC.md">Binary format</a>
           <a href="../../vmu/smol-language-model/">VMU Smol LM →</a>

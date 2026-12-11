@@ -205,6 +205,8 @@ code,
   background: var(--bg-panel-hover);
 }
 
+.show-sm { display: none; }
+
 .pill-v1 {
   border-color: var(--magenta-line);
   background: var(--magenta-soft);
@@ -2475,6 +2477,7 @@ code,
 
 @media (max-width: 600px) {
   .hide-sm { display: none; }
+  .show-sm { display: inline; }
   .container { padding: 0 12px; }
   .topbar-inner { height: 48px; gap: 6px; }
   .brand { font-size: 0.68rem; gap: 5px; letter-spacing: 0.02em; }

@@ -957,8 +957,8 @@ export function createVisualExplainer({ onSelectScene, onInspectAssembly } = {})
       const rotPct = Math.max(1, Math.round((rotMs / gausTotalMs) * 100));
       shareText = `3D rotation: ${rotPct}% of frame`;
       verdict =
-        `For ${sceneName}'s ${n.toLocaleString()} splats, 3D rotation, projection, culling, and bucket sorting take just ~${rotMs} ms (${rotPct}%). ` +
-        `Filling overlapping Bayer-dithered discs takes ~${gausRasterMs} ms—the real bottleneck.`;
+        `For ${sceneName} (${n.toLocaleString()} splats), 3D rotation, projection, culling, and bucket sorting take ~${rotMs} ms (${rotPct}%). ` +
+        `Filling overlapping Bayer-dithered discs takes ~${gausRasterMs} ms.`;
     } else if (mode === "pointcloud") {
       totalMs = ptsTotalMs;
       fpsLabel = `${ptsFps.toFixed(1)} FPS`;
@@ -989,8 +989,8 @@ export function createVisualExplainer({ onSelectScene, onInspectAssembly } = {})
       rasterLabel = "Software 8-bitplane fill";
       shareText = `Rotation alone: ~${stockRotMs} ms`;
       verdict =
-        `Without a 16×16 hardware multiplier, a stock 3.58 MHz SNES burns ~${stockRotMs} ms just rotating ${n.toLocaleString()} points—` +
-        `${stockRotMs >= gausTotalMs ? "longer than an entire rendered SuperFX frame" : "nearly a full SuperFX frame"} before plotting a single 8-bitplane pixel.`;
+        `Without a 16×16 hardware multiplier, a stock 3.58 MHz SNES spends ~${stockRotMs} ms rotating ${n.toLocaleString()} points ` +
+        `(${stockRotMs >= gausTotalMs ? "longer than an entire SuperFX frame" : "nearly a full SuperFX frame"}) before plotting any 8-bitplane pixels.`;
     }
 
     if (els.rotTotalMs) els.rotTotalMs.textContent = `~${totalMs.toLocaleString()} ms / frame`;

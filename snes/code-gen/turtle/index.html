@@ -51,8 +51,10 @@
           <span>SNES 3DGS</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../">
-          <span>All Demos</span>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -76,12 +78,12 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993 · 1,280 Concept Fusions</div>
             <h1>An AI Vector Artist on a 1993 SNES</h1>
             <p class="hero-sub">
-              Inside a 128&nbsp;KB SuperFX cartridge sits a tiny 1.58-bit language model that blends
+              This 128&nbsp;KB SuperFX cartridge runs a 46&nbsp;KB 1.58-bit MinGRU that combines
               <strong>Subject</strong>, <strong>Element</strong>, <strong>Form</strong>, and <strong>Accent</strong>
-              into 1,280 combinations—including <strong>384 subject + element fusions</strong> strictly held out
-              from training. It writes up to 64&nbsp;bytes of 56-opcode Logo bytecode with live horizontal
-              <code>MIRROR_X</code> symmetry, then sketches its own program stroke-by-stroke onto a
-              160&times;128 Mode&nbsp;3 canvas straight from <code>turtle_llm.bin</code>.
+              across 1,280 configurations, including <strong>384 subject + element pairs</strong> held out from
+              training. It emits up to 64&nbsp;bytes of 56-opcode Logo bytecode with horizontal <code>MIRROR_X</code>
+              symmetry, then executes the program stroke-by-stroke onto a 160&times;128 Mode&nbsp;3 canvas from
+              <code>turtle_llm.bin</code>.
             </p>
           </div>
 
@@ -301,18 +303,17 @@
       </div>
     </section>
 
-    <!-- How Is This Even Possible? [ Visual Pipeline | Inside the Assembly ] -->
+    <!-- Architecture: [ Visual Pipeline | Inside the Assembly ] -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>How is this even possible?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>4-Token Compositional Prefill &amp; Q10.6 Vector VM</h2>
           <p class="section-desc">
-            Instead of memorizing bitmaps, the neural network learns reusable geometric habits for each
-            concept—ears and whiskers for a cat, crystal shards and stars for ice, wings for a dragon, rings
-            and orbits for cosmic space. Prefilling four prompt tokens folds those habits into a 288-byte
-            MinGRU state, emits up to 64&nbsp;bytes of 56-opcode turtle bytecode with live
-            <code>MIRROR_X</code> symmetry, and lets the 21.47&nbsp;MHz SuperFX chip sketch the fusion with
+            The model learns reusable geometric motifs per concept: ears and whiskers for a cat, crystal shards and
+            stars for ice, wings for a dragon, and rings and orbits for cosmic space. Prefilling four prompt tokens
+            folds those motifs into a 288-byte MinGRU state, emits up to 64&nbsp;bytes of 56-opcode turtle bytecode
+            with <code>MIRROR_X</code> symmetry, and executes the vector program on the 21.47&nbsp;MHz SuperFX with
             hardware <code>PLOT</code>.
           </p>
         </div>
@@ -353,8 +354,8 @@
                 <strong>6&times; the clock</strong> plus custom graphics silicon: single-cycle
                 <code>FMULT</code> for fixed-point neural scaling, a hardware <code>PLOT</code> unit that
                 packs pixels into 8bpp Mode&nbsp;3 bitplanes automatically, and a <strong>512-byte
-                instruction cache</strong> across 11 compact routines—fusing an unseen concept in ~6–8.5
-                seconds and sketching it live at 60&nbsp;Hz.
+                instruction cache</strong> across 11 compact routines, synthesizing a fusion in ~6–8.5
+                seconds and sketching it at 60&nbsp;Hz.
               </p>
             </div>
           </div>
@@ -381,7 +382,7 @@
                 </div>
                 <p>
                   Four tokens (<code>SUBJECT → ELEMENT → FORM → ACCENT</code>) fold into 288&nbsp;bytes of
-                  MinGRU state—blending 384 held-out pairs with zero KV cache.
+                  MinGRU state, composing 384 held-out pairs without a KV cache.
                 </p>
               </article>
 
@@ -650,8 +651,8 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running on <code>bsnes</code></h2>
           <p class="section-desc">
-            Captured straight from unmodified <code>snes_ai_turtle.sfc</code> running on cycle-accurate
-            <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX speed—no host-side inference, no pre-drawn art.
+            Captured from unmodified <code>snes_ai_turtle.sfc</code> running in cycle-accurate <code>bsnes</code> at
+            21.47&nbsp;MHz SuperFX clock speed, with all inference and vector rasterization on-cartridge.
           </p>
         </div>
 
@@ -670,7 +671,7 @@
               <img src="./rom/out/turtle_grid_bsnes.png" alt="Six strictly held-out unseen fusions rendered on bsnes: Cat+Ice, Castle+Fire, Rocket+Floral, Tree+Cyber, Dragon+Ice, and Owl+Cosmic" loading="lazy" />
             </div>
             <figcaption class="capture-cap">
-              Six unseen <code>[OOD]</code> fusions—Cat+Ice, Castle+Fire, Rocket+Floral, Tree+Cyber, Dragon+Ice, and Owl+Cosmic—composed and rasterized live on the cartridge.
+              Six held-out <code>[OOD]</code> fusions (Cat+Ice, Castle+Fire, Rocket+Floral, Tree+Cyber, Dragon+Ice, and Owl+Cosmic) generated and rasterized on the cartridge.
             </figcaption>
           </figure>
         </div>

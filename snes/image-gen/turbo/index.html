@@ -63,6 +63,10 @@
           <span class="show-sm">3DGS</span>
           <span aria-hidden="true">→</span>
         </a>
+        <a class="pill-link" href="../../../">
+          <span aria-hidden="true">←</span>
+          <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span>
+        </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
@@ -85,10 +89,10 @@
             <div class="eyebrow">SuperFX GSU-2 · 256 KB LoROM · 5.2s</div>
             <h1>Turbo Persian Cats in 5.2s on a 1993 SNES</h1>
             <p class="hero-sub">
-              A depthwise-separable integer GAN running natively on a 21.47&nbsp;MHz SuperFX cartridge—over
-              <strong>3× faster</strong> than our HQ GAN in half the ROM size. A coarse <strong>16×16 preview</strong>
-              snaps onto screen at <strong>1.28s</strong>, then 16 horizontal 2×2 pixel-shuffle slices sweep down into
-              a crisp 64×64 Mode&nbsp;3 portrait by <strong>5.24s</strong>, running directly from
+              A depthwise-separable integer GAN running natively on a 21.47&nbsp;MHz SuperFX cartridge, over
+              <strong>3× faster</strong> than the HQ GAN in half the ROM size. A coarse <strong>16×16 preview</strong>
+              appears at <strong>1.28s</strong>, followed by 16 horizontal 2×2 pixel-shuffle slices that resolve into
+              a 64×64 Mode&nbsp;3 portrait by <strong>5.24s</strong>, running directly from
               <code>persian_fast_snes.bin</code>.
             </p>
           </div>
@@ -274,14 +278,14 @@
     <section class="section" id="how-it-works">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">How It Works</div>
-          <h2>Cutting SuperFX synthesis time from 16.3s down to 5.2s</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>Cutting SuperFX synthesis time from 16.3s to 5.2s</h2>
           <p class="section-desc">
-            Running a full 64×64 generator on a 1993 coprocessor comes down to multiply-accumulate count and
+            Running a 64×64 generator on a 1993 coprocessor comes down to multiply-accumulate count and
             memory traffic. Factorizing convolutions into depthwise 3×3 + pointwise 1×1 passes, pruning
             channels to power-of-two widths (64 and 32), tapping an early 16×16 preview head, and replacing
-            all 64×64 convolutions with a 2×2 pixel-shuffle head at 32×32 slashes total compute by
-            <strong>3.1×</strong> while fitting the entire cartridge into <strong>256&nbsp;KB</strong>.
+            64×64 convolutions with a 2×2 pixel-shuffle head at 32×32 cuts total compute by
+            <strong>3.1×</strong> while fitting the cartridge into <strong>256&nbsp;KB</strong>.
           </p>
         </div>
 
@@ -388,7 +392,7 @@
           <div class="panel growth-panel">
             <div class="growth-header">
               <div>
-                <h3 class="panel-title">Two-Stage Synthesis: Instant 16×16 Preview Head → 2×2 Pixel-Shuffle</h3>
+                <h3 class="panel-title">Two-Stage Synthesis: 16×16 Preview Head → 2×2 Pixel-Shuffle</h3>
                 <p class="pipeline-sub">
                   Synced to your active cat: Stages 0–2 finish in <strong>1.28s</strong> (0.82M MACs) and branch straight into
                   a <code>to_rgb_16</code> preview head, so you see the cat's pose and coat immediately while Stage&nbsp;3 sharpens 16 slices.
@@ -446,7 +450,7 @@
                 <div class="stage-frame">
                   <canvas id="exp-stage-3" width="128" height="128" aria-label="32 by 32 ConvNeXt feature map"></canvas>
                 </div>
-                <p>16 slices run at 32×32 only—zero 64×64 convs, zero duplicate 1×1 halo work.</p>
+                <p>16 slices run at 32×32 only, avoiding 64×64 convolutions and duplicate 1×1 halo work.</p>
               </article>
 
               <article class="stage-card stage-final">
@@ -537,7 +541,7 @@
               <div class="panel-head">
                 <div>
                   <h3 class="panel-title">Three SNES SuperFX Cat Engines Compared</h3>
-                  <p class="lab-sub">Same 21.47&nbsp;MHz GSU-2 chip and 64×64 Mode&nbsp;3 canvas—three architectures.</p>
+                  <p class="lab-sub">Same 21.47&nbsp;MHz GSU-2 chip and 64×64 Mode&nbsp;3 canvas across three architectures.</p>
                 </div>
                 <span class="panel-note">bsnes timings</span>
               </div>
@@ -582,7 +586,7 @@
                       <th>ROM</th>
                       <th>First Visual</th>
                       <th>Final 64×64</th>
-                      <th>Core Trick</th>
+                      <th>Architecture</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -612,9 +616,9 @@
               </div>
 
               <p class="lab-note">
-                Turbo GAN trades a small amount of high-frequency fur capacity for <strong>3.1× faster generation</strong>,
-                half the cartridge ROM, and immediate visual feedback at 1.28 seconds—making interactive seed browsing on
-                real hardware feel snappy.
+                Turbo GAN trades some high-frequency fur capacity for <strong>3.1× faster generation</strong>,
+                half the cartridge ROM, and a 16×16 preview at 1.28 seconds for faster interactive seed browsing on
+                hardware.
               </p>
             </div>
           </div>
@@ -742,13 +746,13 @@
     <section class="section" id="rom">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Real Emulator Capture</div>
-          <h2>Running natively in <code>bsnes</code></h2>
+          <div class="section-kicker">Emulator Capture</div>
+          <h2>Running in <code>bsnes</code></h2>
           <p class="section-desc">
             Captured straight from <code>bsnes</code> booting <code>snes_persian_fast.sfc</code> at standard
-            21.47&nbsp;MHz SuperFX clock speed. At Frame&nbsp;77 (<strong>1.28s</strong>) the full 16×16 preview pops
-            into Mode&nbsp;3 VRAM, and by Frame&nbsp;315 (<strong>5.24s</strong>) all 16 sharpening slices have streamed
-            cleanly during VBlank with zero screen blanking.
+            21.47&nbsp;MHz SuperFX clock speed. At Frame&nbsp;77 (<strong>1.28s</strong>) the full 16×16 preview loads
+            into Mode&nbsp;3 VRAM, and by Frame&nbsp;315 (<strong>5.24s</strong>) all 16 sharpening slices have transferred
+            during VBlank without screen blanking.
           </p>
         </div>
 
@@ -763,7 +767,7 @@
             </div>
             <div class="proof-info">
               <div class="proof-title">1.28s Preview → 5.24s Sharpen in <code>bsnes</code></div>
-              <div class="proof-sub">Instant 8×8-block coarse preview followed by 16 horizontal 2×2 pixel-shuffle slices.</div>
+              <div class="proof-sub">8×8-block coarse preview followed by 16 horizontal 2×2 pixel-shuffle slices.</div>
             </div>
           </article>
 
@@ -784,7 +788,7 @@
 
         <div class="rom-hero">
           <div class="rom-hero-info">
-            <h3><code>snes_persian_fast.sfc</code> — 256 KB Bootable SuperFX Cartridge</h3>
+            <h3><code>snes_persian_fast.sfc</code> (256 KB SuperFX Cartridge)</h3>
             <p>
               Compact 256&nbsp;KB SuperFX LoROM with 64&nbsp;KB cart SRAM. Boots in <code>bsnes</code>, <code>Mesen</code>,
               <code>Ares</code>, <code>Snes9x</code>, and on real SNES consoles via FXPAK Pro. Press <code>A</code>
@@ -807,7 +811,7 @@
       <div class="footer-inner">
         <div class="mono">SNES Turbo Persian Cats</div>
         <div class="footer-links">
-          <a href="../../../">All Exhibits</a>
+          <a href="../../../">Anachronistic Computing</a>
           <a href="./ml/SPEC.md">Architecture spec</a>
           <a href="../hq/">HQ GAN (16.3s) →</a>
           <a href="../diffusion/">Pixel Diffusion (22–33s) →</a>

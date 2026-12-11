@@ -51,8 +51,10 @@
           <span>AI Turtle</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../">
-          <span>All Demos</span>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -76,10 +78,10 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993 · 47.5 KB Single-Bank Model</div>
             <h1>An AI 3D Mesh Coder on a 1993 SNES</h1>
             <p class="hero-sub">
-              Inside a 128&nbsp;KB SuperFX cartridge sits a 3-layer 1.58-bit MinGRU language model that writes
-              <strong>16–48&nbsp;bytes of 52-opcode 3D CSG bytecode</strong> from scratch—never storing pre-built
-              models. An on-chip compiler turns those opcodes into flat-shaded vertices and outward-facing triangles in
-              Cart SRAM, then spins them live in a Star-Fox-style polygon rasterizer straight from
+              This 128&nbsp;KB SuperFX cartridge runs a 3-layer 1.58-bit MinGRU that generates
+              <strong>16–48&nbsp;bytes of 52-opcode 3D CSG bytecode</strong> per prompt, with no pre-built meshes in
+              ROM. An on-chip compiler expands those opcodes into flat-shaded vertices and outward-facing triangles in
+              Cart SRAM, and a Star-Fox-style polygon rasterizer orbits the mesh live from
               <code>mesh3d_llm.bin</code>.
             </p>
           </div>
@@ -272,17 +274,18 @@
       </div>
     </section>
 
-    <!-- Under the Hood: [ Visual Pipeline | Inside the Assembly ] -->
+    <!-- Architecture: [ Visual Pipeline | Inside the Assembly ] -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>How a 1993 Cartridge Writes &amp; Renders 3D</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>CSG Synthesis &amp; Flat-Shaded Rasterization</h2>
           <p class="section-desc">
-            Storing raw 3D vertex buffers inside a neural network wastes memory and invites tangled geometry. Instead,
-            this 1.58-bit MinGRU emits compact 52-opcode CSG programs—like a miniature OpenSCAD for the SNES. One
-            47.5&nbsp;KB ROM bank holds the model, lookup tables, and seven solid primitives, while the 21.47&nbsp;MHz
-            SuperFX compiles meshes into SRAM and flat-shades them at 15–20&nbsp;FPS.
+            Emitting raw vertex buffers from a small recurrent model costs too many tokens and produces
+            self-intersecting faces. This 1.58-bit MinGRU generates 52-opcode CSG programs instead, like a compact
+            OpenSCAD for the SuperFX. One 47.5&nbsp;KB ROM bank holds the weights, lookup tables, and seven solid
+            primitives, while the 21.47&nbsp;MHz GSU-2 compiles meshes into Cart SRAM and flat-shades them at
+            15–20&nbsp;FPS.
           </p>
         </div>
 
@@ -308,7 +311,7 @@
               <p>
                 An 8/16-bit CPU with no hardware signed fractional multiply and a planar 8bpp Mode&nbsp;3 tile layout.
                 Running a 3-layer language model, projecting 3D vertices, and filling flat-shaded polygons on the main
-                CPU would crawl at fractions of a frame per second.
+                CPU runs at fractions of a frame per second.
               </p>
             </div>
             <div class="sfx-vs-card sfx-vs-highlight">
@@ -359,8 +362,7 @@
                 <h4 class="stage-title">Compact 3D CSG Program</h4>
                 <div class="stage-code-box" id="pipe-stage-1" aria-label="Stage 2: Compact 52-opcode 3D CSG program"></div>
                 <p>
-                  Instead of emitting thousands of noisy coordinates, the model writes 16–48 bytes of primitives,
-                  symmetry toggles, radial loops, and material switches.
+                  The model emits 16–48 bytes of primitives, symmetry toggles, radial loops, and material switches.
                 </p>
               </article>
 
@@ -375,7 +377,7 @@
                 </div>
                 <p>
                   Engine&nbsp;B instantiates table-driven primitives into Q2.14 vertices and indexed faces with rotated
-                  outward normals—capped at 160 verts and 160 tris.
+                  outward normals, capped at 160 verts and 160 tris.
                 </p>
               </article>
 
@@ -586,7 +588,7 @@
               <div class="math-list">
                 <div class="math-item">
                   <div class="math-item-head">
-                    <span>1. Ternary MinGRU writes programs, not meshes</span>
+                    <span>1. Ternary MinGRU for 3D CSG bytecode</span>
                     <span>Zero-skip dot</span>
                   </div>
                   <code>w ∈ {-1, 0, +1} · h_t = (1 − z_t)·h_{t−1} + z_t·h̃_t</code>
@@ -644,8 +646,8 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running on <code>bsnes</code></h2>
           <p class="section-desc">
-            Captured straight from unmodified <code>snes_ai_3d.sfc</code> running on cycle-accurate
-            <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX speed—zero pre-built meshes, zero host-side inference.
+            Captured from unmodified <code>snes_ai_3d.sfc</code> running in cycle-accurate <code>bsnes</code> at
+            21.47&nbsp;MHz SuperFX clock speed, with all inference, CSG compilation, and rasterization running on-chip.
           </p>
         </div>
 
@@ -664,7 +666,7 @@
               <img src="./rom/out/mesh3d_grid_bsnes.png" alt="All six AI-coded 3D subjects rendered on bsnes: Starfighter, Mech, Tower, Satellite, Crystal, and Rocket" loading="lazy" />
             </div>
             <figcaption class="capture-cap">
-              All six subjects—Starfighter, Mech, Tower, Satellite, Crystal, and Rocket—coded, compiled, and Lambert-shaded natively on <code>bsnes</code>.
+              All six subjects (Starfighter, Mech, Tower, Satellite, Crystal, and Rocket) generated, compiled, and Lambert-shaded natively in <code>bsnes</code>.
             </figcaption>
           </figure>
         </div>

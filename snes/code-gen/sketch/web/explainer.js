@@ -21,7 +21,7 @@ const SHAPE_BLURBS = {
   HEART: "Inverted triangle body first, then subtractive notch carving for the upper cleft",
   SMILEY: "Round disc face first, then subtractive rectangles carve eyes and mouth",
   HOUSE: "Coarse house body and pitched roof first, then subtractive carving for door and windows",
-  SWORD: "Diagonal blade, crossguard, and handle notch in just 3 drawing primitives",
+  SWORD: "Diagonal blade, crossguard, and handle notch in 3 drawing primitives",
   STAR: "Central core and crossbar first, then point carving and lower leg stroke",
   CROWN: "Bold horizontal band first, then alternating additive peaks and subtractive notches",
   MUG: "Outer cup silhouette first, then large subtractive rectangle hollows the interior",

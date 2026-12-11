@@ -201,7 +201,7 @@ async function boot() {
     if (ood) {
       oodTag.textContent = "[OOD] Unseen Mashup";
       oodNote.textContent = "Zero training examples";
-      oodBadge.title = "Strictly held out from training — synthesized live on chip";
+      oodBadge.title = "Held out from training; synthesized on-chip";
     } else {
       oodTag.textContent = "In-Distribution Mix";
       oodNote.textContent = `${formatMashupShort(st.gameA, st.gameB, st.gameC, st.twist)}`;

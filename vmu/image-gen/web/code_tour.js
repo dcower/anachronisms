@@ -203,7 +203,7 @@ const STEPS = [
     tag: "load_embedding · .pos4_loop",
     lineRange: "L878–943",
     summary:
-      "At each grid slot p = 0..23, a learned 4-bit spatial vector is unpacked from Flash through POS_LUT[16] and saturating-added straight into x[0..63] in Bank 1—teaching the recurrent state where ears, eyes, and whiskers belong at 0 B extra RAM.",
+      "At each grid slot p = 0..23, a learned 4-bit spatial vector is unpacked from Flash through POS_LUT[16] and saturating-added straight into x[0..63] in Bank 1, encoding tile coordinates at 0 B extra RAM.",
     lines: [
       [878, "    ld TILE_POS"],
       [879, "    st C"],

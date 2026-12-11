@@ -360,7 +360,7 @@ export function initVisualExplainer(rootEl, opts = {}) {
       <div class="vexp-head">
         <div>
           <span class="vexp-num">01 / Interactive Pipeline</span>
-          <h3>From coat prompt to 48&times;32 Persian cat in 24 tile steps</h3>
+          <h3>24-Tile Generation Pipeline (Coat Prompt to 48&times;32 LCD)</h3>
           <p class="vexp-desc">
             Instead of painting 1,536 pixels with a CNN, the VMU treats the screen as a 6&times;4 grid of
             8&times;8 tiles. At each step <code>p = 0..23</code>, a 3-layer 1.58-bit MinGRU updates its
@@ -452,7 +452,7 @@ export function initVisualExplainer(rootEl, opts = {}) {
     <article class="vexp-card">
       <div class="vexp-head">
         <div>
-          <span class="vexp-num">02 / Why Ordered Bayer?</span>
+          <span class="vexp-num">02 / Dithering &amp; Tile Seams</span>
           <h3>Ordered 4&times;4 Bayer vs. Atkinson Error Diffusion</h3>
           <p class="vexp-desc">
             Error-diffusion dithering (like classic Mac Atkinson) bleeds rounding error across neighboring
@@ -482,7 +482,7 @@ export function initVisualExplainer(rootEl, opts = {}) {
           </div>
           <p class="seam-caption">
             Every pixel compares only against <code>BAYER[y &amp; 3][x &amp; 3]</code>. Because 4 divides 8,
-            adjacent tiles meet in perfect lockstep—even when stitched from different cats.
+            adjacent tiles align in phase even when drawn from different codebook entries.
           </p>
         </div>
 
@@ -521,9 +521,9 @@ export function initVisualExplainer(rootEl, opts = {}) {
           <span class="vexp-num">03 / Weights &amp; Memory</span>
           <h3>Four 1.58-bit weights per byte, 466 bytes of RAM total</h3>
           <p class="vexp-desc">
-            Packing four ternary weights (<code>-1, 0, +1</code>) into every Flash byte replaces slow
-            multiplies with pure <code>ADD</code>, <code>SUB</code>, and a fast zero-skip—leaving room for the
-            entire 3-layer model inside 512 bytes of RAM.
+            Packing four ternary weights (<code>-1, 0, +1</code>) into each Flash byte replaces
+            multiplies with <code>ADD</code>, <code>SUB</code>, and a zero-byte skip, fitting the
+            3-layer model inside 512 bytes of RAM.
           </p>
         </div>
       </div>
@@ -548,7 +548,7 @@ export function initVisualExplainer(rootEl, opts = {}) {
         <!-- Right: 512-Byte WRAM Budget Comparison -->
         <div class="cat-subpanel">
           <div class="cat-subpanel-head">
-            <strong>Why Not a CNN? The 512-Byte Wall</strong>
+            <strong>512-Byte WRAM Budget vs. CNN &amp; Transformer</strong>
             <span class="mono" style="font-size:0.74rem;color:var(--accent)">466 / 512 B active</span>
           </div>
 
@@ -610,7 +610,7 @@ export function initVisualExplainer(rootEl, opts = {}) {
           <p class="vexp-desc">
             A 1-bit <code>4&times;2</code> patch has exactly 8 pixels, so all <code>2<sup>8</sup> = 256</code>
             possible bitmaps form a complete lossless dictionary. Hover or click any tile in the 16&times;16
-            codebook—or any of the 12&times;16 cells on the live Persian cat—to trace every matching cell.
+            codebook (or any of the 12&times;16 cells on the live cat) to trace every matching cell.
           </p>
         </div>
       </div>
@@ -863,7 +863,7 @@ export function initVisualExplainer(rootEl, opts = {}) {
       <span class="mono">Flash Byte <strong>${hex2(byte)}</strong></span>
       <span class="mono tern-bin">${binStr.slice(0, 2)} ${binStr.slice(2, 4)} ${binStr.slice(4, 6)} ${binStr.slice(6, 8)}</span>
       <span class="tern-skip-pill${isZeroSkip ? ' is-hit' : ''}">
-        ${isZeroSkip ? 'ZERO-SKIP HIT! B1_R0 += 4 (1 branch)' : 'Click any trit below to cycle 0 / +1 / −1'}
+        ${isZeroSkip ? 'ZERO-SKIP: B1_R0 += 4 (1 branch)' : 'Click any trit below to cycle 0 / +1 / −1'}
       </span>
     `;
 

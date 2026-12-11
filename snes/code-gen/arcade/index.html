@@ -51,8 +51,10 @@
           <span>Game Mixer</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../">
-          <span>All Demos</span>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -76,11 +78,10 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993 · 60 FPS Micro-Game Coder</div>
             <h1>An AI Micro-Game Coder on a 1993 SNES</h1>
             <p class="hero-sub">
-              Inside a 128&nbsp;KB SuperFX cartridge sits a 3-layer <strong>1.58-bit MinGRU language model</strong>
-              packed into a single 48&nbsp;KB ROM bank. Pick any of six classic arcade genres and press
-              <strong>A</strong>: the 21.47&nbsp;MHz SuperFX streams 24–40&nbsp;bytes of playable game-rule
-              bytecode, then the 3.58&nbsp;MHz 65C816 compiles those rules into active controls, enemy AI,
-              bullet patterns, and win conditions—running live at <strong>60&nbsp;FPS</strong> straight from
+              This 128&nbsp;KB SuperFX cartridge packs a 3-layer <strong>1.58-bit MinGRU</strong> into a single
+              48&nbsp;KB ROM bank. Pick any of six arcade genres and press <strong>A</strong>: the 21.47&nbsp;MHz
+              SuperFX generates 24–40&nbsp;bytes of game-rule bytecode, and the 3.58&nbsp;MHz 65C816 compiles those
+              rules into controls, enemy AI, bullet patterns, and win conditions at <strong>60&nbsp;FPS</strong> from
               <code>arcade_llm.bin</code>.
             </p>
           </div>
@@ -271,17 +272,17 @@
       </div>
     </section>
 
-    <!-- How Is This Even Possible? [ Visual Pipeline | Inside the Assembly ] -->
+    <!-- Architecture: [ Visual Pipeline | Inside the Assembly ] -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>How does a 1993 SNES write playable games?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>On-Cartridge Bytecode Synthesis &amp; 60 FPS Runtime</h2>
           <p class="section-desc">
-            Every game starts as a single genre prompt token fed into a 3-layer 1.58-bit MinGRU language model
-            inside a single 64&nbsp;KB SuperFX ROM bank. The 21.47&nbsp;MHz SuperFX coprocessor synthesizes
-            24–40&nbsp;bytes of executable rule bytecode into cartridge SRAM, then hands control back to the
-            3.58&nbsp;MHz 65C816 to run hardware Mode&nbsp;1 tiles and OAM sprites at a locked 60&nbsp;FPS.
+            Every game starts as a single genre prompt token fed into a 3-layer 1.58-bit MinGRU in one 64&nbsp;KB
+            SuperFX ROM bank. The 21.47&nbsp;MHz GSU-2 writes 24–40&nbsp;bytes of executable rule bytecode into Cart
+            SRAM, then hands control to the 3.58&nbsp;MHz 65C816 to run hardware Mode&nbsp;1 tiles and OAM sprites at
+            60&nbsp;FPS.
           </p>
         </div>
 
@@ -334,10 +335,10 @@
                 <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
               </div>
               <p>
-                The instant SuperFX emits <code>HALT</code>, the 65C816 compiles those rule bytes into movement,
-                gravity, two entity classes, firing patterns, collision triggers, and win goals. Every frame runs in
-                pure 16-bit Q8.8 fixed-point—zero multiply, zero divide—driving hardware 16&times;16 OAM sprites,
-                scrolling Mode&nbsp;1 arenas, and a fast 4-row HUD DMA locked at <strong>60.0&nbsp;FPS</strong>.
+                Once the SuperFX emits <code>HALT</code>, the 65C816 compiles those rule bytes into movement, gravity,
+                two entity classes, firing patterns, collision triggers, and win conditions. Every frame runs in 16-bit
+                Q8.8 fixed-point (no multiply or divide), driving hardware 16&times;16 OAM sprites, scrolling
+                Mode&nbsp;1 arenas, and a 4-row HUD DMA locked at <strong>60.0&nbsp;FPS</strong>.
               </p>
             </div>
           </div>
@@ -366,8 +367,8 @@
                   <canvas id="pipe-stage-0" width="160" height="128" aria-label="Stage 1: 3-layer MinGRU 288-byte recurrent state heatmap"></canvas>
                 </div>
                 <p>
-                  A single genre prompt token seeds a 288-byte recurrent state across 3 layers—zero attention KV
-                  cache, constant SRAM footprint from token 1 to <code>HALT</code>.
+                  A single genre prompt token seeds a 288-byte recurrent state across 3 layers, with no KV cache and
+                  constant SRAM footprint from token 1 to <code>HALT</code>.
                 </p>
               </article>
 
@@ -458,9 +459,8 @@
                 <span class="panel-note">120 unseen seeds · 6 genres</span>
               </div>
               <p class="panel-desc">
-                The 1.58-bit model is trained with quantization-aware training on an auto-playtested corpus—every
-                training game had to pass a headless smart-bot vs. idle-player responsiveness gate before entering
-                the dataset.
+                The 1.58-bit model uses quantization-aware training on an auto-playtested corpus. Every training game
+                passed a headless smart-bot vs. idle-player responsiveness check before entering the dataset.
               </p>
 
               <div class="metric-bars" aria-label="Per-genre playability metrics">
@@ -497,7 +497,7 @@
               <div class="quality-reasons">
                 <div class="quality-reason">
                   <strong>Structured, compact bytecode grammar.</strong>
-                  <span>Every game is just 24–40 bytes with clear clauses (world, hero, Entity&nbsp;A, Entity&nbsp;B, goal, HP) and explicit <code>ON_SHOT</code>/<code>ON_TOUCH</code>/<code>ON_MISS</code> triggers—leaving no room for dead-end scripts.</span>
+                  <span>Each game is 24–40 bytes of fixed clauses (world, hero, Entity&nbsp;A, Entity&nbsp;B, goal, HP) with explicit <code>ON_SHOT</code>, <code>ON_TOUCH</code>, and <code>ON_MISS</code> triggers, preventing dead-end scripts.</span>
                 </div>
                 <div class="quality-reason">
                   <strong>Auto-playtest corpus filtering.</strong>
@@ -606,7 +606,7 @@
                     <span>4 trits / byte</span>
                   </div>
                   <code>acc = Σ w_k · x_k ; out = clamp_i8(((acc * mult_q15) &gt;&gt; 15) + bias)</code>
-                  <p>Four weights pack LSB-first per ROM byte so zero weights skip Cart SRAM reads in 8 cycles. Row rescaling uses hardware <code>FMULT; ROL</code>—and all five SuperFX blocks fit comfortably inside the 512-byte instruction cache (82–323&nbsp;B each).</p>
+                  <p>Four weights pack LSB-first per ROM byte so zero weights skip Cart SRAM reads in 8 cycles. Row rescaling uses hardware <code>FMULT; ROL</code>. All five SuperFX blocks fit inside the 512-byte instruction cache (82–323&nbsp;B each).</p>
                 </div>
                 <div class="math-item">
                   <div class="math-item-head">
@@ -639,7 +639,7 @@
                     <span>60.0 FPS locked</span>
                   </div>
                   <code>DMA 128B Top HUD ($6800) + 128B Bottom Bar ($6B40) + 544B OAM</code>
-                  <p>During active play, VBlank only updates the top two HUD rows, bottom two rule-flash rows, and OAM table—keeping 16 active entities, 20 bullets, and particles locked at 60&nbsp;Hz.</p>
+                  <p>During active play, VBlank updates only the top two HUD rows, bottom two rule-flash rows, and OAM table, keeping 16 active entities, 20 bullets, and particles locked at 60&nbsp;Hz.</p>
                 </div>
               </div>
             </div>
@@ -660,9 +660,9 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running on <code>bsnes</code></h2>
           <p class="section-desc">
-            Recorded directly from the unmodified 128&nbsp;KB cartridge image <code>snes_ai_arcade.sfc</code>
-            running on cycle-accurate <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX and 3.58&nbsp;MHz
-            65C816 speed—no host computer, no pre-generated game scripts.
+            Recorded from the unmodified 128&nbsp;KB cartridge image <code>snes_ai_arcade.sfc</code> running in
+            cycle-accurate <code>bsnes</code> at 21.47&nbsp;MHz SuperFX and 3.58&nbsp;MHz 65C816 clock speeds, with
+            all code generation and gameplay on-cartridge.
           </p>
         </div>
 
@@ -689,7 +689,7 @@
               />
             </div>
             <figcaption class="capture-cap">
-              All six arcade genres—<code>SHMUP</code>, <code>DODGER</code>, <code>CATCHER</code>, <code>ARENA</code>, <code>BREAKER</code>, and <code>RUNNER</code>—invented and played natively on the 1993 SNES cartridge.
+              All six arcade genres (<code>SHMUP</code>, <code>DODGER</code>, <code>CATCHER</code>, <code>ARENA</code>, <code>BREAKER</code>, and <code>RUNNER</code>) generated and played natively on the cartridge.
             </figcaption>
           </figure>
         </div>

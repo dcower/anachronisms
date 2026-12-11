@@ -298,7 +298,7 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="df-arrow" aria-hidden="true">&rarr;</div>
         <div class="df-node is-llm">
           <div class="df-step">Engine A &middot; Step 2</div>
-          <h4>1.58-Bit MinGRU Brain</h4>
+          <h4>3-Layer 1.58-Bit MinGRU</h4>
           <p>3 ternary layers keep 192 B of fixed hidden state and reuse one 48 B FFN buffer twice per layer. Zero multiplies in the ternary dot loops.</p>
           <span class="df-pill">192 B state + 48 B tmp</span>
         </div>
@@ -306,7 +306,7 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="df-node is-ram">
           <div class="df-step">Handoff &middot; Bank 0</div>
           <h4>Writes Into <code>PROG_BUF</code></h4>
-          <p>Top-8 LFSR sampling streams 9–16 single-byte opcodes straight into <code>$A0..$AF</code>—no heap, no compiler, executable immediately.</p>
+          <p>Top-8 LFSR sampling writes 9–16 single-byte opcodes directly into <code>$A0..$AF</code>, ready for immediate execution.</p>
           <span class="df-pill is-green">Bank 0 $A0..$AF &middot; 16 B</span>
         </div>
         <div class="df-arrow" aria-hidden="true">&rarr;</div>
@@ -423,7 +423,7 @@ export function initVisualExplainer(container, opts = {}) {
         <div>
           <div class="vexp-title-row">
             <span class="vexp-num">03</span>
-            <h3>How Both Engines Fit Inside 512 Bytes of RAM</h3>
+            <h3>512-Byte RAM &amp; 32 KB Flash Layout</h3>
           </div>
           <p class="vexp-sub">
             The Sanyo LC8670 splits its 512 bytes of work RAM into two 256-byte banks. Bank 1 is dedicated

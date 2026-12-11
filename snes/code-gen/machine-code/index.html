@@ -48,13 +48,14 @@
       </nav>
 
       <div class="nav-ext">
-        <a class="pill-link" href="../../../">
-          <span aria-hidden="true">←</span>
-          <span>Archive</span>
-        </a>
         <a class="pill-link" href="../shaders/">
           <span>Demoscene</span>
           <span aria-hidden="true">→</span>
+        </a>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -78,11 +79,11 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993 · Zero-VM</div>
             <h1>Self-Modifying AI JIT on a 1993 SNES</h1>
             <p class="hero-sub">
-              An on-cartridge 1.58-bit MinGRU language model writes <strong>raw 1993 SuperFX machine-code bytes</strong>
-              directly into Cart SRAM at <code>$70:0130</code>, then sets <code>PBR = $70, R15 = $0100</code> to execute
-              its own freshly emitted instructions natively at <strong>15–20&nbsp;FPS</strong>—no bytecode virtual machine,
-              no interpreter. Press <strong>A</strong> to compile a new shader, or click any pixel on the screen to trace
-              <code>R0–R14</code> live.
+              An on-cartridge 1.58-bit MinGRU emits <strong>raw SuperFX GSU-2 machine-code bytes</strong> directly
+              into Cart SRAM at <code>$70:0130</code>, then sets <code>PBR = $70, R15 = $0100</code> to execute its
+              own instructions natively at <strong>15–20&nbsp;FPS</strong> without a bytecode VM or interpreter. Press
+              <strong>A</strong> to compile a new shader, or click any pixel on the screen to trace
+              <code>R0–R14</code>.
             </p>
           </div>
 
@@ -262,13 +263,13 @@
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">How It Works</div>
-          <h2>Jumping straight into AI-written 1993 silicon</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>Direct Machine-Code Emission into Cart SRAM</h2>
           <p class="section-desc">
-            Running an interpreter per pixel burns most of the SuperFX clock on dispatch jumps and SRAM stack spills.
-            Instead, this cartridge emits genuine <code>GSU-2</code> machine code directly into Cart SRAM at
-            <code>$70:0130</code> and points the processor's program counter right at it—doubling frame rate while
-            remaining crash-proof by construction.
+            Running an interpreter per pixel spends most of the SuperFX cycle budget on dispatch jumps and SRAM stack
+            spills. This cartridge emits native <code>GSU-2</code> machine code into Cart SRAM at
+            <code>$70:0130</code> and points the program counter directly at it, doubling frame rate while keeping
+            execution crash-proof by construction.
           </p>
         </div>
 
@@ -306,8 +307,8 @@
               <p>
                 The 65C816 writes <code>PBR = $70</code> and <code>R15 = $0100</code>, launching the SuperFX straight into
                 AI-written bytes inside <strong>one 512-byte I-cache block</strong>. Every <code>ADD R3</code>,
-                <code>MULT R7</code>, and <code>ASR</code> executes as a single 1-byte native opcode with zero dispatch
-                loop and zero SRAM stack traffic—<strong>2–3&times; faster</strong> on real silicon.
+                <code>MULT R7</code>, and <code>ASR</code> executes as a single 1-byte native opcode with no dispatch
+                loop or SRAM stack traffic, running <strong>2–3&times; faster</strong> on hardware.
               </p>
             </div>
           </div>
@@ -315,7 +316,7 @@
           <!-- Safety by Construction -->
           <div class="panel safety-panel">
             <div class="panel-head">
-              <h3 class="panel-title">Safety by Construction — Why AI-Written Machine Code Never Crashes</h3>
+              <h3 class="panel-title">Safety by Construction: Crash-Proof Machine Code</h3>
               <span class="panel-note">40-token closed vocabulary</span>
             </div>
             <div class="safety-grid">
@@ -337,7 +338,7 @@
               <div class="safety-item">
                 <div class="safety-badge">&le; 297 B / 512 B</div>
                 <h4>Guaranteed Single I-Cache Fit</h4>
-                <p>At most 27 body tokens (&le; 162&nbsp;B) plus 48&nbsp;B prologue and 87&nbsp;B epilogue always stay far below the 512-byte cache ceiling—and every token resets prefix flags <code>ALT1=ALT2=B=0</code>.</p>
+                <p>At most 27 body tokens (&le; 162&nbsp;B) plus 48&nbsp;B prologue and 87&nbsp;B epilogue stay well below the 512-byte cache ceiling, and every token leaves prefix flags reset (<code>ALT1=ALT2=B=0</code>).</p>
               </div>
             </div>
           </div>
@@ -417,8 +418,8 @@
               <div>
                 <h3 class="panel-title">Interactive GSU-2 Register Stepper (Zero VM)</h3>
                 <p class="pipeline-sub">
-                  Step through the emitted machine code instruction by instruction—click or drag any pixel on the
-                  80&times;64 canvas to inspect how <code>R0–R14</code> compute its color directly on silicon.
+                  Step through the emitted machine code instruction by instruction. Click or drag any pixel on the
+                  80&times;64 canvas to inspect how <code>R0–R14</code> compute its color.
                 </p>
               </div>
               <div class="vm-stepper-controls">
@@ -647,7 +648,7 @@
                 <h3>Every AI Token Maps Directly to 1&ndash;6 Opcode Bytes</h3>
                 <p class="jit-macro-sub">
                   The MinGRU outputs one of 40 token IDs (<code>0&ndash;39</code>). A fixed <code>EMIT_TBL</code> in Bank <code>$41</code>
-                  copies each token&rsquo;s raw 1993 SuperFX GSU-2 machine-code bytes straight into executable Cart SRAM&mdash;no bytecode
+                  copies each token&rsquo;s raw SuperFX GSU-2 machine-code bytes into executable Cart SRAM with no bytecode
                   interpreter and no invalid opcodes possible.
                 </p>
               </div>
@@ -683,9 +684,9 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running natively in <code>bsnes</code></h2>
           <p class="section-desc">
-            Every frame below was recorded straight from cycle-accurate <code>bsnes</code> booting the unmodified
-            128&nbsp;KB SuperFX cartridge at standard 21.47&nbsp;MHz clock—watching raw GSU-2 opcodes stream into
-            <code>$70:0130</code> and jump straight into native execution.
+            Recorded from cycle-accurate <code>bsnes</code> booting the unmodified 128&nbsp;KB SuperFX cartridge at
+            21.47&nbsp;MHz, streaming raw GSU-2 opcodes into <code>$70:0130</code> and jumping directly into native
+            execution.
           </p>
         </div>
 

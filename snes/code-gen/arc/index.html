@@ -51,8 +51,10 @@
           <span>SNES AI Turtle</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../">
-          <span>All Demos</span>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -76,11 +78,11 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993 · Best-of-12 Test-Time Search</div>
             <h1>Execution-Verified ARC Solver on a 1993 SNES</h1>
             <p class="hero-sub">
-              Inside a 128&nbsp;KB SuperFX cartridge sits a 57.6&nbsp;KB 1.58-bit neural program synthesizer
-              with zero stored answers. Given two <code>6&times;6</code> Input &rarr; Output examples, it
-              writes 28-opcode Grid-DSL bytecode one step at a time, executes every candidate live on-chip,
-              rejects anything under <strong>72/72</strong> exact cell match, and applies the first verified
-              program to the unseen Test Input. Click any cell to paint your own puzzle and press <strong>Solve (A)</strong>.
+              This 128&nbsp;KB SuperFX cartridge runs a 57.6&nbsp;KB 1.58-bit neural program synthesizer with no stored
+              answers. Given two <code>6&times;6</code> Input &rarr; Output examples, it emits 28-opcode Grid-DSL
+              bytecode one step at a time, executes each candidate on-chip, rejects anything under
+              <strong>72/72</strong> exact cell matches, and runs the first verified program on the unseen Test Input.
+              Click any cell to edit a puzzle and press <strong>Solve (A)</strong>.
             </p>
           </div>
 
@@ -316,18 +318,17 @@
       </div>
     </section>
 
-    <!-- How It Works: [ Visual Pipeline | Inside the Assembly ] -->
+    <!-- Architecture: [ Visual Pipeline | Inside the Assembly ] -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>How is this even possible?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>Execution-Guided Search on the SuperFX</h2>
           <p class="section-desc">
-            A 57.6&nbsp;KB neural network cannot memorize every multi-step grid puzzle, and its first greedy
-            guess is wrong on more than half of unseen compositions. Instead of trusting Try&nbsp;#1, the
-            SuperFX chip runs an <strong>on-chip execution loop</strong>: after every generated opcode it
-            transforms both Demo grids in cart SRAM, re-encodes what remains to be done, checks for a
-            <strong>72/72</strong> pixel match, and keeps sampling up to 12 candidates until one passes verification.
+            A 57.6&nbsp;KB network cannot memorize unseen multi-step compositions, and greedy decoding (Try&nbsp;#1)
+            misses more than half of them. The SuperFX runs an <strong>on-chip execution loop</strong>: after each
+            emitted opcode, it transforms both Demo grids in Cart SRAM, re-encodes the residual diff, checks for a
+            <strong>72/72</strong> cell match, and samples up to 12 candidates until one passes verification.
           </p>
         </div>
 
@@ -352,9 +353,9 @@
                 <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
               </div>
               <p>
-                An 8/16-bit console CPU with no fast signed multiply and 128&nbsp;KB of slow Work RAM.
-                Here the 5A22 focuses on what it does best: 60&nbsp;Hz joypad latching, interactive grid
-                editing, and Mode&nbsp;1 beveled tile rendering while handing neural search off to the cartridge.
+                An 8/16-bit console CPU with no fast signed multiply and 128&nbsp;KB of Work RAM.
+                Here the 5A22 handles 60&nbsp;Hz joypad polling, interactive grid editing, and Mode&nbsp;1 beveled
+                tile rendering while dispatching neural search to the cartridge.
               </p>
             </div>
             <div class="sfx-vs-card sfx-vs-highlight">
@@ -365,8 +366,8 @@
               <p>
                 <strong>6&times; the clock</strong> with hardware <code>FMULT</code> / <code>UMULT</code>,
                 linear ROM streaming from a single 64&nbsp;KB bank (<code>$41</code>), and 64&nbsp;KB of cart
-                SRAM. All 13 routines—feature extractor, 1.58-bit MinGRU, Top-8 LFSR sampler, and 28-opcode
-                Grid-DSL VM—stay inside the chip's <strong>512-byte instruction cache</strong>.
+                SRAM. All 13 routines (feature extractor, 1.58-bit MinGRU, Top-8 LFSR sampler, and 28-opcode
+                Grid-DSL VM) fit inside the chip's <strong>512-byte instruction cache</strong>.
               </p>
             </div>
           </div>
@@ -376,7 +377,7 @@
             <div class="pipeline-header">
               <div>
                 <div class="rot-kicker">Test-Time Compute on 1993 Silicon</div>
-                <h3 class="panel-title-lg">Why on-chip verification lifts accuracy from 45.7% to 73.7% (+28.0%)</h3>
+                <h3 class="panel-title-lg">On-Chip Verification Lift: 45.7% to 73.7% (+28.0%)</h3>
                 <p class="pipeline-sub">
                   Evaluated on <strong>460 held-out unseen compositions</strong> (120 ordered 2-op pairs and 110
                   3-op triples excluded from training with zero leakage).
@@ -459,7 +460,7 @@
                 </div>
                 <p>
                   Extracts one-hots, a <code>4&times;4</code> color confusion table, bounding boxes, row/column
-                  densities, and LR/TB symmetry—zero floats, zero divides.
+                  densities, and LR/TB symmetry using integer adds and shifts only.
                 </p>
               </article>
 
@@ -501,8 +502,8 @@
                   <canvas id="pipe-stage-3" width="220" height="148" aria-label="Stage 4: Verified bytecode applied to unseen Test Input"></canvas>
                 </div>
                 <p>
-                  The first <code>72/72</code> program executes directly on the unseen Test Input—even when it
-                  discovers an algebraically equivalent op order.
+                  The first <code>72/72</code> program executes directly on the unseen Test Input, including
+                  algebraically equivalent op orders found during search.
                 </p>
               </article>
             </div>
@@ -609,8 +610,8 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running on <code>bsnes</code></h2>
           <p class="section-desc">
-            Captured straight from unmodified <code>snes_ai_arc.sfc</code> running on cycle-accurate
-            <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX speed—no host-side inference, no pre-stored solutions.
+            Captured from unmodified <code>snes_ai_arc.sfc</code> running in cycle-accurate <code>bsnes</code> at
+            21.47&nbsp;MHz SuperFX clock speed, with all synthesis and verification executing on-chip.
           </p>
         </div>
 

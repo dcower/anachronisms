@@ -117,7 +117,7 @@ const STEPS = [
     tag: 'gen_loop · run_lm_head_and_sample',
     lineRange: 'L678–708, L2612–2662',
     summary:
-      'To save 8 bytes of RAM, the sampler never stores exponentiated weights. Pass 1 reads EXP_LUT via LDC to sum Top-8 weights into TOP_SUM, multiplies by a 16-bit Galois LFSR byte for TOP_THRESH, and Pass 2 picks the winning opcode—writing it directly into Bank 0 PROG_BUF[GEN_STEP].',
+      'To save 8 bytes of RAM, the sampler never stores exponentiated weights. Pass 1 reads EXP_LUT via LDC to sum Top-8 weights into TOP_SUM, multiplies by a 16-bit Galois LFSR byte for TOP_THRESH, and Pass 2 picks the winning opcode and writes it directly into Bank 0 PROG_BUF[GEN_STEP].',
     lines: [
       [678, '    callf ssm_step'],
       [null, '···'],
@@ -161,7 +161,7 @@ const STEPS = [
     tag: 'vm_eval_pixel · 28 opcodes',
     lineRange: 'L965–990, L1176–1189',
     summary:
-      'LC8670 has no indirect jump table instruction, so the Stack-VM decodes all 28 opcodes with a 5-bit binary tree of BP/BN bit tests—reaching any opcode in at most 5 branches. Even better: 9-bit unsigned average (a + b) >> 1 takes just ADD followed by RORC, rotating the hardware Carry flag straight into bit 7.',
+      'LC8670 has no indirect jump table instruction, so the Stack-VM decodes all 28 opcodes with a 5-bit binary tree of BP/BN bit tests, reaching any opcode in at most 5 branches. The 9-bit unsigned average (a + b) >> 1 takes ADD followed by RORC, rotating the hardware Carry flag into bit 7.',
     lines: [
       [965, 'vm_eval_pixel:'],
       [966, '    mov #$00, VM_SP'],
@@ -203,7 +203,7 @@ const STEPS = [
     tag: 'vm_render_frame · vm_update_piezo',
     lineRange: 'L1289–1335, L1377–1418',
     summary:
-      'Every logical pixel packs (y&1, x&1, tos>>4) into a 6-bit index into BAYER2X2_LUT[64], returning 0b0000_TTBB—four physical olive dots shifted straight into two LCD scanlines. Once per frame, the exact same vm_eval_pixel runs at (t&15, (t>>2)&15, t) to modulate Timer-1 T1LR/T1LC.',
+      'Every logical pixel packs (y&1, x&1, tos>>4) into a 6-bit index into BAYER2X2_LUT[64], returning 0b0000_TTBB (four physical dots shifted into two LCD scanlines). Once per frame, the exact same vm_eval_pixel runs at (t&15, (t>>2)&15, t) to modulate Timer-1 T1LR/T1LC.',
     lines: [
       [1290, '    callf vm_eval_pixel         ; ACC = tos (0..255)'],
       [1291, '    ; idx = ((y & 1) << 5) | ((x & 1) << 4) | (tos >> 4)'],

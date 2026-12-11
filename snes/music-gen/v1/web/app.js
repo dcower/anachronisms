@@ -324,7 +324,7 @@ async function boot() {
       nextStepTime += stepDur;
       currentStep++;
 
-      // Advance to Bar N+1 seamlessly at the barline
+      // Advance to Bar N+1 cleanly at the barline
       if (currentStep >= 8) {
         currentStep = 0;
         activeBar = nextBar;

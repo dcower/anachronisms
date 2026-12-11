@@ -236,6 +236,10 @@ code,
   flex-shrink: 0;
 }
 
+.show-sm {
+  display: none;
+}
+
 /* ---- Hero Stage: Intro + Cohesive Handheld Console ---- */
 .hero {
   padding: 26px 0 48px;
@@ -2434,8 +2438,13 @@ code,
     font-size: 0.74rem;
   }
 
+  .hide-sm,
   .nav-ext .pill-link span.hide-sm {
     display: none;
+  }
+
+  .show-sm {
+    display: inline;
   }
 
   .hero {

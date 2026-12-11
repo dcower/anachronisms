@@ -25,7 +25,7 @@ const EVAL_SPLITS = {
     lift: "+28.0%",
     recovered: 141,
     avgTries: "2.7 tries",
-    note: "Across 460 unseen 2-op and 3-op compositions, on-chip execution verification rescues 141 puzzles that greedy decoding missed on Try #1—often by discovering an equivalent alternate factorization.",
+    note: "Across 460 unseen 2-op and 3-op compositions, on-chip execution verification rescues 141 puzzles that greedy decoding missed on Try #1, often by finding an equivalent alternate factorization.",
   },
   ood2: {
     label: "Held-Out 2-Op",
@@ -61,7 +61,7 @@ const EVAL_SPLITS = {
     lift: "100% solved",
     recovered: 1,
     avgTries: "1.3 tries",
-    note: "All 27 single-op primitives solve at 100.0% unseen test accuracy on-chip, establishing a clean foundation for multi-step composition.",
+    note: "All 27 single-op primitives reach 100.0% exact match on unseen test grids.",
   },
 };
 

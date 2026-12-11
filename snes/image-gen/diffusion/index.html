@@ -58,6 +58,10 @@
           <span class="show-sm">3DGS</span>
           <span aria-hidden="true">→</span>
         </a>
+        <a class="pill-link" href="../../../">
+          <span aria-hidden="true">←</span>
+          <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span>
+        </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
@@ -80,9 +84,9 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993</div>
             <h1>Pixel Diffusion on a 1993 SNES</h1>
             <p class="hero-sub">
-              Press <strong>A</strong> and a 1993 SuperFX cartridge fills the Mode&nbsp;3 viewport with pure
-              random RGB static, then runs an integer Rectified Flow U-Net across cart SRAM—sweeping 4 or 6
-              top-to-bottom denoising waves until a 64×64 Persian cat emerges directly from
+              Press <strong>A</strong> and a 1993 SuperFX cartridge fills the Mode&nbsp;3 viewport with random
+              RGB static, then runs an integer Rectified Flow U-Net in cart SRAM for 4 or 6 top-to-bottom
+              denoising waves until a 64×64 Persian cat resolves directly from
               <code>persian_diff_snes.bin</code>.
             </p>
           </div>
@@ -256,7 +260,7 @@
     <section class="section" id="how-it-works">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">How It Works</div>
+          <div class="section-kicker">Architecture</div>
           <h2>Iterative pixel diffusion inside 64 KB of SRAM</h2>
           <p class="section-desc">
             Standard diffusion models take 50 to 1,000 floating-point steps and gigabytes of VRAM. Straightening
@@ -285,8 +289,8 @@
               <div>
                 <h3 class="panel-title">Rectified Flow + 1-Round Reflow: Straightening Diffusion for 1993 Silicon</h3>
                 <p class="pipeline-sub">
-                  Curved DDPM paths veer off-course if you take large jumps. Reflow retrains on deterministic
-                  (noise, cat) pairs so velocity vectors point straight toward the target cat—making 4–6 coarse
+                  Curved DDPM paths veer off-course when taking large jumps. Reflow retrains on deterministic
+                  (noise, cat) pairs so velocity vectors point straight toward the target cat, making 4–6 coarse
                   Euler steps viable at 21.47&nbsp;MHz.
                 </p>
               </div>
@@ -367,7 +371,7 @@
               <div class="panel-head">
                 <div>
                   <h3 class="panel-title">8-Strip Sliding-Window SRAM Map</h3>
-                  <p class="lab-sub">Switch phase or scrub strips 1–8 to watch 64&nbsp;KB of SRAM do double duty.</p>
+                  <p class="lab-sub">Switch phase or scrub strips 1–8 to see how 64&nbsp;KB of SRAM is reused across passes.</p>
                 </div>
                 <div class="segmented" role="group" aria-label="SRAM execution phase">
                   <button type="button" class="seg-btn" data-sram-phase="enc">Enc / Bot</button>
@@ -433,7 +437,7 @@
               <div class="panel-head">
                 <div>
                   <h3 class="panel-title">GAN vs. Diffusion on 1993 SNES</h3>
-                  <p class="lab-sub">Same 512&nbsp;KB cartridge, same 64×64 Mode&nbsp;3 screen—two opposite algorithms.</p>
+                  <p class="lab-sub">Same 512&nbsp;KB cartridge and 64×64 Mode&nbsp;3 screen, two generative architectures.</p>
                 </div>
                 <div class="segmented" role="group" aria-label="Highlight comparison axis">
                   <button type="button" class="seg-btn active" data-cmp-focus="reveal">Reveal</button>
@@ -497,7 +501,7 @@
                       <td>512 KB (188 KB weights + 48 Ada tables)</td>
                     </tr>
                     <tr data-cmp-row="memory">
-                      <td>Core SRAM trick</td>
+                      <td>SRAM layout</td>
                       <td>Stream 32×32 &amp; 64×64 strips</td>
                       <td>12 KB <code>X_STATE</code> + 16 KB <code>SKIP32</code> + FB scratch</td>
                     </tr>
@@ -621,7 +625,7 @@
             loading="lazy"
           />
           <figcaption class="figure-caption">
-            Left to right: pure Gaussian RGB static (Step&nbsp;0) denoised across six integer Euler steps into crisp
+            Left to right: Gaussian RGB static (Step&nbsp;0) denoised across six integer Euler steps into
             256-color SNES Mode&nbsp;3 Persian cats across all six coat classes.
           </figcaption>
         </figure>
@@ -632,12 +636,12 @@
     <section class="section" id="rom">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Real Emulator Capture</div>
-          <h2>Running natively in <code>bsnes</code></h2>
+          <div class="section-kicker">Emulator Capture</div>
+          <h2>Running in <code>bsnes</code></h2>
           <p class="section-desc">
             Captured straight from <code>bsnes</code> booting <code>snes_persian_diff.sfc</code> at standard
-            21.47&nbsp;MHz SuperFX speed. Pure TV static loads immediately on reset, followed by top-to-bottom
-            8-strip denoising waves DMA'd cleanly during VBlank with zero screen blanking.
+            21.47&nbsp;MHz SuperFX speed. Gaussian static loads on reset, followed by top-to-bottom
+            8-strip denoising waves transferred via DMA during VBlank without screen blanking.
           </p>
         </div>
 
@@ -685,7 +689,7 @@
 
         <div class="rom-hero">
           <div class="rom-hero-info">
-            <h3><code>snes_persian_diff.sfc</code> — Bootable SuperFX Cartridge</h3>
+            <h3><code>snes_persian_diff.sfc</code> (512 KB SuperFX Cartridge)</h3>
             <p>
               512&nbsp;KB LoROM SuperFX cartridge with 64&nbsp;KB cart SRAM. Boots in <code>bsnes</code>,
               <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, and real SNES hardware via FXPAK Pro.
@@ -709,7 +713,7 @@
       <div class="footer-inner">
         <div class="mono">SNES Persian Diffusion</div>
         <div class="footer-links">
-          <a href="../../../">All Exhibits</a>
+          <a href="../../../">Anachronistic Computing</a>
           <a href="./README.md">README</a>
           <a href="./ml/SPEC.md">Architecture Spec</a>
           <a href="../hq/">SNES GAN →</a>

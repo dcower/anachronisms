@@ -2249,6 +2249,8 @@ code,
   }
 }
 
+.hub-label-short { display: none; }
+
 @media (max-width: 600px) {
   .container { padding: 0 14px; }
 
@@ -2257,6 +2259,8 @@ code,
   .nav-links { display: none; }
   .nav-ext { gap: 6px; }
   .nav-ext .pill-link:first-child { display: none; }
+  .hub-label-full { display: none; }
+  .hub-label-short { display: inline; }
   .pill-link { padding: 5px 9px; font-size: 0.72rem; }
 
   .hero { padding: 18px 0 34px; }

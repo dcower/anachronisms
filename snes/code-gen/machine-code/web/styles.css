@@ -2546,6 +2546,8 @@ code,
   .ct-code-body { max-height: 300px; }
 }
 
+.hub-label-short { display: none; }
+
 @media (max-width: 600px) {
   .container { padding: 0 12px; }
 
@@ -2553,6 +2555,8 @@ code,
   .brand { font-size: 0.74rem; gap: 6px; letter-spacing: 0.01em; }
   .brand-title-full { display: none; }
   .brand-title-short { display: inline; }
+  .hub-label-full { display: none; }
+  .hub-label-short { display: inline; }
   .brand-mark { min-width: 24px; height: 22px; font-size: 0.62rem; }
   .nav-ext { gap: 4px; }
 

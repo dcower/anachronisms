@@ -166,7 +166,7 @@ function formatTokQuoted(rawStr, id) {
 
 /**
  * Pure-integer VSSM v3 inference engine operating directly on the loaded
- * `vmu_ssm.vms` Flash binary (bit-exact with lc8670.js and ref_infer.py).
+ * `vmu_ssm.vms` Flash binary (matching lc8670.js and ref_infer.py).
  */
 class VssmPipelineEngine {
   constructor(romBytes) {
@@ -836,10 +836,10 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="vexp-title-row">
           <span class="explainer-num">01</span>
           <div>
-            <h3>One Word, From Input to LCD Pixels</h3>
+            <h3>Token Forward Pass: Input to LCD</h3>
             <p class="vexp-sub">
-              Trace a single real token through the loaded <code>vmu_ssm.vms</code> weights—from a
-              4-bit Flash lookup to the next word stamped onto the 48&times;32 screen.
+              Trace one token through the loaded <code>vmu_ssm.vms</code> weights, from the
+              4-bit Flash embedding lookup to the next glyph written to the 48&times;32 LCD.
             </p>
           </div>
         </div>
@@ -949,10 +949,10 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="vexp-title-row">
           <span class="explainer-num">02</span>
           <div>
-            <h3>Memory Race: Transformer KV Cache vs. MinGRU State</h3>
+            <h3>RAM Usage: Transformer KV Cache vs. MinGRU State</h3>
             <p class="vexp-sub">
               Same 3-layer, <code>d=64</code> model generating a headline. A Transformer appends
-              <code>384 B</code> to its KV cache on every word; MinGRU rewrites one fixed <code>192 B</code> state forever.
+              <code>384 B</code> to its KV cache on each token; MinGRU overwrites a fixed <code>192 B</code> state.
             </p>
           </div>
         </div>
@@ -1069,8 +1069,8 @@ export function initVisualExplainer(container, opts = {}) {
             <div>
               <h3>MinGRU Memory Gate</h3>
               <p class="vexp-sub">
-                <code>h<sub>t</sub> = (1 &minus; z)&middot;h<sub>t&minus;1</sub> + z&middot;h&#771;</code> —
-                one 8-bit gate decides whether to hold context or write a new word.
+                <code>h<sub>t</sub> = (1 &minus; z)&middot;h<sub>t&minus;1</sub> + z&middot;h&#771;</code>.
+                One 8-bit gate blends prior state with the new candidate.
               </p>
             </div>
           </div>
@@ -1576,7 +1576,7 @@ export function initVisualExplainer(container, opts = {}) {
         `<strong>Token 1:</strong> Transformer KV cache already takes <code>384 B</code> (75% of RAM). Slide to token 2 to watch it crash.`;
     } else if (tokenCount === 2) {
       raceVerdictEl.innerHTML =
-        `<strong class="is-danger">Token 2 — OOM!</strong> Transformer KV cache hits <code>768 B</code> and slams straight past the 512 B wall. MinGRU stays locked at <code>192 B</code>.`;
+        `<strong class="is-danger">Token 2: OOM.</strong> Transformer KV cache reaches <code>768 B</code>, exceeding the 512 B RAM limit. MinGRU stays at <code>192 B</code>.`;
     } else {
       const mult = (kvBytes / VMU_RAM_BYTES).toFixed(1).replace(/\.0$/, '');
       raceVerdictEl.innerHTML =
@@ -1680,7 +1680,7 @@ export function initVisualExplainer(container, opts = {}) {
     if (byteVal === 0x00) {
       sumTapeEl.innerHTML = `
         <div class="vexp-fast-skip">
-          <strong>0x00 Fast-Skip!</strong> The LC8670 tests <code>bnz</code> once and skips all 4 weights in a single branch.
+          <strong>0x00 Fast-Skip:</strong> The LC8670 tests <code>bnz</code> once and skips all 4 weights in a single branch.
         </div>`;
     } else {
       sumTapeEl.innerHTML = steps.map((st, idx) => {

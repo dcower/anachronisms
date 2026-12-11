@@ -201,6 +201,8 @@ code,
   background: var(--bg-panel-hover);
 }
 
+.show-sm { display: none; }
+
 .pill-v2 {
   border-color: rgba(232, 121, 249, 0.45);
   background: rgba(232, 121, 249, 0.15);
@@ -2198,6 +2200,7 @@ code,
 
 @media (max-width: 600px) {
   .hide-sm { display: none; }
+  .show-sm { display: inline; }
   .container { padding: 0 12px; }
   .topbar-inner { height: 48px; gap: 8px; }
   .brand { font-size: 0.74rem; gap: 6px; }

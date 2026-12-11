@@ -51,8 +51,10 @@
           <span>AI Turtle</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../">
-          <span>All Demos</span>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -76,12 +78,11 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993 · 62.9 KB Residual Synthesizer</div>
             <h1>Draw Anything. A 1993 SNES Writes the Code.</h1>
             <p class="hero-sub">
-              Paint any 16&times;16 shape on the left pad—or pick one of <strong>12 never-seen icons</strong>
-              held completely out of training—and hit <strong>Synthesize</strong>. Running directly from
-              <code>sketch_llm.bin</code>, a pure-integer 1.58-bit neural network reads its own live pixel error
-              after every stroke and emits up to 8 additive and subtractive drawing primitives
-              (<code>RECT±</code>, <code>CIRC±</code>, <code>TRI+</code>, lines, and diagonals) to sculpt
-              your drawing in 32&nbsp;bytes of bytecode.
+              Paint any 16&times;16 shape on the left pad, or pick one of <strong>12 held-out icons</strong> excluded
+              from training, and press <strong>Synthesize</strong>. Running directly from <code>sketch_llm.bin</code>,
+              an integer 1.58-bit neural network reads its own pixel error after each stroke and emits up to 8
+              additive and subtractive drawing primitives (<code>RECT±</code>, <code>CIRC±</code>, <code>TRI+</code>,
+              lines, and diagonals) to reconstruct the drawing in 32&nbsp;bytes of bytecode.
             </p>
           </div>
 
@@ -278,18 +279,17 @@
       </div>
     </section>
 
-    <!-- How Is This Even Possible? [ Visual Pipeline | Inside the Assembly ] -->
+    <!-- Architecture: [ Visual Pipeline | Inside the Assembly ] -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>How does a 62.9&nbsp;KB model code shapes it never saw?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>Residual Closed-Loop Synthesis &amp; SmartBeam Verification</h2>
           <p class="section-desc">
-            The model was never shown a house, crown, heart, sword, or letter&nbsp;A during training—only
-            <strong>60,000 random geometric shapes</strong>. Instead of memorizing object templates, it solves a
-            simpler local problem at every step: look at the remaining pixel error (<code>TARGET − RENDERED</code>),
-            propose one primitive that closes the biggest gap or carves away excess ink, test the top candidates
-            directly on a scratch canvas in SRAM, and repeat.
+            Training used only <strong>60,000 random geometric shapes</strong>, with no houses, crowns, hearts,
+            swords, or letters. At each step, the model solves a local residual problem: read the remaining pixel
+            error (<code>TARGET − RENDERED</code>), propose one primitive that fills a missing region or carves away
+            excess ink, test the top candidates on a scratch canvas in Cart SRAM, and repeat.
           </p>
         </div>
 
@@ -328,7 +328,7 @@
                 <strong>6&times; the clock</strong> plus single-cycle <code>FMULT</code> scaling,
                 <code>LMULT</code> for division-free unsigned IoU checks, a hardware <code>PLOT</code> unit
                 that draws beveled 4bpp cells straight into SRAM, and <strong>10 instruction-cache blocks</strong>
-                (every routine under 512&nbsp;bytes)—completing a full 7-step synthesis in ~4&nbsp;seconds.
+                (each routine under 512&nbsp;bytes), completing a 7-step synthesis in ~4&nbsp;seconds.
               </p>
             </div>
           </div>
@@ -389,7 +389,7 @@
                 <div class="stage-code-box" id="pipe-stage-2" aria-label="Stage 3: Candidate primitives tested on scratch SRAM canvas"></div>
                 <p>
                   The GSU rasterizes top proposals onto a 256-byte scratch canvas and compares
-                  <code>inter &times; best_u &gt; best_i &times; union</code> in unsigned 16-bit math—zero divisions.
+                  <code>inter &times; best_u &gt; best_i &times; union</code> in unsigned 16-bit math without division.
                 </p>
               </article>
 
@@ -417,8 +417,8 @@
                 <h3 class="panel-title">Zero-Memorization Generalization: 60,000 Random Shapes → 85.2% Unseen IoU</h3>
                 <p class="pipeline-sub">
                   Trained exclusively on random procedural CSG compositions, the model scores <strong>85.2% mean IoU</strong>
-                  on 12 held-out human icons—virtually identical to its <strong>85.2% IoU</strong> on 200 random validation
-                  shapes. Click any unseen shape to inspect its ADD/SUB sculpting sequence or load it into the sketchpad.
+                  on 12 held-out icons, matching its <strong>85.2% IoU</strong> on 200 random validation shapes.
+                  Click any shape below to inspect its ADD/SUB sequence or load it into the sketchpad.
                 </p>
               </div>
               <div class="gen-stat-pills">
@@ -544,7 +544,7 @@
                     <span>576 int8 inputs</span>
                   </div>
                   <code>v_in = [48·(T − R), ±48·T, 3·miss_row/col, 3·over_row/col]</code>
-                  <p>Bounding every input to <code>[-48, +48]</code> guarantees the 576-wide dot product never exceeds <code>±27,648</code>—completely safe inside a 16-bit signed accumulator.</p>
+                  <p>Bounding every input to <code>[-48, +48]</code> guarantees the 576-wide dot product never exceeds <code>±27,648</code>, staying inside a 16-bit signed accumulator.</p>
                 </div>
                 <div class="math-item">
                   <div class="math-item-head">
@@ -577,7 +577,7 @@
                     <span>Max 65,280</span>
                   </div>
                   <code>inter * best_union &gt; best_inter * union</code>
-                  <p>Because <code>inter ≤ 255</code> and <code>union ≤ 256</code>, cross-multiplying IoU fractions fits inside unsigned 16-bit <code>LMULT</code> with zero division—locking monotonic improvement on every step.</p>
+                  <p>Because <code>inter ≤ 255</code> and <code>union ≤ 256</code>, cross-multiplying IoU fractions fits inside unsigned 16-bit <code>LMULT</code> without division, guaranteeing monotonic IoU improvement on every step.</p>
                 </div>
               </div>
             </div>
@@ -598,9 +598,8 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running on <code>bsnes</code></h2>
           <p class="section-desc">
-            Captured directly from unmodified <code>snes_ai_sketch.sfc</code> running on cycle-accurate
-            <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX speed—every stroke synthesized, verified,
-            and plotted on-cartridge.
+            Captured from unmodified <code>snes_ai_sketch.sfc</code> running in cycle-accurate <code>bsnes</code> at
+            21.47&nbsp;MHz SuperFX clock speed, with every stroke synthesized, verified, and plotted on-cartridge.
           </p>
         </div>
 
@@ -619,7 +618,7 @@
               <img src="./rom/out/sketch_grid_bsnes.png" alt="Six unseen shapes synthesized on bsnes including Heart, House, Crown, Smiley, Sword, and Letter A" loading="lazy" />
             </div>
             <figcaption class="capture-cap">
-              Six unseen icons synthesized directly on the 128&nbsp;KB cartridge—showing coarse silhouettes followed by subtractive carving for windows, doors, and eyes.
+              Six held-out icons synthesized on the 128&nbsp;KB cartridge, using additive silhouettes followed by subtractive carving for windows, doors, and eyes.
             </figcaption>
           </figure>
         </div>

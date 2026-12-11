@@ -54,8 +54,9 @@
           <span>Game Mixer</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../index.html">
-          <span>All Demos</span>
+        <a class="pill-link" href="../../../">
+          <span aria-hidden="true">←</span>
+          <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -79,11 +80,11 @@
             <div class="eyebrow">3-CPU SNES · SuperFX + 65C816 + Sony SPC700 · 8 Styles</div>
             <h1>Infinite 4-Track AI Music on a 1993 SNES</h1>
             <p class="hero-sub">
-              Packed into a single <strong>20.2&nbsp;KB</strong> SuperFX ROM bank sits a persistent-state
-              1.58-bit MinGRU composer that never loops. While the Sony SPC700 &amp; S-DSP play Bar&nbsp;<em>N</em>
+              A persistent-state 1.58-bit MinGRU composer fits inside one <strong>20.2&nbsp;KB</strong> SuperFX
+              ROM bank and generates non-repeating 4-track music. While the Sony SPC700 &amp; S-DSP play Bar&nbsp;<em>N</em>
               across 8 voices with stereo FIR echo, the 21.47&nbsp;MHz SuperFX composes Bar&nbsp;<em>N</em>+1 in
-              ~0.92&nbsp;seconds and the 65C816 streams the 24-byte bar packet over <code>$2140–$2143</code> before
-              the downbeat—letting you morph live across 8 classic 16-bit worlds straight from <code>music_llm.bin</code>.
+              ~0.92&nbsp;seconds and the 65C816 transfers the 24-byte bar packet over <code>$2140–$2143</code> before
+              the downbeat, allowing live transitions across 8 styles directly from <code>music_llm.bin</code>.
             </p>
           </div>
 
@@ -354,13 +355,13 @@
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>How can a 1993 SNES compose forever without stalling?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>Three-CPU Parallel Pipeline &amp; Persistent State</h2>
           <p class="section-desc">
-            A single Super Nintendo cartridge actually houses <strong>three independent processors</strong>. By splitting
-            neural composition, visual HUD streaming, and 8-voice hardware synthesis across all three chips—and holding
-            the model's entire 128-byte musical memory <code>h[2][64]</code> in Cart SRAM without ever resetting between
-            bars—Bar&nbsp;<em>N</em>+1 always finishes composing well before Bar&nbsp;<em>N</em> ends.
+            A SuperFX SNES cartridge runs <strong>three independent processors</strong> in parallel. Splitting
+            neural composition, HUD updates, and 8-voice hardware synthesis across all three chips while keeping
+            the model's 128-byte recurrent state <code>h[2][64]</code> persistent in Cart SRAM lets
+            Bar&nbsp;<em>N</em>+1 finish composing well before Bar&nbsp;<em>N</em> ends.
           </p>
         </div>
 
@@ -423,8 +424,8 @@
                 <h3 class="panel-title">3-CPU Real-Time Concurrency Timeline</h3>
                 <p class="pipeline-sub">
                   Even at 140&nbsp;BPM (<code>Boss</code>, 1.71&nbsp;s/bar), SuperFX composition (~0.92&nbsp;s) finishes
-                  with 46% to 63% real-time headroom—eliminating stalls while the 65C816 runs out of WRAM and the SPC700
-                  runs out of ARAM.
+                  with 46% to 63% real-time headroom, avoiding stalls while the 65C816 runs from WRAM and the SPC700
+                  runs from ARAM.
                 </p>
               </div>
               <div class="segmented" id="timeline-style-pills" role="group" aria-label="Select tempo for concurrency timeline"></div>
@@ -444,9 +445,9 @@
                 <button type="button" class="mini-action-btn" id="btn-hstate-morph">Step Style Morph →</button>
               </div>
               <p class="panel-desc">
-                All recurrent musical memory—contour, harmonic tension, rhythmic cadence, and phrase position—lives inside
+                Recurrent musical state (contour, harmonic tension, rhythmic cadence, and phrase position) lives in
                 these <strong>128 signed bytes</strong>. Because <code>h[2][64]</code> is never cleared between bars,
-                switching styles mid-song glides smoothly into the new key and groove.
+                switching styles mid-song transitions smoothly into the new key and groove.
               </p>
               <div class="canvas-stage compact">
                 <canvas id="hstate-canvas" width="520" height="122" aria-label="Live 2 by 64 MinGRU hidden state heatmap"></canvas>
@@ -565,12 +566,12 @@
     <section class="section" id="cartridge">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Real Cartridge</div>
-          <h2>Running on <code>bsnes</code> &amp; Rendered 32&nbsp;kHz Stereo Clips</h2>
+          <div class="section-kicker">Hardware Capture &amp; ROM</div>
+          <h2>Running in <code>bsnes</code> &amp; 32&nbsp;kHz Stereo Captures</h2>
           <p class="section-desc">
-            Every style below is generated straight from the unmodified 20.2&nbsp;KB single-bank model
+            Every style below is generated from the unmodified 20.2&nbsp;KB single-bank model
             <code>music_llm.bin</code> and packaged into the bootable SuperFX + SPC700 ROM
-            <code>snes_ai_music.sfc</code>—zero host inference, zero pre-composed MIDI loops.
+            <code>snes_ai_music.sfc</code>, with all inference on the cartridge and no pre-composed MIDI loops.
           </p>
         </div>
 
@@ -647,13 +648,13 @@
             />
           </div>
           <figcaption class="capture-cap">
-            All 8 SNES musical worlds (8 bars each) plus a continuous 12-bar live style morph (<code>Overworld → Boss → Water</code>) with persistent hidden state—zero state resets across style boundaries.
+            All 8 SNES styles (8 bars each) plus a continuous 12-bar live style morph (<code>Overworld → Boss → Water</code>) with persistent hidden state and no resets across style boundaries.
           </figcaption>
         </figure>
 
         <div class="rom-hero">
           <div class="rom-hero-info">
-            <h3><code>snes_ai_music.sfc</code> — Bootable SuperFX + SPC700 Cartridge</h3>
+            <h3><code>snes_ai_music.sfc</code> (SuperFX + SPC700 Cartridge)</h3>
             <p>
               Runs in <code>bsnes</code>, <code>Mesen</code>, <code>Ares</code>, <code>Snes9x</code>, or on original
               SNES hardware via FXPAK Pro. Press <code>L</code>/<code>R</code> to morph styles live, <code>Up</code>/<code>Down</code>
@@ -680,7 +681,7 @@
           <a href="./ml/SPEC.md">Binary Spec</a>
           <a href="../../code-gen/game-mixer/">Game Mixer →</a>
           <a href="../../code-gen/turtle/">AI Turtle →</a>
-          <a href="../../../index.html">All Demos</a>
+          <a href="../../../">Anachronistic Computing</a>
         </div>
       </div>
       <p class="footer-disclaimer">

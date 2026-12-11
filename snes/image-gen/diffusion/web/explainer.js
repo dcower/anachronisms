@@ -631,12 +631,12 @@ export function createDiffExplainer() {
         diff: "Starts with the full 64×64 viewport filled with random RGB static, then sweeps 4 or 6 global denoising waves across every pixel.",
       },
       memory: {
-        gan: "No persistent pixel buffer needed—streams 32×32 and 64×64 strips straight out of the resident 16×16 feature map.",
+        gan: "Streams 32×32 and 64×64 strips straight from the resident 16×16 feature map with no persistent pixel buffer.",
         diff: "Keeps a persistent 12 KB 32×32×12 canvas (X_STATE) plus 16 KB SKIP32 in SRAM while reusing the 16 KB framebuffer as encoder scratch.",
       },
       compute: {
         gan: "One heavier decoder pass (~14.5M MACs total) completes in ~16.3 s on 21.47 MHz GSU-2 hardware.",
-        diff: "Lighter ~3.51M MACs U-Net (~5.6 s/step) trades speed for genuine iterative denoising (~22.3 s Fast / ~33.4 s HQ).",
+        diff: "Lighter 3.51M-MAC U-Net (~5.6 s/step) runs iterative multi-step denoising (~22.3 s Fast / ~33.4 s HQ).",
       },
     };
 

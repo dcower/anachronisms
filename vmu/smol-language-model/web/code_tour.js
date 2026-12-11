@@ -152,7 +152,7 @@ const STEPS = [
     tag: "dot_ternary_row · 4 trits/byte",
     lineRange: "L1153–1192",
     summary:
-      "Four weights live in every Flash byte (00=0, 01=+1, 10=−1). If the whole byte is zero, the pointer jumps ahead 4 slots immediately. Otherwise direct bit tests (BP/BN) branch to ADD or SUB—zero MUL instructions in the entire neural body.",
+      "Four weights live in every Flash byte (00=0, 01=+1, 10=−1). If the whole byte is zero, the pointer jumps ahead 4 slots immediately. Otherwise direct bit tests (BP/BN) branch to ADD or SUB, using zero MUL instructions across the ternary layers.",
     lines: [
       [1153, ".byte_loop:"],
       [1154, "    ld DOT_IDX"],

@@ -118,7 +118,7 @@
               <h3 class="card-title">Infinite 5-Track AI Symphony (v2 · Live Vocal BRR)</h3>
               <p class="hw-line">GSU-2 + 65C816 + Sony SPC700 · 256 KB ROM</p>
               <p class="card-blurb">
-                All three SNES CPUs in parallel: a 21.5 KB SuperFX composer plans 16-bar macro song arcs and forges a fresh <code>72-byte</code> vocal formant BRR patch every bar alongside a <code>36.8 KB</code> multi-cycle SNES soundfont with 16th-note vibrato and stereo echo.
+                All three SNES CPUs in parallel: a 21.5 KB SuperFX composer plans 16-bar macro song arcs and synthesizes a new <code>72-byte</code> vocal formant BRR patch each bar alongside a <code>36.8 KB</code> multi-cycle SNES soundfont with 16th-note vibrato and stereo echo.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/music-gen/v2/">Open <span aria-hidden="true">→</span></a>
@@ -208,7 +208,7 @@
               <h3 class="card-title">Turbo Persian Cat GAN (5.2s)</h3>
               <p class="hw-line">GSU-2 21 MHz · 256 KB ROM · 1.28s Preview</p>
               <p class="card-blurb">
-                Depthwise-separable neural image generator tuned for 1-cycle <code>UMULT</code> throughput—snapping a <code>16×16</code> preview onto the screen in <code>1.28s</code> before sharpening to a full 256-color <code>64×64</code> Persian cat in <code>5.2s</code>.
+                Depthwise-separable neural image generator tuned for 1-cycle <code>UMULT</code> throughput. Draws a <code>16×16</code> preview in <code>1.28s</code> and completes a 256-color <code>64×64</code> Persian cat in <code>5.2s</code>.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/image-gen/turbo/">Open <span aria-hidden="true">→</span></a>
@@ -268,7 +268,7 @@
               <h3 class="card-title">Multi-Step Pixel Diffusion</h3>
               <p class="hw-line">GSU-2 21 MHz · 64×64 Rectified Flow U-Net</p>
               <p class="card-blurb">
-                Iterative Rectified Flow pixel diffusion running directly on the SuperFX chip—starting from pure RGB TV static and denoising step by step in SRAM until a <code>64×64</code> Persian cat resolves on screen.
+                Iterative Rectified Flow pixel diffusion running directly on the SuperFX chip. Starts from RGB noise and denoises step by step in SRAM until a <code>64×64</code> Persian cat forms on screen.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/image-gen/diffusion/">Open <span aria-hidden="true">→</span></a>
@@ -298,7 +298,7 @@
               <h3 class="card-title">AI Game + Art Mixer</h3>
               <p class="hw-line">128 KB ROM · 1,008 Combos · 656 Unseen [OOD] · 60 FPS</p>
               <p class="card-blurb">
-                Blend 2 or 3 classic arcade genres plus a twist across 1,008 combinations—including 656 strictly held-out <code>[OOD]</code> mashups. The 1.58-bit MinGRU forges custom <code>16×16</code> 4bpp sprites and playable 60 FPS bytecode live.
+                Combines 2 or 3 arcade genres plus a twist across 1,008 configurations (656 held-out <code>[OOD]</code> pairs). The 1.58-bit MinGRU generates custom <code>16×16</code> 4bpp sprites and playable 60 FPS bytecode on-chip.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/code-gen/game-mixer/">Open <span aria-hidden="true">→</span></a>
@@ -388,7 +388,7 @@
               <h3 class="card-title">Execution-Verified Mini-ARC Solver</h3>
               <p class="hw-line">128 KB ROM · Best-of-12 Search · 45.7% → 73.7% Lift</p>
               <p class="card-blurb">
-                Test-time compute on 1993 silicon: samples up to 12 candidate grid programs per puzzle, executes each against the demonstration pairs on-chip, and lifts unseen accuracy from <code>45.7%</code> to <code>73.7%</code>—with a live <code>6×6</code> editor.
+                Test-time search on 1993 hardware: samples up to 12 candidate grid programs per puzzle, executes each against the demonstration pairs on-chip, and lifts unseen accuracy from <code>45.7%</code> to <code>73.7%</code>. Includes a live <code>6×6</code> editor.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/code-gen/arc/">Open <span aria-hidden="true">→</span></a>
@@ -418,7 +418,7 @@
               <h3 class="card-title">AI Star-Fox 3D Mesh Coder</h3>
               <p class="hw-line">128 KB ROM · 52-Opcode 3D CSG · 15–20 FPS</p>
               <p class="card-blurb">
-                Generates compact 52-opcode 3D CSG programs—never storing pre-built meshes—then compiles vertex and face lists straight into Cart SRAM for a live <code>15–20 FPS</code> flat-shaded and wireframe orbit viewer.
+                Generates 52-opcode 3D CSG programs with no stored meshes, compiling vertex and face lists straight into Cart SRAM for a <code>15–20 FPS</code> flat-shaded and wireframe orbit viewer.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/code-gen/3d-cad/">Open <span aria-hidden="true">→</span></a>
@@ -448,7 +448,7 @@
               <h3 class="card-title">Zero-VM Self-Modifying Raw SuperFX JIT</h3>
               <p class="hw-line">128 KB ROM · Raw GSU-2 Opcode Emitter · 15–20 FPS</p>
               <p class="card-blurb">
-                No interpreter, no bytecode VM. The neural model writes native GSU-2 machine instructions directly into Cart SRAM at <code>$70:0130</code>, flushes the cache, and jumps straight into its own generated silicon at <code>15–20 FPS</code>.
+                Writes native GSU-2 machine instructions directly into Cart SRAM at <code>$70:0130</code> with no bytecode VM, flushes the instruction cache, and jumps straight into the emitted code at <code>15–20 FPS</code>.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/code-gen/machine-code/">Open <span aria-hidden="true">→</span></a>
@@ -478,7 +478,7 @@
               <h3 class="card-title">Stack-VM AI Demoscene Shader Coder</h3>
               <p class="hw-line">128 KB ROM · 1.58-bit MinGRU · Mode 3 Shaders</p>
               <p class="card-blurb">
-                Generates compact stack-VM fragment shaders—plasma fields, polar tunnels, moiré waves, and interference patterns—then evaluates the live bytecode across 256-color Mode 3 palettes right on the SuperFX chip.
+                Generates stack-VM fragment shaders (plasma fields, polar tunnels, moiré waves, and interference patterns) and evaluates the bytecode across 256-color Mode 3 palettes on the SuperFX chip.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/code-gen/shaders/">Open <span aria-hidden="true">→</span></a>
@@ -552,8 +552,8 @@
               <span class="catalog-id">1998 · VMU</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="CAT512 preview mode">
-                  <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./vmu/image-gen/rom/out/screenshots/vmu_cats_showcase.png" data-media-alt="Four 1-bit Atkinson-dithered Persian cat coats on Dreamcast VMU LCD">Still</button>
-                  <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./vmu/image-gen/rom/out/gifs/vmu_cats_demo.gif" data-media-alt="Animated Dreamcast VMU LCD drawing a 1-bit Atkinson-dithered Persian cat">Live</button>
+                  <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./vmu/image-gen/rom/out/screenshots/vmu_cats_showcase.png" data-media-alt="Four 1-bit Bayer-dithered Persian cat coats on Dreamcast VMU LCD">Still</button>
+                  <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./vmu/image-gen/rom/out/gifs/vmu_cats_demo.gif" data-media-alt="Animated Dreamcast VMU LCD drawing a 1-bit Bayer-dithered Persian cat">Live</button>
                 </div>
               </div>
             </div>
@@ -562,13 +562,13 @@
               <span class="corner tr" aria-hidden="true"></span>
               <span class="corner bl" aria-hidden="true"></span>
               <span class="corner br" aria-hidden="true"></span>
-              <img class="display-media display-media--pixel" src="./vmu/image-gen/rom/out/screenshots/vmu_cats_showcase.png" alt="Four 1-bit Atkinson-dithered Persian cat coats on Dreamcast VMU LCD" width="668" height="512">
+              <img class="display-media display-media--pixel" src="./vmu/image-gen/rom/out/screenshots/vmu_cats_showcase.png" alt="Four 1-bit Bayer-dithered Persian cat coats on Dreamcast VMU LCD" width="668" height="512">
             </a>
             <div class="card-body">
               <h3 class="card-title">CAT512 — 512-Byte Persian Cat Generator</h3>
               <p class="hw-line">LC8670 600 kHz · 466 / 512 B RAM · 48×32 1-Bit LCD</p>
               <p class="card-blurb">
-                Autoregressive visual token generator booting <code>vmu_cats.vms</code> on the emulated 8-bit VMU CPU—streaming <code>48×32</code> 1-bit Atkinson-dithered Persian cat portraits tile by tile inside 466 bytes of RAM.
+                Autoregressive visual token generator booting <code>vmu_cats.vms</code> on the emulated 8-bit VMU CPU. Streams <code>48×32</code> 1-bit Bayer-dithered Persian cat portraits tile by tile inside 466 bytes of RAM.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./vmu/image-gen/">Open <span aria-hidden="true">→</span></a>

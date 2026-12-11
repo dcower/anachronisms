@@ -28,24 +28,24 @@ const STAGE_BADGES = {
 };
 
 const STAGE_TITLES = {
-  exp0_v2_baseline: 'First Working Baseline',
-  exp1_data_scale:  '6× More Training Data',
-  exp2_v3_arch:     'Larger Vocab, INT4 & Dual-Tile FFN',
-  exp3_teacher_kd:  'Distilling from a 3.3M Transformer',
-  exp4_final_v3:    'Final Polish',
+  exp0_v2_baseline: 'v2 Baseline',
+  exp1_data_scale:  '6× Training Data',
+  exp2_v3_arch:     '448-Token Vocab, INT4 & Dual-Tile FFN',
+  exp3_teacher_kd:  '3.3M Transformer Distillation',
+  exp4_final_v3:    'Final Cross-Entropy Fine-Tune',
 };
 
 const STAGE_INSIGHTS = {
   exp0_v2_baseline:
-    'The first ROM that ran inside 512 bytes: 21K titles, a 255-token vocab, and a single small FFN per layer. It fit in 448 bytes of RAM, though the headlines still went off the rails fast.',
+    'First ROM running inside 512 bytes: 21K titles, a 255-token vocab, and one 48-unit FFN per layer. Fit in 448 bytes of RAM, though generated headlines drifted off-topic quickly.',
   exp1_data_scale:
-    'Scaling to 137K cleaned Reddit titles improved structure, but quality barely budged—the old ternary output head was the bottleneck.',
+    'Scaling to 137K cleaned Reddit titles improved structure, but BPC barely moved because the ternary output head was the bottleneck.',
   exp2_v3_arch:
-    'Jumping to 448 whole-word tokens, INT4 embeddings and output head, and two back-to-back FFN passes per layer (reusing the same 48-byte buffer) delivered the biggest quality leap.',
+    'Moving to 448 BPE tokens, INT4 embeddings and output head, and two back-to-back FFN passes per layer (reusing the same 48-byte buffer) produced the largest BPC drop.',
   exp3_teacher_kd:
-    'Distilling from a 3.3M-parameter Transformer taught the tiny model cleaner English words, though softer targets slightly flattened the 8-bit logits.',
+    'Distilling from a 3.3M-parameter Transformer improved English word accuracy, though softer probability targets slightly flattened the 8-bit logits.',
   exp4_final_v3:
-    'A final pass of plain cross-entropy sharpened the logits back up while keeping the cleaner vocabulary—closing over half the gap to the 3.3M teacher.',
+    'A final cross-entropy pass sharpened the 8-bit logits while preserving the cleaner vocabulary, closing over half the BPC gap to the 3.3M teacher.',
 };
 
 function escHtml(s) {
@@ -78,8 +78,8 @@ function renderExplorer(container, data) {
   container.innerHTML = `
     <div class="explorer-head">
       <div>
-        <div class="eyebrow">Training Notes</div>
-        <h3>How the Model Got Better</h3>
+        <div class="eyebrow">Experiments</div>
+        <h3>Training Progression</h3>
       </div>
       <div class="segmented" role="tablist" aria-label="Chart metric">
         <button type="button" class="seg-btn is-active" data-metric="bpc">Bits / Char</button>

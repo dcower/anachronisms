@@ -51,8 +51,10 @@
           <span>AI Turtle</span>
           <span aria-hidden="true">→</span>
         </a>
-        <a class="pill-link" href="../../../">
-          <span>All Demos</span>
+        <a class="pill-link hub-back-link" href="../../../" aria-label="Back to Anachronistic Computing">
+          <span aria-hidden="true">←</span>
+          <span class="hub-label-full">Anachronistic Computing</span>
+          <span class="hub-label-short">Hub</span>
         </a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -76,12 +78,12 @@
             <div class="eyebrow">SuperFX GSU-2 · 1993 · 1,008 Game Mashups</div>
             <h1>An AI Game Mixer on a 1993 SNES</h1>
             <p class="hero-sub">
-              Inside a 128&nbsp;KB SuperFX cartridge sits a 1.58-bit MinGRU language model that fuses up to
-              <strong>three classic arcade genres</strong> plus a <strong>physics twist</strong> across
-              1,008 combinations—including <strong>656 strictly held-out mashups</strong> never seen during
-              training. On every mix, the 21.47&nbsp;MHz SuperFX writes ~40&nbsp;bytes of unified bytecode,
-              forges four custom 16&times;16 4bpp sprites with a blended 15-bit palette, and hands the compiled
-              rules to the 65C816 to play live at 60&nbsp;FPS straight from <code>mixer_llm.bin</code>.
+              This 128&nbsp;KB SuperFX cartridge runs a 1.58-bit MinGRU that combines up to
+              <strong>three arcade genres</strong> and a <strong>physics twist</strong> across 1,008 configurations,
+              including <strong>656 held-out mashups</strong> excluded from training. On each mix, the 21.47&nbsp;MHz
+              SuperFX generates ~40&nbsp;bytes of unified bytecode, builds four 16&times;16 4bpp sprites with a
+              blended 15-bit palette, and passes the rules to the 65C816 to run at 60&nbsp;FPS from
+              <code>mixer_llm.bin</code>.
             </p>
           </div>
 
@@ -311,18 +313,18 @@
       </div>
     </section>
 
-    <!-- How Is This Even Possible? [ Visual Pipeline | Inside the Assembly ] -->
+    <!-- Architecture: [ Visual Pipeline | Inside the Assembly ] -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker">Under the Hood</div>
-          <h2>How is this even possible?</h2>
+          <div class="section-kicker">Architecture</div>
+          <h2>Dual-Phase Bytecode &amp; On-Chip Sprite Synthesis</h2>
           <p class="section-desc">
-            Every mashup starts as four prompt tokens fed into a 3-layer 1.58-bit MinGRU language model packed
-            into a single 64&nbsp;KB SuperFX ROM bank. In one forward pass, the model emits both an
-            <strong>Art Forge recipe</strong> (layering modular 2bpp stamps into four custom 16&times;16 4bpp
-            SNES sprites with a blended palette) and a <strong>composable game-rules program</strong> that the
-            65C816 compiles into concurrent 60&nbsp;FPS mechanics.
+            Each mashup starts as four prompt tokens fed into a 3-layer 1.58-bit MinGRU packed into a single
+            64&nbsp;KB SuperFX ROM bank. In one forward pass, the model emits an
+            <strong>Art Forge recipe</strong> (layering modular 2bpp stamps into four 16&times;16 4bpp SNES sprites
+            with a blended palette) followed by a <strong>game-rules program</strong> that the 65C816 compiles into
+            concurrent 60&nbsp;FPS mechanics.
           </p>
         </div>
 
@@ -365,9 +367,9 @@
               <p>
                 Owns Bank <code>$41</code> (54.9&nbsp;KB of ternary weights, lookup tables, palettes, and 36
                 pixel-art stamps) with zero bank crossings. Runs the <strong>1.58-bit MinGRU</strong> using
-                single-cycle <code>FMULT</code> scaling, then executes the <strong>AI Art Forge</strong>—stamping
-                2bpp parts, adding a 1px dark ink outline, and packing 512&nbsp;bytes of SNES 4bpp OBJ tiles into
-                Cart SRAM.
+                single-cycle <code>FMULT</code> scaling, then runs the <strong>Art Forge</strong>, stamping 2bpp
+                parts, adding a 1px dark ink outline, and packing 512&nbsp;bytes of SNES 4bpp OBJ tiles into Cart
+                SRAM.
               </p>
             </div>
             <div class="sfx-vs-card">
@@ -450,8 +452,8 @@
                   <canvas id="pipe-stage-3" width="160" height="128" aria-label="Stage 4: Live 60 FPS gameplay preview of the forged mashup"></canvas>
                 </div>
                 <p>
-                  The 65C816 runs every active mechanic concurrently—pipes, bricks, traffic, lasers, balls, neon
-                  trails, and enemies—at 60&nbsp;FPS in Q8.8 fixed-point.
+                  The 65C816 runs all active mechanics concurrently (pipes, bricks, traffic, lasers, balls, neon
+                  trails, and enemies) at 60&nbsp;FPS in Q8.8 fixed-point.
                 </p>
               </article>
             </div>
@@ -495,13 +497,13 @@
 
             <div class="panel ood-panel">
               <div class="panel-head">
-                <h3 class="panel-title">Why 656 Unseen Mashups Stay 99.55% Playable</h3>
+                <h3 class="panel-title">Held-Out Generalization: 99.55% Playable (656 Unseen)</h3>
                 <span class="panel-note">Zero-leakage holdout</span>
               </div>
               <p class="panel-desc">
                 Only 352 of the 1,008 genre combinations appear in training. The other <strong>656 combinations
-                (65.1%)</strong>—including 12 complete 2-game pairs and 152 complete 3-game triples—are strictly
-                held out and evaluated with an automated multi-mechanic playtester.
+                (65.1%)</strong>, including 12 complete 2-game pairs and 152 complete 3-game triples, are held out
+                and evaluated with an automated multi-mechanic playtester.
               </p>
 
               <div class="ood-bars" aria-label="Held-out generalization metrics">
@@ -537,7 +539,7 @@
 
               <div class="ood-reasons">
                 <div class="ood-reason">
-                  <strong>Orthogonal bitmasks, never mutually exclusive genres.</strong>
+                  <strong>Orthogonal mechanic bitmasks.</strong>
                   <span>Tools (<code>LASER</code>, <code>BALL</code>, <code>TRAIL</code>, <code>SHIELD</code>) and worlds (<code>PIPES</code>, <code>BRICKS</code>, <code>TRAFFIC</code>) are bit flags, so composing <code>FLAPPY + SPACE + BRICK</code> never collides in parser logic.</span>
                 </div>
                 <div class="ood-reason">
@@ -650,7 +652,7 @@
                     <span>4 trits / byte</span>
                   </div>
                   <code>acc = Σ w_k · x_k ; out = clamp_i8(((acc * mult_q15) &gt;&gt; 15) + bias)</code>
-                  <p>Packing four weights into every ROM byte fits embeddings, 3 MinGRU layers, 4 lookup tables, palettes, and 36 pixel-art stamps inside one 64&nbsp;KB bank—zero bank switches, zero inner-loop multiplies.</p>
+                  <p>Packing four weights per ROM byte fits embeddings, 3 MinGRU layers, 4 lookup tables, palettes, and 36 pixel-art stamps inside one 64&nbsp;KB bank with no bank switches or inner-loop multiplies.</p>
                 </div>
                 <div class="math-item">
                   <div class="math-item-head">
@@ -683,7 +685,7 @@
                     <span>60.0 FPS locked</span>
                   </div>
                   <code>if |dx| &gt; 2|dy| → (±card, 0) ; elif |dy| &gt; 2|dx| → (0, ±card) ; else (±diag, ±diag)</code>
-                  <p>Homing lasers, chasing drones, and aimed enemy fire resolve 8-way headings with shifts and comparisons—no square roots, no divides, and every twist swaps speed and gravity tables in O(1).</p>
+                  <p>Homing lasers, chasing drones, and aimed enemy fire resolve 8-way headings with shifts and comparisons (no square roots or divides), and each twist swaps speed and gravity tables in O(1).</p>
                 </div>
               </div>
             </div>
@@ -704,9 +706,9 @@
           <div class="section-kicker">Real Cartridge</div>
           <h2>Running on <code>bsnes</code></h2>
           <p class="section-desc">
-            Recorded directly from the unmodified 128&nbsp;KB cartridge image <code>snes_game_mixer.sfc</code>
-            running on cycle-accurate <code>bsnes</code> at native 21.47&nbsp;MHz SuperFX and 3.58&nbsp;MHz
-            65C816 speed—no host inference, no pre-rendered sprite sheets.
+            Recorded from the unmodified 128&nbsp;KB cartridge image <code>snes_game_mixer.sfc</code> running in
+            cycle-accurate <code>bsnes</code> at 21.47&nbsp;MHz SuperFX and 3.58&nbsp;MHz 65C816 clock speeds, with
+            all inference, sprite forging, and gameplay on-cartridge.
           </p>
         </div>
 

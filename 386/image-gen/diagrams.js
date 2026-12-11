@@ -914,8 +914,8 @@
 
         // Architecture note box
         s += `<rect x="560" y="318" width="396" height="86" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>`;
-        s += `<text x="576" y="338" fill="#0F172A" font-size="8.6" font-weight="700" font-family="IBM Plex Mono, monospace">BOTTLENECK LESSON (WHY v1 IS BLURRY)</text>`;
-        s += `<text x="576" y="355" fill="#334155" font-size="8.2" font-family="IBM Plex Sans, sans-serif">• 8×8 bottleneck only sees local fur patches — cannot align left &amp; right eyes.</text>`;
+        s += `<text x="576" y="338" fill="#0F172A" font-size="8.6" font-weight="700" font-family="IBM Plex Mono, monospace">8×8 BOTTLENECK LIMITATION</text>`;
+        s += `<text x="576" y="355" fill="#334155" font-size="8.2" font-family="IBM Plex Sans, sans-serif">• 8×8 bottleneck only covers local patches and cannot align left &amp; right eyes.</text>`;
         s += `<text x="576" y="371" fill="#334155" font-size="8.2" font-family="IBM Plex Sans, sans-serif">• Proved pure-integer 80386 diffusion works with zero quantization collapse.</text>`;
         s += `<text x="576" y="387" fill="#64748B" font-size="7.8" font-family="IBM Plex Mono, monospace">• FID: 535.1 · ViT P(Persian): 3.1% · Footprint: 450 KB / 8,192 KB</text>`;
         return s;
@@ -1003,7 +1003,7 @@
         }, uid);
 
         s += `<rect x="562" y="322" width="394" height="84" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>`;
-        s += `<text x="578" y="341" fill="#0F172A" font-size="8.6" font-weight="700" font-family="IBM Plex Mono, monospace">WHAT CHANGED INSIDE SAME 817 KB WEIGHTS</text>`;
+        s += `<text x="578" y="341" fill="#0F172A" font-size="8.6" font-weight="700" font-family="IBM Plex Mono, monospace">TRAINING CHANGES (SAME 817 KB SCHEMA)</text>`;
         s += `<text x="578" y="357" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• v2→v3: Tightly aligned Oxford Persian face crops + Min-SNR-5.</text>`;
         s += `<text x="578" y="372" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• v4: 2-stage pretrain (1,181 multi-breed cat faces → Persian fine-tune).</text>`;
         s += `<text x="578" y="387" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• v5: Clamped low-t floor (0.35) + EMA BN recalibration → smooth fur.</text>`;
@@ -1124,7 +1124,7 @@
         in:    { title: '32×32 Input (Q4.11 High-Precision)', shape: '32×32×3', prec: 'Q4.11 INT16 (Q_ONE=2048)', ops: '8× finer fixed-point activation grid than Q8.8 (v16+), 50-step DDIM + CFG w=2.5', buf: 'buf_x (6 KB)' },
         enc:   { title: '8 MB Wide Encoder (64 → 128 → 224)', shape: '32²×64 → 16²×128 → 8²×224', prec: 'INT8 QAT · Q4.11', ops: '3-level residual Conv3×3 + AvgPool 2×2 + Folded BN + Q4.11 ReLU6 [0, 12288]', buf: 'buf_s1(128K), s2(64K), s3(28K)' },
         attn4: { title: '4×4 Bottleneck Self-Attention', shape: '352ch (16 tokens, d=64)', prec: 'INT8 · EXP_LUT', ops: '352ch bottleneck conv + 4×4 global self-attention via 256-entry EXP_LUT', buf: 'buf_a / attn_scratch' },
-        attn8: { title: '8×8 Decoder Self-Attention (v17+)', shape: '224ch (64 tokens, d=64)', prec: 'INT8 · EXP_LUT', ops: 'Inserted after Dec 3_b (flags & 16, +57 KB) — aligns whiskers, eyes, ear tips globally', buf: 'attn_scratch (16 KB)' },
+        attn8: { title: '8×8 Decoder Self-Attention (v17+)', shape: '224ch (64 tokens, d=64)', prec: 'INT8 · EXP_LUT', ops: 'Inserted after Dec 3_b (flags & 16, +57 KB) to align whiskers, eyes, and ear tips globally', buf: 'attn_scratch (16 KB)' },
         dec:   { title: 'Wide Residual Decoder (224 → 128 → 64 → 3)', shape: '8² → 16² → 32²×3', prec: 'INT8 QAT · Q4.11', ops: 'Nearest 2× + Skip Concat + Residual Conv3×3 + CFG mix → clean 32×32 cat', buf: 'buf_a / buf_b (512 KB)' },
         esr:   { title: 'ESRGAN386-64 Trunk (v19, BN-Free)', shape: '32×32×64 (5× Scaled-Res)', prec: 'INT8 QAT · Q4.11', ops: '5× BN-free residual blocks scaled by >>2 (×0.25) trained with VGG19 + RaGAN PatchD + FFT HF', buf: 'buf_a / buf_b (reused)' },
         ps2:   { title: 'PixelShuffle 2× Unfolding Prism', shape: '32×32×(4×C) → 64×64×C → 3', prec: 'INT8 · Q4.11', ops: 'Sub-pixel shuffle + 2 HR Conv3×3 + pure-integer Bilinear 2× skip (2×2 ratio 1.20→0.998)', buf: 'buf_sr_in / buf_sr_x' },
@@ -1218,7 +1218,7 @@
         }, uid);
 
         s += `<rect x="582" y="318" width="382" height="90" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>`;
-        s += `<text x="598" y="338" fill="#0F172A" font-size="8.6" font-weight="700" font-family="IBM Plex Mono, monospace">v19 BREAKTHROUGH METRICS (386 INT8)</text>`;
+        s += `<text x="598" y="338" fill="#0F172A" font-size="8.6" font-weight="700" font-family="IBM Plex Mono, monospace">v19 MEASURED METRICS (386 INT8)</text>`;
         s += `<text x="598" y="355" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• PixelShuffle + Bilinear skip cut 2×2 staircasing: 1.202 → 0.998.</text>`;
         s += `<text x="598" y="371" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• Sharpness lap_var tripled: 0.0052 (v17) → 0.0132 (v19), FID 229.8.</text>`;
         s += `<text x="598" y="387" fill="#64748B" font-size="7.7" font-family="IBM Plex Mono, monospace">• Footprint: 5,659 KB BIN + 1,334 KB buffers = 6.99 MB / 8.00 MB</text>`;
@@ -1484,7 +1484,7 @@
         s8:     { title: 'Stage 1 — 8×8 Synthesis (up_proj + Bilinear 2×)', shape: '4²×320 → 1×1→256 → ↑2B → 8²×256', prec: 'NF4-blk36 (4.22 bpp)', ops: '1×1 up_proj before Bilinear 2× cuts upsample MACs 4×; followed by 2× NF4 StyleResBlocks.', buf: 'WorkV5.pool (32 KB)' },
         s16:    { title: 'Stage 2 — 16×16 Synthesis (2× StyleRes)', shape: '8²×256 → 1×1→192 → ↑2B → 16²×192', prec: 'NF4-blk36 (4.22 bpp)', ops: 'Last NF4 stage (s≤2); establishes global Persian eye, nose, and ear layout in one forward pass.', buf: 'WorkV5.pool (96 KB)' },
         s32:    { title: 'Stage 3 — 32×32 Synthesis (2× INT8 StyleRes)', shape: '16²×192 → 1×1→128 → ↑2B → 32²×128', prec: 'INT8 Conv · Q4.11', ops: 'Full-frame INT8 StyleResBlocks (256 KB tensor fits directly inside the 1,024 KB pool).', buf: 'WorkV5.pool (256 KB)' },
-        s64:    { title: 'Stage 4 — Overlap Strip-Tiled 64×64 (2× StyleRes)', shape: '32²×128 → 1×1→64 → Strip ↑2B → 64²×64', prec: 'INT8 · Halo=4 strips', ops: 'Per-pixel Channel-RMSNorm has zero cross-pixel statistics, so horizontal strips with halo=4 match full-frame bit-for-bit inside 1,024 KB.', buf: 'WorkV5.pool (512 KB dst)' },
+        s64:    { title: 'Stage 4 — Overlap Strip-Tiled 64×64 (2× StyleRes)', shape: '32²×128 → 1×1→64 → Strip ↑2B → 64²×64', prec: 'INT8 · Halo=4 strips', ops: 'Per-pixel Channel-RMSNorm has no cross-pixel statistics, so horizontal strips with halo=4 match full-frame outputs inside 1,024 KB.', buf: 'WorkV5.pool (512 KB dst)' },
         s128:   { title: 'Stage 5 — Overlap Strip-Tiled 128×128 + INT16 to_rgb', shape: '64²×64 → 1×1→32 → Strip ↑2B → 128²×3', prec: 'INT8 + INT16 to_rgb', ops: '1× StyleResBlock (halo=3) + out_norm + SiLU + INT16 Conv3×3 to_rgb streamed strip-by-strip to final 128×128 RGB.', buf: 'WorkV5.pool (1,024 KB cap)' },
         blk:    { title: 'StyleResBlockV5 (persian_v5.h)', shape: 'C → C (Channel-RMSNorm + Ada)', prec: 'NF4 (s≤2) / INT8 (s≥3)', ops: 'ChRMSNorm(isqrt64) → SiLU → Conv3×3 → ChRMSNorm → (1+scale)·h+shift → SiLU → Conv3×3 ⊕ x.', buf: 'w_tmp (12 KB unpack)' }
       },

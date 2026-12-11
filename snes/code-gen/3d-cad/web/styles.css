@@ -2378,6 +2378,12 @@ code,
   .topbar-inner .pill-link:first-child { display: none; }
 }
 
+.hub-label-short { display: none; }
+@media (max-width: 600px) {
+  .hub-label-full { display: none; }
+  .hub-label-short { display: inline; }
+}
+
 /* ============================================================================
    Light Mode — Daylight Studio & Warm Dove-Gray SNES Hardware
    ============================================================================ */

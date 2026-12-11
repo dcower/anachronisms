@@ -399,11 +399,11 @@ function renderTracePanel() {
     if (state.bestTryIdx === 0) {
       dom.traceRescuePill.textContent = "pass@1 · Greedy Solved";
       dom.traceRescuePill.className = "rescue-pill is-pass1";
-      dom.traceSummaryText.textContent = "Greedy Try #1 hit 72/72 exact match immediately.";
+      dom.traceSummaryText.textContent = "Greedy Try #1 passed 72/72 on both demos.";
     } else {
       dom.traceRescuePill.textContent = `pass@${state.bestTryIdx + 1} Search Rescue`;
       dom.traceRescuePill.className = "rescue-pill is-rescue";
-      dom.traceSummaryText.textContent = `Try #1 missed (${state.traces[0].totalScore}/72) — on-chip search rescued at Try #${state.bestTryIdx + 1}!`;
+      dom.traceSummaryText.textContent = `Try #1 missed (${state.traces[0].totalScore}/72); verified match found at Try #${state.bestTryIdx + 1}.`;
     }
   } else if (n > 0) {
     dom.traceRescuePill.textContent = `Best ${state.bestScore}/72`;

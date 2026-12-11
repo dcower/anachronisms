@@ -228,10 +228,10 @@ function renderRevealInspector() {
     el.revealSliderVal.textContent = s === 0 ? "Preview (0/16)" : s === 16 ? "Final (16/16)" : `Slice ${s}/16`;
     el.revealReadout.innerHTML =
       s === 0
-        ? `<strong>1.28s on hardware</strong> — 16×16 coarse preview popped into Mode 3 VRAM as 8×8 blocks.`
+        ? `<strong>1.28s on hardware</strong>: 16×16 coarse preview loaded into Mode 3 VRAM as 8×8 blocks.`
         : s === 16
-          ? `<strong>5.24s on hardware</strong> — all 16 horizontal 4×64 slices finished sharpening.`
-          : `<strong>~${hwSec}s on hardware</strong> — rows <strong>0–${s * 4 - 1}</strong> sharpened crisp while rows <strong>${s * 4}–63</strong> hold the 16×16 preview.`;
+          ? `<strong>5.24s on hardware</strong>: all 16 horizontal 4×64 slices finished sharpening.`
+          : `<strong>~${hwSec}s on hardware</strong>: rows <strong>0–${s * 4 - 1}</strong> sharpened while rows <strong>${s * 4}–63</strong> hold the 16×16 preview.`;
   }
 }
 

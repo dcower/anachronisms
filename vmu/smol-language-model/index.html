@@ -52,10 +52,11 @@
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#samples">Seeds</a>
-        <a href="#architecture">How It Fits</a>
+        <a href="#architecture">Architecture</a>
         <a href="#experiments">Training</a>
         <a href="#downloads">ROM</a>
-        <a class="nav-pill" href="https://github.com/dcower/anachronisms" target="_blank" rel="noopener">GitHub &nearr;</a>
+        <a class="nav-pill hub-link" href="../../">&larr; <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span></a>
+        <a class="nav-pill nav-pill-ext" href="https://github.com/dcower/anachronisms" target="_blank" rel="noopener">GitHub &nearr;</a>
         <button type="button" class="theme-toggle" id="btn-theme-toggle" aria-label="Toggle color theme" title="Switch light / dark theme">
           <svg class="theme-ico theme-ico-sun" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="4.2"/>
@@ -76,10 +77,9 @@
       <div class="eyebrow">1998 Sega Dreamcast VMU</div>
       <h1>A language model running in 512 bytes of RAM.</h1>
       <p class="hero-lead">
-        This is a real 59 KB Dreamcast memory card binary (<code>vmu_ssm.vms</code>) booting on a
-        Sanyo LC8670 emulator in your browser. Every pixel, piezo chirp, and fake Reddit headline is
-        computed live in 8-bit assembly by a 3-layer MinGRU neural net—no API, no tricks, just
-        512 bytes of RAM.
+        A 59 KB Dreamcast memory card binary (<code>vmu_ssm.vms</code>) booting on a Sanyo LC8670
+        emulator in your browser. Every LCD pixel, piezo chirp, and subreddit headline is computed
+        in 8-bit assembly by a 3-layer MinGRU inside 512 bytes of RAM.
       </p>
       <div class="hero-stats">
         <span><strong>469 / 512 B</strong> RAM used</span>
@@ -288,11 +288,11 @@
     <section class="wrap content-section" id="architecture">
       <div class="section-head">
         <div>
-          <h2>How does an LLM fit in 512 bytes of RAM?</h2>
+          <h2>Architecture &amp; 512-Byte Memory Budget</h2>
           <p class="section-sub">
-            A 1998 Dreamcast memory card gives you an 8-bit CPU, 512 bytes of RAM, and 64 KB of
-            Flash. Step a real word through the loaded ROM below, then explore the memory tricks
-            that make it fit.
+            A 1998 Dreamcast memory card has an 8-bit CPU, 512 bytes of RAM, and 64 KB of Flash.
+            Step a token through the loaded ROM below, then inspect the fixed-state layout, ternary
+            packing, and gate math.
           </p>
         </div>
       </div>
@@ -303,7 +303,7 @@
             Visual Pipeline
           </button>
           <button type="button" class="arch-tab" id="tab-arch-assembly" data-arch-tab="assembly" role="tab" aria-selected="false" aria-controls="arch-panel-assembly">
-            Inside the Assembly
+            LC8670 Assembly
           </button>
         </div>
       </div>
@@ -367,7 +367,7 @@
       <div class="footer-inner">
         <div>r/VMU — Sanyo LC8670 assembly &amp; MinGRU in 512 B of RAM.</div>
         <div class="footer-links">
-          <a href="../../">All Exhibits</a>
+          <a href="../../">Anachronistic Computing</a>
           <a href="https://github.com/dcower/anachronisms" target="_blank" rel="noopener">GitHub Repo</a>
           <a href="../../snes/gaussian-splats/">Also: SNES Gaussian Splatting &rarr;</a>
         </div>

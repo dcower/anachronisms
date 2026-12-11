@@ -102,7 +102,12 @@
     .nav { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; font-size: 0.82rem; }
     .nav a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
     .nav a:hover { color: var(--ink); text-decoration: underline; }
-    .nav a.pill-link { padding: 0.28rem 0.6rem; text-decoration: none; }
+    .nav a.pill-link { padding: 0.28rem 0.6rem; text-decoration: none; white-space: nowrap; }
+    .show-sm { display: none; }
+    @media (max-width: 520px) {
+      .hide-sm { display: none; }
+      .show-sm { display: inline; }
+    }
     .theme-toggle .icon-sun { display: none; }
     .theme-toggle .icon-moon { display: block; }
     [data-theme="dark"] .theme-toggle .icon-sun { display: block; }
@@ -976,7 +981,7 @@
         <a href="#inside-8mb">Inside 8 MB</a>
         <a href="#dos-kit">DOS Kit</a>
         <a href="https://github.com/dcower/anachronisms/tree/main/386/image-gen" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a class="pill-link" href="../../">All Demos</a>
+        <a class="pill-link hub-link" href="../../">&larr; <span class="hide-sm">Anachronistic Computing</span><span class="show-sm">Hub</span></a>
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"/>
@@ -990,7 +995,7 @@
     </header>
 
     <p class="hero-sub">
-      Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — zero GPU, zero FPU, zero floats. Twenty-seven generations across four paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN), running in your browser via 97 KB WebAssembly.
+      Pure-integer image generation built for a 1991 Intel 80386 under MS-DOS with 8 MB RAM and no FPU. Covers 27 model iterations across four paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN), running in your browser via 97 KB WebAssembly.
     </p>
 
     <!-- HERO INSTRUMENT: THE 386 INFERENCE BENCH -->
@@ -1135,15 +1140,15 @@
     <section class="act" id="evolution">
       <div class="act-head-row">
         <div>
-          <div class="act-kicker">Act I · Hillclimbing Log</div>
-          <h2>27 Generations, 4 Paradigms</h2>
+          <div class="act-kicker">Training Progression</div>
+          <h2>27 Iterations Across 4 Paradigms</h2>
         </div>
         <button class="explain-toggle-btn" id="toggle-metrics-explainer" aria-expanded="false" aria-controls="metrics-explainer">
-          <span>How are these metrics computed?</span><span>[?]</span>
+          <span>Metric Formulas &amp; Pipeline</span><span>[?]</span>
         </button>
       </div>
       <p class="act-lead">
-        From 125 KB 32&times;32 U-Nets in <code>v1</code> to 128&times;128 Rectified Flow (<code>v20–v23, v25</code>), Latent DiT (<code>v24</code>), Single-Pass R3GAN (<code>v26</code>), and MaskGIT + VQGAN (<code>v27</code>) — every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against 386 INT8 C, or click <code>[?]</code> to inspect the metrics (including why <code>v26</code> gets 93.4% Sim yet 0.07% Diversity).
+        From 125 KB 32&times;32 U-Nets in <code>v1</code> to 128&times;128 Rectified Flow (<code>v20–v23, v25</code>), Latent DiT (<code>v24</code>), Single-Pass R3GAN (<code>v26</code>), and MaskGIT + VQGAN (<code>v27</code>). Every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against 386 INT8 C, or click <code>[?]</code> to inspect each metric (including why <code>v26</code> scores 93.4% Sim with 0.07% Diversity).
       </p>
 
       <div class="paper-box">
@@ -1219,10 +1224,10 @@
 
     <!-- ACT 2: INSIDE 8 MB WITH ZERO FPU -->
     <section class="act" id="inside-8mb">
-      <div class="act-kicker">Act II · Hardware Architecture</div>
-      <h2>How Does Generative AI Fit in 8 MB With Zero FPU?</h2>
+      <div class="act-kicker">Integer Architecture</div>
+      <h2>Fitting Generative Models in 8 MB Without an FPU</h2>
       <p class="act-lead">
-        No 80387 math coprocessor, no <code>float</code>, and no <code>malloc</code> inside the inference loop. Four hands-on labs below show the exact integer compression, fixed-point math, and VGA hardware tricks shared across all four paradigms.
+        No 80387 math coprocessor, no <code>float</code>, and no <code>malloc</code> inside the inference loop. The four interactive labs below cover the integer quantization, fixed-point kernels, and VGA palette pipeline shared across all four paradigms.
       </p>
 
       <!-- LAB 01: 8 MB Memory Race & Static Buffer Map -->
@@ -1231,9 +1236,9 @@
           <div class="lab-title-row">
             <span class="lab-num">01</span>
             <div>
-              <h3>8 MB Memory Race: PyTorch FP32 vs. Packed 386</h3>
+              <h3>8 MB Memory Budget: PyTorch FP32 vs. Packed 386</h3>
               <p class="lab-sub">
-                A 9.3M-parameter model needs <code>37.4 MB</code> in float32 — 4.6&times; the entire MS-DOS machine. NF4-blk36 packing (4.22 bpp) plus overlap strip-tiling fits all four paradigms under the <code>8,192 KB</code> wall.
+                A 9.3M-parameter model takes <code>37.4 MB</code> in float32 (4.6&times; the machine's RAM). NF4-blk36 packing (4.22 bpp) and overlap strip-tiling keep all four paradigms under the <code>8,192 KB</code> limit.
               </p>
             </div>
           </div>
@@ -1451,13 +1456,13 @@
             <div class="mg-bars-box">
               <div class="mg-bars-head">
                 <strong>v27 Cosine Unmask Schedule</strong>
-                <span id="mg-bar-note" style="color:var(--text-dim);">+31 unlocked in R4</span>
+                <span id="mg-bar-note" style="color:var(--text-dim);">+31 unmasked in R4</span>
               </div>
               <div class="mg-bars" id="mg-bars"></div>
             </div>
 
             <div class="mg-spec-box">
-              <strong>Why K=512 EMA VQGAN fits on a 386</strong>
+              <strong>K=512 EMA VQGAN Memory Layout</strong>
               <p style="margin:0.35rem 0 0;">
                 With <code>512/512</code> active EMA codes (32-dim Q11 embeddings = <code>32 KB</code>), every token represents an
                 <code>8&times;8</code> pixel patch. Rather than materializing full <code>128&times;128&times;32</code> feature maps,
@@ -1499,7 +1504,7 @@
 
     <!-- ACT 3: REAL MS-DOS HARDWARE PROOF -->
     <section class="act" id="dos-kit">
-      <div class="act-kicker">Act III · Real Hardware Proof</div>
+      <div class="act-kicker">DOSBox-Staging Verification</div>
       <h2>Booted in DOSBox-Staging (386, 8 MB RAM, VGA Mode 13h)</h2>
       <p class="act-lead">
         Captured directly from <code>PERSIAN.EXE</code> running under CWSDPMI in <code>dosbox-staging</code> with <code>cputype=386</code> and <code>memsize=8</code>. Click any plate to reproduce that exact seed live in WebAssembly.
@@ -3347,7 +3352,7 @@
           cfgEl.textContent = `${cfg}×`;
           barNoteEl.textContent = curRound === 0
             ? 'All 256 tokens start as [MASK]'
-            : `+${UNMASK_COUNTS[curRound - 1]} unlocked in R${curRound}`;
+            : `+${UNMASK_COUNTS[curRound - 1]} unmasked in R${curRound}`;
 
           pillsEl.querySelectorAll('[data-mg-round]').forEach((b) => {
             b.classList.toggle('is-active', Number(b.dataset.mgRound) === curRound);
