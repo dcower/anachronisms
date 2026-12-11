@@ -114,7 +114,7 @@ const STEPS = [
     blockTag: "CPU 1 · SuperFX GSU-2 · Blocks 6–9 (~2 ms/bar)",
     lineRange: "Lines 888–910 · 1142–1193",
     summary:
-      "Immediately after composing Bar N+1, the SuperFX synthesizes a breathing 128-sample harmonic wave for the chosen vocal/FM timbre and encodes it into 72 bytes of Sony BRR: Filter 0 on Block 0 for click-free loop entry, followed by 16-bit L1 shift search across Filter 1 on Blocks 1–7.",
+      "Immediately after composing Bar N+1, the SuperFX synthesizes a 128-sample harmonic wave for the chosen vocal/FM timbre and encodes it into 72 bytes of Sony BRR: Filter 0 on Block 0 for click-free loop entry, followed by 16-bit L1 shift search across Filter 1 on Blocks 1–7.",
     lines: [
       [888, ".harm_lp:"],
       [889, "    ; phase = (phase + i) & 127"],

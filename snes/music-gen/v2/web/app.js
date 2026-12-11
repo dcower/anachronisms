@@ -261,7 +261,7 @@ async function boot() {
       ctx.fillText("Loop (0 drift)", w / 2 + 5, 10);
     }
 
-    // 2. 8 Breathing Formant Harmonics (k = 1..8)
+    // 2. 8 Formant Harmonics (k = 1..8)
     if (aiBrrHarmCanvas) {
       const ctx = aiBrrHarmCanvas.getContext("2d");
       const w = aiBrrHarmCanvas.width;

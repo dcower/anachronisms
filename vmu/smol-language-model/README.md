@@ -2,12 +2,12 @@
 
 **[Try it live in your browser &rarr;](https://dcower.com/anachronisms/vmu/smol-language-model/)**
 
-A 3-layer ALL-INT4 MinGRU language model (`VSSM v4.0`, 105,632 parameters, weight-tied INT4 embeddings & per-row-scaled `lm_head`, scale-folded L1 Pre-Norm, `SiLU4` dual-tile FFN, Flash-fetched `k=3` depthwise conv, diagonal state feedback, 2D cursor position embeddings, and a 4×12 decode guard) compiled into a bootable 1998 Sega Dreamcast VMU binary (`rom/out/vmu_ssm.vms`, 65,536 bytes / 128 VMU blocks, `CRC-16 0xC8DA`). It generates Reddit post titles live in Sanyo LC8670 8-bit assembly using 491 of 512 bytes of WRAM (`0 B VTRBF`, `13 B` peak stack), a 48×32 monochrome LCD, D-pad/A/B controls, and Timer 1 piezo beeps.
+A 3-layer ALL-INT4 MinGRU language model (`VSSM v4.0`, 105,632 parameters, weight-tied INT4 embeddings & per-row-scaled `lm_head`, scale-folded L1 Pre-Norm, `SiLU4` dual-tile FFN, Flash-fetched `k=3` depthwise conv, diagonal state feedback, 2D cursor position embeddings, and a 4×12 decode guard) compiled into a bootable Sega Dreamcast VMU binary (`rom/out/vmu_ssm.vms`, 65,536 bytes / 128 VMU blocks, `CRC-16 0xC8DA`). It generates Reddit post titles live in Sanyo LC8670 8-bit assembly using 491 of 512 bytes of WRAM (`0 B VTRBF`, `13 B` peak stack), a 48×32 monochrome LCD, D-pad/A/B controls, and Timer 1 piezo beeps.
 
 | | |
 | :---: | :---: |
-| ![Boot splash and four subreddits](rom/out/gifs/rvmu_demo.gif) | ![Four subreddits at once](rom/out/gifs/rvmu_4subs.gif) |
-| Boot splash, four subreddits, and an upvote | Four subreddits at once |
+| ![Boot splash and four subreddits](rom/out/gifs/rvmu_demo.gif) | ![Four subreddits generating side by side](rom/out/gifs/rvmu_4subs.gif) |
+| VMU capture showing the boot splash, headlines from all four subreddits, and an upvote. | Four VMU instances generating r/AskReddit, r/AITA, r/ELI5, and r/DadJokes side by side. |
 
 *(GIFs are paced at ~100 ms/token; real hardware runs `3.79M cycles/token` — ~0.061 chars/s at 600 kHz standalone or ~0.61 chars/s at 6 MHz docked in a controller.)*
 

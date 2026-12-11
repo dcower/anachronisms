@@ -2,7 +2,7 @@
  * Interactive Web App for SNES SuperFX AI Raw JIT (Zero-VM Self-Modifying GSU-2)
  *
  * Loads ./ml/out/jit_llm.bin (62,184 B) and ./rom/out/hud_font.bin (8,192 B),
- * streams raw 1993 SuperFX GSU-2 machine-code bytes into simulated Cart SRAM
+ * streams raw SuperFX GSU-2 machine-code bytes into simulated Cart SRAM
  * ($70:0130..), disassembles them live, and executes them natively in Mode 3
  * at 15–20 FPS with an interactive pixel-probe Register Stepper (R0–R14).
  */

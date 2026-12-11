@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386</title>
-  <meta name="description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <title>PERSIAN386 — Pure-Integer Image Generation on an Intel 80386</title>
+  <meta name="description" content="Pure-integer image generation built from scratch for an Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
   <link rel="canonical" href="https://dcower.com/anachronisms/386/image-gen/" />
-  <meta property="og:title" content="PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386" />
-  <meta property="og:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <meta property="og:title" content="PERSIAN386 — Pure-Integer Image Generation on an Intel 80386" />
+  <meta property="og:description" content="Pure-integer image generation built from scratch for an Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dcower.com/anachronisms/386/image-gen/" />
   <meta property="og:image" content="https://dcower.com/anachronisms/386/image-gen/out/v27_c_coats.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386" />
-  <meta name="twitter:description" content="Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
+  <meta name="twitter:title" content="PERSIAN386 — Pure-Integer Image Generation on an Intel 80386" />
+  <meta name="twitter:description" content="Pure-integer image generation built from scratch for an Intel 80386 under MS-DOS with 8 MB RAM: 27 models across 4 paradigms running in your browser via 97 KB WebAssembly." />
   <meta name="twitter:image" content="https://dcower.com/anachronisms/386/image-gen/out/v27_c_coats.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161614'/%3E%3Crect x='9' y='9' width='14' height='14' rx='1' fill='none' stroke='%23e5a952' stroke-width='2'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e5a952'/%3E%3Cpath d='M12 5v4M20 5v4M12 23v4M20 23v4M5 12h4M5 20h4M23 12h4M23 20h4' stroke='%23b9b5ab' stroke-width='1.8' stroke-linecap='square'/%3E%3C/svg%3E" />
   <script>
@@ -987,7 +987,7 @@
     </header>
 
     <p class="hero-sub">
-      Pure-integer image generation built for a 1991 Intel 80386 under MS-DOS with 8 MB RAM and no FPU. Covers 27 model iterations across four paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN), running in your browser via 97 KB WebAssembly.
+      Pure-integer image generation built for an Intel 80386 under MS-DOS with 8 MB RAM and no FPU. Covers 27 model iterations across four paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN), running in your browser via 97 KB WebAssembly.
     </p>
 
     <!-- HERO INSTRUMENT: THE 386 INFERENCE BENCH -->
@@ -1219,7 +1219,7 @@
       <div class="act-kicker">Integer Architecture</div>
       <h2>Fitting Generative Models in 8 MB Without an FPU</h2>
       <p class="act-lead">
-        No 80387 math coprocessor, no <code>float</code>, and no <code>malloc</code> inside the inference loop. The four interactive labs below cover the integer quantization, fixed-point kernels, and VGA palette pipeline shared across all four paradigms.
+        The inference loop runs without an 80387 math coprocessor, <code>float</code>, or <code>malloc</code>. The four interactive labs below cover the integer quantization, fixed-point kernels, and VGA palette pipeline shared across all four paradigms.
       </p>
 
       <!-- LAB 01: 8 MB Memory Race & Static Buffer Map -->
@@ -1385,7 +1385,7 @@
             <div>
               <h3>Zero-FPU Math Primitives (PRNG, Softmax, Folded BN)</h3>
               <p class="lab-sub">
-                Three integer substitutions that eliminate <code>math.h</code> completely: no <code>log()</code>, no <code>exp()</code>, and no runtime <code>BatchNorm</code> divisions.
+                Three integer substitutions remove <code>math.h</code> from the binary by replacing <code>log()</code>, <code>exp()</code>, and runtime <code>BatchNorm</code> divisions.
               </p>
             </div>
           </div>
@@ -1516,7 +1516,7 @@
         </div>
         <div>
           <strong class="mono" style="font-size:0.82rem;">3. PERSIAN.BIN</strong>
-          <p style="margin:0.2rem 0 0.4rem;font-size:0.78rem;color:var(--ink-2);">Active flagship weights &amp; schedule.</p>
+          <p style="margin:0.2rem 0 0.4rem;font-size:0.78rem;color:var(--ink-2);">Default model weights and schedule binary.</p>
           <a class="p-btn" href="PERSIAN.BIN" download>Download PERSIAN.BIN</a>
         </div>
       </div>

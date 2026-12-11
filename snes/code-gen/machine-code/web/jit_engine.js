@@ -3,7 +3,7 @@
  *
  * Loads ml/out/jit_llm.bin (62,184 B, single Bank $41 image) directly in the browser:
  *   - Engine A: 3-layer 1.58-bit MinGRU + ReLU FFN code-gen LLM (L=3, D=96, V=46, M_out=40)
- *   - Raw GSU-2 Machine-Code Emitter: writes real 1993 SuperFX GSU-2 opcode bytes into
+ *   - Raw GSU-2 Machine-Code Emitter: writes real SuperFX GSU-2 opcode bytes into
  *     simulated Cart SRAM ($70:0100..$70:02FF), wrapped by the fixed 48-byte prologue and
  *     87-byte hardware COLOR/PLOT/LOOP/RPIX/STOP epilogue
  *   - Raw GSU-2 Silicon Byte Decoder & Register Tracer: executes emitted bytes per pixel
@@ -1157,7 +1157,7 @@ export function blitRaw80(fb80, paletteRgba, rgba80) {
 /**
  * Compose full 256x224 SNES Mode 3 screen matching snes-ai-jit/rom/src/main.asm:
  *   - BG1 8bpp 160x128 (80x64 doubled 2x2) at (48, 24) [cols 6..25, rows 3..18]
- *   - BG2 4bpp beveled 1993 SuperFX HUD with H/V-flipped clasps, side FPS/JIT LED gauges,
+ *   - BG2 4bpp beveled SuperFX HUD with H/V-flipped clasps, side FPS/JIT LED gauges,
  *     live Cart SRAM $70:0130 hex dump + real GSU-2 disassembly terminal (or SNES controls dock)
  */
 export function composeJitScreen(fb80, paletteRgba, hudState, hudTiles, rgba256) {

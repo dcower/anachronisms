@@ -2,7 +2,7 @@
  * Interactive Visual Pipeline Explainer for SNES SuperFX Persian Cat Diffusion:
  *  1. Rectified Flow + 1-Round Reflow Interactive ODE Trajectory Visualizer
  *  2. Live 8-Strip SRAM Sliding-Window Memory Map (Enc/Bot vs 8-Strip Wave)
- *  3. Interactive GAN vs. Diffusion on 1993 SNES Comparator
+ *  3. Interactive GAN vs. Diffusion on the SNES Comparator
  */
 
 import { getDiffStripGeometry } from "./diff_engine.js";

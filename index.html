@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/gaussian-splats/rom/out/vfx_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Anachronistic Computing — Dillon Cower">
-  <meta name="twitter:description" content="Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on 1991 Intel 80386, 1993 SNES SuperFX, and 1998 Dreamcast VMU hardware.">
+  <meta name="twitter:description" content="Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on Intel 80386, SNES SuperFX, and Sega Dreamcast VMU hardware.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/gaussian-splats/rom/out/vfx_grid_bsnes.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161614'/%3E%3Crect x='9' y='9' width='14' height='14' rx='1' fill='none' stroke='%23e5a952' stroke-width='2'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e5a952'/%3E%3Cpath d='M12 5v4M20 5v4M12 23v4M20 23v4M5 12h4M5 20h4M23 12h4M23 20h4' stroke='%23b9b5ab' stroke-width='1.8' stroke-linecap='square'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -358,7 +358,7 @@
               <h3 class="card-title">Draw Anything → Residual Vector Synth</h3>
               <p class="hw-line">128 KB ROM · Live 16×16 Sketchpad · 85.2% Unseen IoU</p>
               <p class="card-blurb">
-                Paint directly on an interactive <code>16×16</code> sketchpad and watch the SuperFX chip compare your target against its current canvas, writing compact <code>ADD</code>/<code>SUB</code> vector opcodes iteratively to reach 85.2% IoU on unseen icons.
+                Paint on an interactive <code>16×16</code> sketchpad while the SuperFX compares your target against its current canvas, writing compact <code>ADD</code>/<code>SUB</code> vector opcodes iteratively to reach 85.2% IoU on unseen icons.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/code-gen/sketch/">Open <span aria-hidden="true">→</span></a>
@@ -388,7 +388,7 @@
               <h3 class="card-title">Execution-Verified Mini-ARC Solver</h3>
               <p class="hw-line">128 KB ROM · Best-of-12 Search · 45.7% → 73.7% Lift</p>
               <p class="card-blurb">
-                Test-time search on 1993 hardware: samples up to 12 candidate grid programs per puzzle, executes each against the demonstration pairs on-chip, and lifts unseen accuracy from <code>45.7%</code> to <code>73.7%</code>. Includes a live <code>6×6</code> editor.
+                Test-time search on SNES hardware: samples up to 12 candidate grid programs per puzzle, executes each against the demonstration pairs on-chip, and lifts unseen accuracy from <code>45.7%</code> to <code>73.7%</code>. Includes a live <code>6×6</code> editor.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./snes/code-gen/arc/">Open <span aria-hidden="true">→</span></a>
@@ -606,13 +606,13 @@
             </div>
           </article>
 
-          <!-- PERSIAN386: Pure-Integer Image Generation on a 1991 Intel 80386 -->
+          <!-- PERSIAN386: Pure-Integer Image Generation on an Intel 80386 -->
           <article class="exhibit-card" data-category="i386">
             <div class="card-plaque">
               <span class="catalog-id">1991 · 386</span>
               <div class="plaque-right">
                 <div class="media-toggle" role="group" aria-label="PERSIAN386 preview mode">
-                  <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./386/image-gen/out/v27_c_coats.png" data-media-alt="Five Persian cat coat styles generated with pure integer math for a 1991 Intel 80386">Still</button>
+                  <button type="button" class="toggle-btn is-active" aria-pressed="true" data-media-src="./386/image-gen/out/v27_c_coats.png" data-media-alt="Five Persian cat coat styles generated with pure integer math for an Intel 80386">Still</button>
                   <button type="button" class="toggle-btn" aria-pressed="false" data-media-src="./386/image-gen/out/dosbox_vga.png" data-media-alt="PERSIAN.EXE running in DOSBox VGA Mode 13h on an emulated 386 with 8 MB RAM">VGA</button>
                 </div>
               </div>
@@ -622,13 +622,13 @@
               <span class="corner tr" aria-hidden="true"></span>
               <span class="corner bl" aria-hidden="true"></span>
               <span class="corner br" aria-hidden="true"></span>
-              <img class="display-media display-media--pixel" src="./386/image-gen/out/v27_c_coats.png" alt="Five Persian cat coat styles generated with pure integer math for a 1991 Intel 80386" width="640" height="256">
+              <img class="display-media display-media--pixel" src="./386/image-gen/out/v27_c_coats.png" alt="Five Persian cat coat styles generated with pure integer math for an Intel 80386" width="640" height="256">
             </a>
             <div class="card-body">
               <h3 class="card-title">PERSIAN386 — Pure-Integer Image Gen</h3>
               <p class="hw-line">Intel 80386 · No FPU · MS-DOS 8 MB RAM · 97 KB WASM</p>
               <p class="card-blurb">
-                27 pure-integer models across 4 paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN) built for a 1991 Intel 80386 under MS-DOS with 8 MB RAM and VGA Mode 13h, running live in a <code>97 KB</code> WebAssembly demo.
+                27 pure-integer models across 4 paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN) built for an Intel 80386 under MS-DOS with 8 MB RAM and VGA Mode 13h, running live in a <code>97 KB</code> WebAssembly demo.
               </p>
               <div class="card-actions">
                 <a class="btn btn-primary" href="./386/image-gen/">Open <span aria-hidden="true">→</span></a>

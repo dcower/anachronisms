@@ -1,7 +1,7 @@
 /**
  * Interactive Visual Pipeline & RPN Stack-VM / Piezo Pitch Explorer for VMU CODE.
  *
- * Shows how a 1998 8-bit memory card with 512 bytes of RAM hosts BOTH a
+ * Shows how an 8-bit Dreamcast memory card with 512 bytes of RAM hosts BOTH a
  * code-writing 1.58-bit MinGRU and a live audiovisual bytecode VM:
  *   01. Dual-Engine End-to-End Pipeline (Vibe -> MinGRU -> PROG_BUF -> Bayer LCD + Piezo)
  *   02. Interactive RPN Stack-VM & Piezo Bytebeat Explorer (step opcodes, click pixels, hear T1LR)
@@ -299,7 +299,7 @@ export function initVisualExplainer(container, opts = {}) {
         <div class="df-node is-llm">
           <div class="df-step">Engine A &middot; Step 2</div>
           <h4>3-Layer 1.58-Bit MinGRU</h4>
-          <p>3 ternary layers keep 192 B of fixed hidden state and reuse one 48 B FFN buffer twice per layer. Zero multiplies in the ternary dot loops.</p>
+          <p>3 ternary layers keep 192 B of fixed hidden state and reuse one 48 B FFN buffer twice per layer, with no multiplies in the ternary dot loops.</p>
           <span class="df-pill">192 B state + 48 B tmp</span>
         </div>
         <div class="df-arrow" aria-hidden="true">&rarr;</div>

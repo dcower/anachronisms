@@ -1,5 +1,5 @@
 /**
- * Exact JavaScript port of the 1993 SNES + SuperFX (GSU-2)
+ * Exact JavaScript port of the SNES + SuperFX (GSU-2)
  * AI Turtle v3 Conceptual Fusion engine:
  *   - Engine A: 3-layer 1.58-bit MinGRU LLM (4-token prefill: SUBJECT, ELEMENT, FORM, ACCENT;
  *     V=82, M_out=56, 1,280 combos, 384 held-out OOD fusions, max_len=64)

@@ -245,7 +245,7 @@ const STEPS = [
     tag: "blit_tile_8x8 · XBNK 0/1",
     lineRange: "L2176–2225",
     summary:
-      "Zero runtime dithering. Once the model samples tile ID CUR_TOK (0..255), hardware MUL computes CUR_TOK × 8 into the Flash codebook and copies 8 pre-dithered Bayer rows straight to @R2, stepping +$06 / +$0A over the VMU's 4-byte XRAM gap.",
+      "Dithering is precomputed offline: once the model samples tile ID CUR_TOK (0..255), hardware MUL computes CUR_TOK × 8 into the Flash codebook and copies 8 pre-dithered Bayer rows straight to @R2, stepping +$06 / +$0A over the VMU's 4-byte XRAM gap.",
     lines: [
       [2176, "blit_tile_8x8:"],
       [2177, "    ld CUR_TOK"],

@@ -1,7 +1,7 @@
 /**
  * SNES SuperFX AI Game Mixer — Pure-Integer JS Engine
  *
- * Direct browser port of the 1993 SNES + SuperFX (GSU-2) cartridge engine:
+ * Direct browser port of the SNES + SuperFX (GSU-2) cartridge engine:
  *   - Parses `ml/out/mixer_llm.bin` (54,920 bytes, single GSU-2 Bank $41)
  *   - Engine A: 3-layer 1.58-bit MinGRU language model (L=3, D=96, D_ff=96,
  *     V=127, M_out=104) with 3-token prompt prefill + Top-8 LFSR sampling

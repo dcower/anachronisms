@@ -914,7 +914,7 @@ export function inferFastStriped(model, seedU16, coatId) {
   };
 }
 
-// ---- Authentic 1993 SuperFX Beveled Retail HUD & Mode 3 Composer ----
+// ---- Authentic SuperFX Beveled Retail HUD & Mode 3 Composer ----
 
 /**
  * Decode SNES 4bpp HUD tiles from `./rom/out/hud_font.bin` (256 tiles x 32 bytes = 8,192 B).

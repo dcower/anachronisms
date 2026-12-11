@@ -134,7 +134,7 @@ const STEPS = [
     blockTag: "Cache Block 1 · SRAM $0200",
     lineRange: "L373–385",
     summary:
-      "No comparison sort needed. Each projected 8-byte splat node reads BUCKET_HEAD[z_idx], links it as next_ptr, and writes its own address as the new bucket head in constant time.",
+      "Instead of a comparison sort, each projected 8-byte splat node reads BUCKET_HEAD[z_idx], links it as next_ptr, and writes its own address as the new bucket head in constant time.",
     lines: [
       [373, "; Word 3: next_ptr = BUCKET_HEAD[z_idx]; BUCKET_HEAD[z_idx] = node_ptr"],
       [374, "    lms r0, (!V_ZIDX)"],

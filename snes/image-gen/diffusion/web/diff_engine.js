@@ -1,6 +1,6 @@
 /**
  * Pure-integer SNES SuperFX (GSU-2) Rectified Flow Pixel Diffusion engine.
- * Ports `snes-persian-diffusion/ml/ref_diff.py` and the 1993 Mode 3 + WRAM HDMA HUD
+ * Ports `snes-persian-diffusion/ml/ref_diff.py` and the SNES Mode 3 + WRAM HDMA HUD
  * from `snes-persian-diffusion/rom/src/main.asm` to browser JavaScript.
  */
 

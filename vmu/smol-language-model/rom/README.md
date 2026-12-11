@@ -4,10 +4,10 @@ Sanyo LC8670 assembly (`vmu_ssm.asm`, assembled with `waterbear v0.12.0`) runnin
 
 | | |
 | :---: | :---: |
-| ![Boot splash and four subreddits](out/gifs/rvmu_demo.gif) | ![Four subreddits at once](out/gifs/rvmu_4subs.gif) |
-| Boot splash, four subreddits, and an upvote | Four subreddits at once |
+| ![Boot splash and four subreddits](out/gifs/rvmu_demo.gif) | ![Four subreddits generating side by side](out/gifs/rvmu_4subs.gif) |
+| VMU capture showing the boot splash, headlines from all four subreddits, and an upvote. | Four VMU instances generating r/AskReddit, r/AITA, r/ELI5, and r/DadJokes side by side. |
 
-*(GIFs are paced at ~100 ms/token; real hardware runs ~2.54M cycles/token — ~0.1 chars/s at 600 kHz standalone or ~1.0 chars/s at 6 MHz docked.)*
+*(GIFs are paced at ~100 ms/token; real hardware runs `3.79M cycles/token` — ~0.061 chars/s at 600 kHz standalone or ~0.61 chars/s at 6 MHz docked in a controller.)*
 
 ## Screenshots
 

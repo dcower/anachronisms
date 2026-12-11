@@ -94,10 +94,10 @@ export const ARP_NAMES = [
 ];
 
 export const ARP_FEELS = [
-  "Lush sustained half-bar strings & pad",
+  "Sustained half-bar strings and pad",
   "Classic JRPG rising harp sweep",
   "Flowing water / starlight wave arpeggio",
-  "Sparkling upper-octave harp shimmer (+8va)",
+  "Upper-octave harp arpeggio (+8va)",
   "Driving boss / cyber power-5th chug",
   "Gentle waltzing root + upper dyad",
   "Expressive offbeat lute counterpoint pluck",
@@ -118,20 +118,20 @@ export const AI_TIMBRE_SHORT = [
 
 export const AI_TIMBRE_META = [
   { id: 0, name: "Choir Aah", short: "CHOIR AAH", formant: "F1 ~700 Hz · F2 ~1200 Hz", desc: "Open JRPG soprano chorus vowel with rich 3rd harmonic formant peak." },
-  { id: 1, name: "Choir Ooh", short: "CHOIR OOH", formant: "F1 ~320 Hz · F2 ~750 Hz", desc: "Velvety angelic 'Ooh' chorus ideal for aquatic and starlight swells." },
-  { id: 2, name: "Choir Eeh", short: "CHOIR EEH", formant: "F1 ~300 Hz · F2 ~2200 Hz", desc: "Crystalline upper-formant vowel with shimmering 7th & 8th overtones." },
+  { id: 1, name: "Choir Ooh", short: "CHOIR OOH", formant: "F1 ~320 Hz · F2 ~750 Hz", desc: "Low-formant 'Ooh' choir patch (F1 ~320 Hz, F2 ~750 Hz) for sustained pads." },
+  { id: 2, name: "Choir Eeh", short: "CHOIR EEH", formant: "F1 ~300 Hz · F2 ~2200 Hz", desc: "Bright 'Eeh' vowel patch emphasizing the 7th and 8th harmonics." },
   { id: 3, name: "Choir Ohh", short: "CHOIR OHH", formant: "F1 ~450 Hz · F2 ~900 Hz", desc: "Warm cathedral 'Ohh' choir anchored by a strong 2nd harmonic resonance." },
   { id: 4, name: "Glass FM", short: "GLASS FM", formant: "Odd-harmonic FM bell", desc: "Glassy crystal bell spectrum with alternating phase overtones." },
-  { id: 5, name: "Warm Brass", short: "BRASS SYN", formant: "Poly-synth brass pad", desc: "Lush analog-style synth brass counter-voice with smooth roll-off." },
+  { id: 5, name: "Warm Brass", short: "BRASS SYN", formant: "Poly-synth brass pad", desc: "Warm saw-like synth brass patch with rolled-off upper harmonics." },
   { id: 6, name: "Hollow Flute", short: "FLUTE", formant: "Woody odd-harmonic wind", desc: "Resonant hollow woodwind choir voice emphasizing harmonics 1, 3, and 5." },
-  { id: 7, name: "Crystal Arp", short: "CRYSTAL", formant: "Sparkling overtone wave", desc: "Bright multi-harmonic overtone synth patch for soaring chorus layers." },
+  { id: 7, name: "Crystal Arp", short: "CRYSTAL", formant: "Bright overtone wave", desc: "Bright multi-harmonic synth patch suited for arpeggios and upper layers." },
 ];
 
 export const AI_VOICE_ROLE_NAMES = ["Off", "Harm", "Counter", "Swell"];
 export const AI_VOICE_ROLE_FULL = [
   "Off (3-Voice Chords)",
   "Sustained Harmony",
-  "Soaring Counter-Melody",
+  "Upper Counter-Melody",
   "Cathedral Choir Swell",
 ];
 

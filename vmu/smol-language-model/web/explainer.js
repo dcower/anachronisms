@@ -1151,7 +1151,7 @@ export function initVisualExplainer(container, opts = {}) {
           <div>
             <h3>RAM Usage: Transformer KV Cache vs. MinGRU State</h3>
             <p class="vexp-sub">
-              Same 3-layer, <code>d=64</code> model generating a headline. A Transformer appends
+              Both bars track the same 3-layer, <code>d=64</code> model generating a headline. A Transformer appends
               <code>384 B</code> to its KV cache on each token; MinGRU overwrites a fixed <code>192 B</code> state.
             </p>
           </div>

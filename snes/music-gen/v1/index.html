@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Infinite 4-Track AI Music on a 1993 SNES</title>
-  <meta name="description" content="A 1993 SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU language model across all three console chips, composing non-repeating 4-track polyphonic music in real time with live style morphing and stereo S-DSP echo." />
+  <title>Infinite 4-Track AI Music on the SNES</title>
+  <meta name="description" content="A SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU language model across all three console chips, composing non-repeating 4-track polyphonic music in real time with live style morphing and stereo S-DSP echo." />
   <link rel="canonical" href="https://dcower.com/anachronisms/snes/music-gen/v1/">
-  <meta property="og:title" content="Infinite 4-Track AI Music on a 1993 SNES">
-  <meta property="og:description" content="A 1993 SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU language model across all three console chips, composing non-repeating 4-track polyphonic music in real time with live style morphing and stereo S-DSP echo.">
+  <meta property="og:title" content="Infinite 4-Track AI Music on the SNES">
+  <meta property="og:description" content="A SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU language model across all three console chips, composing non-repeating 4-track polyphonic music in real time with live style morphing and stereo S-DSP echo.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/snes/music-gen/v1/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/music-gen/v1/rom/out/music_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Infinite 4-Track AI Music on a 1993 SNES">
-  <meta name="twitter:description" content="A 1993 SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU language model across all three console chips, composing non-repeating 4-track polyphonic music in real time with live style morphing and stereo S-DSP echo.">
+  <meta name="twitter:title" content="Infinite 4-Track AI Music on the SNES">
+  <meta name="twitter:description" content="A SNES SuperFX cartridge running a persistent-state 1.58-bit MinGRU language model across all three console chips, composing non-repeating 4-track polyphonic music in real time with live style morphing and stereo S-DSP echo.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/music-gen/v1/rom/out/music_grid_bsnes.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%2320e8f8' stroke-width='2'/%3E%3Cpath d='M12 22V10l10-2v12' fill='none' stroke='%23f2c14e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='9.5' cy='22' r='2.5' fill='%2334d399'/%3E%3Ccircle cx='19.5' cy='20' r='2.5' fill='%2320e8f8'/%3E%3C/svg%3E" />
   <script>
@@ -78,7 +78,7 @@
         <div class="hero-stage">
           <div class="hero-intro">
             <div class="eyebrow">3-CPU SNES · SuperFX + 65C816 + Sony SPC700 · 8 Styles</div>
-            <h1>Infinite 4-Track AI Music on a 1993 SNES</h1>
+            <h1>Infinite 4-Track AI Music on the SNES</h1>
             <p class="hero-sub">
               A persistent-state 1.58-bit MinGRU composer fits inside one <strong>20.2&nbsp;KB</strong> SuperFX
               ROM bank and generates non-repeating 4-track music. While the Sony SPC700 &amp; S-DSP play Bar&nbsp;<em>N</em>
@@ -351,7 +351,7 @@
       </div>
     </section>
 
-    <!-- How Does a 1993 SNES Compose Infinite Polyphonic Music? [ Visual Pipeline | Inside the Assembly ] -->
+    <!-- How Does the SNES Compose Infinite Polyphonic Music? [ Visual Pipeline | Inside the Assembly ] -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="section-head">
@@ -410,7 +410,7 @@
                 <span class="sfx-vs-clock">32 kHz · 8 BRR Voices</span>
               </div>
               <p>
-                Runs completely autonomously out of 64&nbsp;KB Audio RAM. Timer&nbsp;0 clocks 250&nbsp;Hz eighth notes
+                The S-SMP runs directly out of 64&nbsp;KB Audio RAM. Timer&nbsp;0 clocks 250&nbsp;Hz eighth notes
                 for Lead, Bass, 3-voice stereo Chords/Arps, and Drums through hardware BRR decoding and an 8-tap stereo
                 FIR feedback echo.
               </p>

@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Turbo Persian Cats in 5.2s on a 1993 SNES</title>
-  <meta name="description" content="A 256 KB 1993 SNES SuperFX (GSU-2) cartridge running a depthwise-separable GAN that snaps in a 16x16 preview at 1.28s and sharpens to a 64x64 Mode 3 Persian cat in 5.24s." />
+  <title>Turbo Persian Cats in 5.2s on the SNES</title>
+  <meta name="description" content="A 256 KB SNES SuperFX (GSU-2) cartridge running a depthwise-separable GAN that snaps in a 16x16 preview at 1.28s and sharpens to a 64x64 Mode 3 Persian cat in 5.24s." />
   <link rel="canonical" href="https://dcower.com/anachronisms/snes/image-gen/turbo/">
-  <meta property="og:title" content="Turbo Persian Cats in 5.2s on a 1993 SNES">
-  <meta property="og:description" content="A 256 KB 1993 SNES SuperFX (GSU-2) cartridge running a depthwise-separable GAN that snaps in a 16x16 preview at 1.28s and sharpens to a 64x64 Mode 3 Persian cat in 5.24s.">
+  <meta property="og:title" content="Turbo Persian Cats in 5.2s on the SNES">
+  <meta property="og:description" content="A 256 KB SNES SuperFX (GSU-2) cartridge running a depthwise-separable GAN that snaps in a 16x16 preview at 1.28s and sharpens to a 64x64 Mode 3 Persian cat in 5.24s.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/snes/image-gen/turbo/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/image-gen/turbo/rom/out/persian_fast_showcase_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Turbo Persian Cats in 5.2s on a 1993 SNES">
-  <meta name="twitter:description" content="A 256 KB 1993 SNES SuperFX (GSU-2) cartridge running a depthwise-separable GAN that snaps in a 16x16 preview at 1.28s and sharpens to a 64x64 Mode 3 Persian cat in 5.24s.">
+  <meta name="twitter:title" content="Turbo Persian Cats in 5.2s on the SNES">
+  <meta name="twitter:description" content="A 256 KB SNES SuperFX (GSU-2) cartridge running a depthwise-separable GAN that snaps in a 16x16 preview at 1.28s and sharpens to a 64x64 Mode 3 Persian cat in 5.24s.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/image-gen/turbo/rom/out/persian_fast_showcase_bsnes.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
   <script>
@@ -87,7 +87,7 @@
         <div class="hero-stage">
           <div class="hero-intro">
             <div class="eyebrow">SuperFX GSU-2 · 256 KB LoROM · 5.2s</div>
-            <h1>Turbo Persian Cats in 5.2s on a 1993 SNES</h1>
+            <h1>Turbo Persian Cats in 5.2s on the SNES</h1>
             <p class="hero-sub">
               A depthwise-separable integer GAN running natively on a 21.47&nbsp;MHz SuperFX cartridge, over
               <strong>3× faster</strong> than the HQ GAN in half the ROM size. A coarse <strong>16×16 preview</strong>
@@ -281,7 +281,7 @@
           <div class="section-kicker">Architecture</div>
           <h2>Cutting SuperFX synthesis time from 16.3s to 5.2s</h2>
           <p class="section-desc">
-            Running a 64×64 generator on a 1993 coprocessor comes down to multiply-accumulate count and
+            Running a 64×64 generator on a SuperFX coprocessor comes down to multiply-accumulate count and
             memory traffic. Factorizing convolutions into depthwise 3×3 + pointwise 1×1 passes, pruning
             channels to power-of-two widths (64 and 32), tapping an early 16×16 preview head, and replacing
             64×64 convolutions with a 2×2 pixel-shuffle head at 32×32 cuts total compute by
@@ -539,7 +539,7 @@
               <div class="panel-head">
                 <div>
                   <h3 class="panel-title">Three SNES SuperFX Cat Engines Compared</h3>
-                  <p class="lab-sub">Same 21.47&nbsp;MHz GSU-2 chip and 64×64 Mode&nbsp;3 canvas across three architectures.</p>
+                  <p class="lab-sub">Measured bsnes timings for all three architectures on the 21.47&nbsp;MHz GSU-2 at 64×64 Mode&nbsp;3.</p>
                 </div>
                 <span class="panel-note">bsnes timings</span>
               </div>

@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Self-Modifying AI JIT on a 1993 SNES</title>
-  <meta name="description" content="A 1.58-bit MinGRU language model on a 1993 SNES SuperFX cartridge writes raw GSU-2 machine code straight into Cart SRAM ($70:0130) and jumps directly into its own silicon instructions at 15–20 FPS." />
+  <title>Self-Modifying AI JIT on the SNES</title>
+  <meta name="description" content="A 1.58-bit MinGRU language model on a SNES SuperFX cartridge writes raw GSU-2 machine code straight into Cart SRAM ($70:0130) and jumps directly into its own silicon instructions at 15–20 FPS." />
   <link rel="canonical" href="https://dcower.com/anachronisms/snes/code-gen/machine-code/">
-  <meta property="og:title" content="Self-Modifying AI JIT on a 1993 SNES">
-  <meta property="og:description" content="A 1.58-bit MinGRU language model on a 1993 SNES SuperFX cartridge writes raw GSU-2 machine code straight into Cart SRAM ($70:0130) and jumps directly into its own silicon instructions at 15–20 FPS.">
+  <meta property="og:title" content="Self-Modifying AI JIT on the SNES">
+  <meta property="og:description" content="A 1.58-bit MinGRU language model on a SNES SuperFX cartridge writes raw GSU-2 machine code straight into Cart SRAM ($70:0130) and jumps directly into its own silicon instructions at 15–20 FPS.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/snes/code-gen/machine-code/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/code-gen/machine-code/rom/out/jit_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Self-Modifying AI JIT on a 1993 SNES">
-  <meta name="twitter:description" content="A 1.58-bit MinGRU language model on a 1993 SNES SuperFX cartridge writes raw GSU-2 machine code straight into Cart SRAM ($70:0130) and jumps directly into its own silicon instructions at 15–20 FPS.">
+  <meta name="twitter:title" content="Self-Modifying AI JIT on the SNES">
+  <meta name="twitter:description" content="A 1.58-bit MinGRU language model on a SNES SuperFX cartridge writes raw GSU-2 machine code straight into Cart SRAM ($70:0130) and jumps directly into its own silicon instructions at 15–20 FPS.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/code-gen/machine-code/rom/out/jit_grid_bsnes.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='12' fill='%23f2c14e'%3EJIT%3C/text%3E%3C/svg%3E" />
   <script>
@@ -77,7 +77,7 @@
         <div class="hero-stage">
           <div class="hero-intro">
             <div class="eyebrow">SuperFX GSU-2 · 1993 · Zero-VM</div>
-            <h1>Self-Modifying AI JIT on a 1993 SNES</h1>
+            <h1>Self-Modifying AI JIT on the SNES</h1>
             <p class="hero-sub">
               An on-cartridge 1.58-bit MinGRU emits <strong>raw SuperFX GSU-2 machine-code bytes</strong> directly
               into Cart SRAM at <code>$70:0130</code>, then sets <code>PBR = $70, R15 = $0100</code> to execute its

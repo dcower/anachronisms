@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AI Demoscene Coder on a 1993 SNES</title>
-  <meta name="description" content="A 1.58-bit MinGRU language model running on a 1993 SNES SuperFX cartridge writes fresh shader bytecode and immediately executes it live in 256-color Mode 3." />
+  <title>AI Demoscene Coder on the SNES</title>
+  <meta name="description" content="A 1.58-bit MinGRU language model running on a SNES SuperFX cartridge writes fresh shader bytecode and immediately executes it live in 256-color Mode 3." />
   <link rel="canonical" href="https://dcower.com/anachronisms/snes/code-gen/shaders/">
-  <meta property="og:title" content="AI Demoscene Coder on a 1993 SNES">
-  <meta property="og:description" content="A 1.58-bit MinGRU language model running on a 1993 SNES SuperFX cartridge writes fresh shader bytecode and immediately executes it live in 256-color Mode 3.">
+  <meta property="og:title" content="AI Demoscene Coder on the SNES">
+  <meta property="og:description" content="A 1.58-bit MinGRU language model running on a SNES SuperFX cartridge writes fresh shader bytecode and immediately executes it live in 256-color Mode 3.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dcower.com/anachronisms/snes/code-gen/shaders/">
   <meta property="og:image" content="https://dcower.com/anachronisms/snes/code-gen/shaders/rom/out/demoscene_grid_bsnes.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="AI Demoscene Coder on a 1993 SNES">
-  <meta name="twitter:description" content="A 1.58-bit MinGRU language model running on a 1993 SNES SuperFX cartridge writes fresh shader bytecode and immediately executes it live in 256-color Mode 3.">
+  <meta name="twitter:title" content="AI Demoscene Coder on the SNES">
+  <meta name="twitter:description" content="A 1.58-bit MinGRU language model running on a SNES SuperFX cartridge writes fresh shader bytecode and immediately executes it live in 256-color Mode 3.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/code-gen/shaders/rom/out/demoscene_grid_bsnes.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
   <script>
@@ -76,7 +76,7 @@
         <div class="hero-stage">
           <div class="hero-intro">
             <div class="eyebrow">SuperFX · 1993</div>
-            <h1>AI Demoscene Coder on a 1993 SNES</h1>
+            <h1>AI Demoscene Coder on the SNES</h1>
             <p class="hero-sub">
               A 1.58-bit MinGRU runs on a 21.47&nbsp;MHz SuperFX cartridge, generates shader bytecode token by token,
               and executes it per pixel in 256-color Mode&nbsp;3. This viewport runs the integer neural net and
@@ -240,7 +240,7 @@
           <div class="section-kicker">Architecture</div>
           <h2>1.58-Bit Inference &amp; Direct-Threaded Shader VM</h2>
           <p class="section-desc">
-            The stock 1990 SNES CPU lacks a single-cycle 16-bit multiply, making neural inference and per-pixel
+            The stock SNES CPU lacks a single-cycle 16-bit multiply, making neural inference and per-pixel
             shading impractical on the main processor. The cartridge's 21.47&nbsp;MHz SuperFX (<code>GSU-2</code>)
             RISC chip handles both stages: a 1.58-bit ternary MinGRU and a stack-specialized bytecode VM whose 32
             opcode handlers fit inside a single 512-byte instruction cache block.
@@ -264,7 +264,7 @@
           <div class="sfx-vs-grid" aria-label="Stock SNES CPU versus SuperFX GSU-2 cartridge chip">
             <div class="sfx-vs-card">
               <div class="sfx-vs-head">
-                <span class="sfx-vs-tag">Stock 1990 SNES</span>
+                <span class="sfx-vs-tag">Stock SNES</span>
                 <span class="sfx-vs-clock">Ricoh 5A22 · 3.58 MHz</span>
               </div>
               <p>
@@ -276,7 +276,7 @@
             </div>
             <div class="sfx-vs-card sfx-vs-highlight">
               <div class="sfx-vs-head">
-                <span class="sfx-vs-tag gold">1993 SuperFX Cartridge Chip</span>
+                <span class="sfx-vs-tag gold">SuperFX Cartridge Chip</span>
                 <span class="sfx-vs-clock">GSU-2 · 21.47 MHz</span>
               </div>
               <p>

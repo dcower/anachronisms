@@ -97,7 +97,7 @@ export const STYLE_INFO = [
   { id: 0, name: "Overworld", short: "Overworld", key: "C Major", mood: "Bright JRPG field theme", accent: "#48d870", bg: "#102438" },
   { id: 1, name: "Boss", short: "Boss", key: "A Min / Phryg", mood: "High-tempo battle drive", accent: "#f84848", bg: "#280c12" },
   { id: 2, name: "Water", short: "Water", key: "D Dorian", mood: "Dreamy aquatic echo", accent: "#40d8f8", bg: "#0a1c34" },
-  { id: 3, name: "Starlight", short: "Starlight", key: "F Lydian", mood: "Celesta & shimmering harp", accent: "#d088f8", bg: "#140e30" },
+  { id: 3, name: "Starlight", short: "Starlight", key: "F Lydian", mood: "Celesta & upper-octave harp", accent: "#d088f8", bg: "#140e30" },
   { id: 4, name: "Dungeon", short: "Dungeon", key: "A Harm Min", mood: "Gothic organ & choir", accent: "#c060e0", bg: "#180c20" },
   { id: 5, name: "Forest", short: "Forest", key: "G Major", mood: "Woodwind & plucked lute", accent: "#78e858", bg: "#0e2618" },
   { id: 6, name: "Cyber", short: "Cyber", key: "E Minor", mood: "Neon synthwave arps", accent: "#30f0e0", bg: "#0c1028" },

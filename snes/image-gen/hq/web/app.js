@@ -1,5 +1,5 @@
 /**
- * Interactive Web App for the 1993 SNES SuperFX Persian Cat Generator (`snes-persian-gen`).
+ * Interactive Web App for the SNES SuperFX Persian Cat Generator (`snes-persian-gen`).
  * Loads ./ml/out/persian_snes.bin and ./rom/out/hud_font.bin with zero external dependencies.
  */
 
@@ -244,7 +244,7 @@ function generateCat() {
     return;
   }
 
-  // Authentic 1993 SuperFX (~17.4s) scanline strip-by-strip reveal!
+  // Authentic SuperFX (~17.4s) scanline strip-by-strip reveal!
   // Precompute all 8 strips in ~14ms so explainers stay live while screen reveals authentically
   for (let s = 0; s < 8; s++) {
     session.runStrip(s);

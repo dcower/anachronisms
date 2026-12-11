@@ -1229,7 +1229,7 @@ export function blitViewportRgba(fb, paletteRgba, rgba32) {
  * Compose full authentic 256x224 SNES Mode 3 screen:
  *   - Backdrop fill (palette[0])
  *   - BG1 8bpp 160x128 3DGS viewport centered at (48, 48) [cols 6..25, rows 6..21]
- *   - BG2 4bpp 1993 SUPER FX2 // 2026 RELICS HUD overlay using real hud_font.bin tiles
+ *   - BG2 4bpp SUPER FX2 // 2026 RELICS HUD overlay using real hud_font.bin tiles
  */
 export function composeMode3Screen(fb, scene, hudState, hudTiles, rgba32) {
   const pal = hudState.paletteRgba || scene.paletteRgba;
