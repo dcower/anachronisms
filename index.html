@@ -15,7 +15,7 @@
   <meta name="twitter:title" content="Anachronistic Computing — Dillon Cower">
   <meta name="twitter:description" content="Interactive browser exhibits running modern generative models, 3D Gaussian splatting, infinite 3-CPU AI symphony &amp; music, neural program synthesis, and self-modifying code natively on Intel 80386, SNES SuperFX, and Sega Dreamcast VMU hardware.">
   <meta name="twitter:image" content="https://dcower.com/anachronisms/snes/gaussian-splats/rom/out/vfx_grid_bsnes.png">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161614'/%3E%3Crect x='9' y='9' width='14' height='14' rx='1' fill='none' stroke='%23e5a952' stroke-width='2'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e5a952'/%3E%3Cpath d='M12 5v4M20 5v4M12 23v4M20 23v4M5 12h4M5 20h4M23 12h4M23 20h4' stroke='%23b9b5ab' stroke-width='1.8' stroke-linecap='square'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
@@ -30,15 +30,12 @@
     })();
   </script>
   <link rel="stylesheet" href="./styles.css">
+  <script src="/brand/brand.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <div class="brand-wrap">
-        <a class="site-brand" href="https://dcower.com/">Dillon Cower</a>
-        <span class="brand-crumb" aria-hidden="true">/</span>
-        <a class="brand-sub" href="./">Anachronisms</a>
-      </div>
+      <dc-brand href="/" sub="Anachronisms" sub-href="./"><a class="site-brand" href="/">Dillon Cower</a></dc-brand>
       <nav class="site-nav" aria-label="Primary">
         <a class="nav-home-hide" href="https://dcower.com/">Home</a>
         <a class="nav-home-hide" href="https://dcower.com/projects/">Projects</a>
