@@ -48,56 +48,87 @@
     }
   });
 
-  // 2. Category filter buttons
-  var filterBtns = Array.prototype.slice.call(document.querySelectorAll('.filter-btn[data-filter]'));
-  var cards = Array.prototype.slice.call(document.querySelectorAll('.exhibit-card[data-category]'));
-  var countEl = document.getElementById('exhibit-count');
-  var totalCount = cards.length;
+  // Preserve the editorial Still / Live selectors, with automatic playback
+  // only for visible GIFs. The 386 VGA comparison stays manually selectable.
+  const hardware = document.getElementById('hardware');
+  const topic = document.getElementById('topic');
+  const motion = document.getElementById('motion');
+  const dialog = document.getElementById('overview');
+  const video = dialog.querySelector('video');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const cards = [...document.querySelectorAll('.exhibit-card')];
+  const visible = new Set();
+  const choices = new Map();
+  let autoplay = !reduced.matches && !navigator.connection?.saveData;
 
-  function applyFilter(category) {
-    var visible = 0;
-    cards.forEach(function (card) {
-      var match = category === 'all' || card.getAttribute('data-category') === category;
-      card.hidden = !match;
-      if (match) visible += 1;
+  function preview(card) {
+    const img = card.querySelector('.display-media');
+    const buttons = card.querySelectorAll('[data-media-src]');
+    const automatic = autoplay && buttons[1].dataset.mediaSrc.endsWith('.gif');
+    const requested = choices.get(card) ?? (automatic ? 1 : 0);
+    const playing = !card.hidden && !document.hidden && !dialog.open && visible.has(card);
+    const index = playing ? requested : 0;
+    const chosen = buttons[index];
+    if (img.getAttribute('src') !== chosen.dataset.mediaSrc) {
+      img.src = chosen.dataset.mediaSrc;
+      img.alt = chosen.dataset.mediaAlt;
+    }
+    buttons.forEach((btn, i) => {
+      btn.classList.toggle('is-active', i === index);
+      btn.setAttribute('aria-pressed', String(i === index));
     });
-
-    filterBtns.forEach(function (btn) {
-      var active = btn.getAttribute('data-filter') === category;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-
-    
   }
-
-  filterBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      applyFilter(btn.getAttribute('data-filter') || 'all');
+  function refresh() {
+    motion.textContent = autoplay ? 'Pause previews' : 'Play previews';
+    cards.forEach(preview);
+  }
+  cards.forEach(card => {
+    card.querySelectorAll('[data-media-src]').forEach((button, i) => {
+      button.addEventListener('click', () => { choices.set(card, i); preview(card); });
     });
   });
-
-  // 4. Per-card Still / Live capture toggles
-  var toggles = Array.prototype.slice.call(document.querySelectorAll('.media-toggle'));
-  toggles.forEach(function (group) {
-    var card = group.closest('.exhibit-card');
-    if (!card) return;
-    var img = card.querySelector('.display-media');
-    if (!img) return;
-    var buttons = Array.prototype.slice.call(group.querySelectorAll('.toggle-btn[data-media-src]'));
-
-    buttons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var nextSrc = btn.getAttribute('data-media-src');
-        var nextAlt = btn.getAttribute('data-media-alt');
-        if (nextSrc) img.src = nextSrc;
-        if (nextAlt) img.alt = nextAlt;
-        buttons.forEach(function (b) {
-          var isAct = b === btn;
-          b.classList.toggle('is-active', isAct);
-          b.setAttribute('aria-pressed', isAct ? 'true' : 'false');
-        });
-      });
-    });
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
+      preview(entry.target);
+    }));
+    cards.forEach(card => observer.observe(card));
+  } else {
+    autoplay = false;
+    cards.forEach(card => visible.add(card));
+  }
+  function setMotion(on) {
+    autoplay = on;
+    for (const card of choices.keys()) {
+      if (card.querySelector('[data-media-src$=".gif"]')) choices.delete(card);
+    }
+    refresh();
+  }
+  motion.addEventListener('click', () => setMotion(!autoplay));
+  reduced.addEventListener?.('change', change => setMotion(!change.matches));
+  document.addEventListener('visibilitychange', refresh);
+  function filter() {
+    for (const card of cards) {
+      card.hidden = (hardware.value !== 'all' && card.dataset.platform !== hardware.value) ||
+        (topic.value !== 'all' && !card.dataset.category.split(' ').includes(topic.value));
+    }
+    document.getElementById('empty').hidden = cards.some(card => !card.hidden);
+    refresh();
+  }
+  hardware.addEventListener('change', filter);
+  topic.addEventListener('change', filter);
+  document.getElementById('reset').addEventListener('click', () => {
+    hardware.value = topic.value = 'all'; filter(); hardware.focus();
   });
+  filter();
+
+  document.getElementById('watch').addEventListener('click', event => {
+    if (!dialog.showModal) return;
+    event.preventDefault();
+    dialog.showModal(); refresh();
+    video.play().catch(() => { /* Playback is still available through native controls. */ });
+  });
+  dialog.addEventListener('close', () => { video.pause(); refresh(); });
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 })();

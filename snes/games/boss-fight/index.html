@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3DGS Game Demo: Boss Fight · SNES SuperFX</title>
+  <meta name="description" content="Fly around a jellyfish made of 576 Gaussian splats. Shots knock splats loose as you dodge plasma and line up the next hit.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('theme') || localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="canonical" href="https://dcower.com/anachronisms/snes/games/boss-fight/">
+  <link rel="stylesheet" href="../../gaussian-splats/web/styles.css">
+  <link rel="stylesheet" href="../rom.css">
+  <link rel="stylesheet" href="../../../shared/editorial.css">
+  <script type="module" src="../rom.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../../../#exhibits"><span class="brand-mark">FX</span> All exhibits</a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#preview">Gameplay</a><a href="#controls">Controls</a>
+        <a href="../../gaussian-splats/">3DGS walkthrough</a>
+      </nav>
+      <div class="nav-ext">
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="hero">
+    <div class="container">
+    <div class="hero-stage">
+      <div class="hero-intro">
+        <div class="eyebrow">SNES SuperFX · 3D Gaussian Splatting</div>
+        <h1>Boss Fight</h1>
+        <p class="hero-sub">Fly around a jellyfish made of 576 Gaussian splats. Shots knock splats loose as you dodge plasma and line up the next hit.</p>
+        <div class="rom-actions">
+          <a class="btn-primary" href="./out/aether_fx_mode3.sfc" download="aether_fx_mode3.sfc">Download ROM ↓</a>
+          <a class="pill-link" href="./src_mode3/gsu_boss.asm">SuperFX source ↗</a>
+        </div>
+        <p class="rom-note">Open the 256 KB .sfc file in a SuperFX-compatible emulator such as bsnes.</p>
+      </div>
+      <figure class="handheld" id="preview">
+        <figcaption class="capture-bar">Gameplay GIF · bsnes capture
+          <button type="button" id="motion" hidden>Pause GIF</button>
+        </figcaption>
+        <div class="console-unit">
+          <div class="viewport-bezel">
+            <div class="viewport-frame">
+              <img id="capture" width="512" height="448" src="./out/aether_fx_mode3_bsnes.gif" alt="A starfighter fires at a rotating jellyfish above a scrolling purple grid.">
+              <canvas id="still" width="512" height="448" role="img" aria-label="A starfighter fires at a rotating jellyfish above a scrolling purple grid." hidden></canvas>
+            </div>
+          </div>
+        </div>
+      </figure>
+      <section class="rom-info" id="controls">
+        <h2>SNES controls</h2>
+        <dl>
+            <dt>D-pad</dt><dd>Fly the ship</dd>
+            <dt>B</dt><dd>Fire lasers</dd>
+            <dt>Y</dt><dd>Launch a plasma bomb</dd>
+            <dt>A</dt><dd>Deflect with a barrel roll</dd>
+            <dt>L / R</dt><dd>Orbit the boss</dd>
+            <dt>X</dt><dd>Switch between splats and points</dd>
+            <dt>Select</dt><dd>Toggle translucency</dd>
+            <dt>Start</dt><dd>Reset</dd>
+        </dl>
+      </section>
+    </div>
+    <nav class="rom-nav" aria-label="Related exhibits">
+      <a href="../../gaussian-splats/">How Gaussian splatting works on SNES →</a>
+      <a href="../specimen-tube/">Game demo: Specimen Tube →</a>
+    </nav>
+    </div>
+  </main>
+</body>
+</html>

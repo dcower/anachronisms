@@ -1,0 +1,20 @@
+--- persian386.c
++++ persian386_steps.c
+@@ -1060,7 +1060,17 @@
+ #endif
+ 
+     for (s = 0; s < m.rf_steps; s++) {
++        if (s == 0) {
++            char fp[256]; snprintf(fp, sizeof(fp), "../steps/step_%02u.bmp", 0u);
++            if (m.in_ch == 12) { v3_pixel_shuffle_2x(wk.x, out_rgb, 3, 32, 32); save_bmp(fp, out_rgb, 64, V3_Q11_ONE); }
++            else save_bmp(fp, wk.x, 32, V3_Q11_ONE);
++        }
+         v3_rf_step(&m, &wk, s, cls_id);
++        {
++            char fp[256]; snprintf(fp, sizeof(fp), "../steps/step_%02u.bmp", s + 1u);
++            if (m.in_ch == 12) { v3_pixel_shuffle_2x(wk.x_tmp, out_rgb, 3, 32, 32); save_bmp(fp, out_rgb, 64, V3_Q11_ONE); }
++            else save_bmp(fp, wk.x, 32, V3_Q11_ONE);
++        }
+ #if DOS_VGA
+         if (m.in_ch == 12) {
+             v3_pixel_shuffle_2x(wk.x_tmp, out_rgb, 3, 32, 32);

@@ -7,3 +7,39 @@ __pycache__/
 *.ckpt
 .DS_Store
 node_modules/
+
+# Private migration archive, research data and video production files
+/_local/
+
+# Keep source, not production media, reports, raw training data or emulator libraries.
+/video/**
+!/video/**/
+!/video/**/*.py
+!/video/**/*.sh
+!/video/README.md
+/video/critique/
+/experiments/*/assets/
+/experiments/*/out/
+/snes/games/*/out/*
+!/snes/games/boss-fight/out/aether_fx_mode3.sfc
+!/snes/games/boss-fight/out/aether_fx_mode3_bsnes.gif
+!/snes/games/specimen-tube/out/specimen_tube.sfc
+!/snes/games/specimen-tube/out/specimen_tube_bsnes.gif
+*.dylib
+*.sfc.tmp
+
+# Keep the renderer extension, not the duplicated 386 engine or the executable.
+!/video/clips/persian386/export-steps.patch
+
+# Private training corpora, raw meshes, local compiler products and test weights.
+**/ml/out/corpus*.json*
+**/ml/out/corpus*.npz
+**/ml/out/reddit_corpus*_raw.json
+**/ml/out/cache/
+/snes/code-gen/game-mixer/ml/out/synthetic_*
+/snes/image-gen/turbo/ml/out/synthetic_*
+**/ml/out/synth_v4_*
+**/ml/out/preview_stage*.png
+/snes/gaussian-splats/ml/assets_3d/**/*.glb
+/snes/gaussian-splats/rom/tools/snes_runner
+/snes/music-gen/v2/rom/tools/snes_audio_runner

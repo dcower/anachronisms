@@ -752,3 +752,18 @@ button:focus-visible {
   color: var(--text-muted);
   margin-left: 0.35em;
 }
+
+/* Gallery controls use the same typography and tokens as the site navigation. */
+#exhibits { scroll-margin-top: 4rem; }
+select.filter-btn { appearance: auto; background: var(--bg); color: var(--text-secondary); }
+#empty { text-align: center; color: var(--text-secondary); }
+.card-actions .cat-badge { font-size: .75rem; color: var(--text-secondary); }
+.card-actions .cat-badge:hover { color: var(--accent); }
+#overview { padding: 0; width: min(92vw, 80dvh, 850px); max-width: 94vw; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+#overview::backdrop { background: rgb(0 0 0 / 78%); }
+#overview form { display: flex; justify-content: flex-end; padding: .4rem; }
+#overview video { display: block; width: 100%; height: calc(min(92vw, 80dvh, 850px) + 60px); max-height: calc(95dvh - 56px); object-fit: contain; object-position: top center; background: black; color-scheme: dark; }
+body:has(#overview[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .display-stage:hover .display-media { transform: none; }
+}

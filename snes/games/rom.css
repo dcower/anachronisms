@@ -1,0 +1,21 @@
+.hero-stage { grid-template-columns:minmax(300px,1fr) minmax(0,560px) }
+.rom-actions, .capture-bar, .rom-nav { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.rom-actions { margin-top:8px }
+.rom-actions .pill-link { min-height:44px }
+.rom-note { margin:0; font-size:.86rem; color:var(--text-muted) }
+.capture-bar { justify-content:space-between; padding:0 4px; font: .76rem var(--font-mono); color:var(--text-muted) }
+.capture-bar button { font:inherit; color:var(--text); padding:6px 10px; border:1px solid var(--border-strong); border-radius:6px; background:var(--bg-inset) }
+.handheld { margin:0; align-self:start }
+.viewport-frame, .viewport-frame:active { cursor:default; touch-action:auto }
+.viewport-frame img, .viewport-frame canvas { width:100%; height:100%; display:block; image-rendering:pixelated }
+.viewport-frame [hidden] {display:none}
+.rom-info { grid-area:meta; min-width:0 }
+.rom-info h2 { font-size:1rem; margin:0 0 10px }
+.rom-info dl { margin:0; display:grid; grid-template-columns:max-content 1fr; align-items:baseline; gap:8px 18px; font-size:.9rem }
+.rom-info dt { font:600 .81rem var(--font-mono); color:var(--gold) }
+.rom-info dd { margin:0; color:var(--text-muted) }
+.rom-nav { margin-top:32px; padding:20px 0; border-top:1px solid var(--border); justify-content:space-between; font-size:.92rem; color:var(--gold) }
+.rom-nav a:hover {text-decoration:underline}
+a:focus-visible, button:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+@media(max-width:960px){.hero-stage {grid-template-columns:minmax(0,1fr)} .handheld {margin:0 auto}}
+@media(max-width:520px){.rom-actions {gap:8px} .rom-actions a {padding:9px 11px} .capture-bar {font-size:.7rem} .brand {font-size:.88rem}}
