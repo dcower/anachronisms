@@ -1577,13 +1577,13 @@ WramBuildOam:
     inc !NMI_T3 : lda !NMI_T3 : cmp.w #4 : bcs + : jmp .od_lp : +
 .no_odom:
 
-    ; ---- 4. 16x16 One-Shot Non-Wrapping Sine-Wave Greets Scroller (v12: clears cleanly, ZERO 2nd wrap!) ----
+    ; ---- 4. 16x16 One-Shot Non-Wrapping Sine-Wave Greets Scroller (v12.10: 140-char chronological greets @ 5 px/VBl!) ----
     lda !SCROLL_EN : bne + : jmp .no_scr : +
-    lda.w !SCROLL_STATE+0 : clc : adc.w #4 : sta.w !SCROLL_STATE+0
+    lda.w !SCROLL_STATE+0 : clc : adc.w #5 : sta.w !SCROLL_STATE+0
     cmp.w #16 : bcc .sc_no_adv
     sec : sbc.w #16 : sta.w !SCROLL_STATE+0
     lda.w !SCROLL_STATE+2 : inc a : sta.w !SCROLL_STATE+2
-    cmp.w #120 : bcc .sc_no_adv
+    cmp.w #140 : bcc .sc_no_adv
     stz !SCROLL_EN : jmp .no_scr
 .sc_no_adv:
     stz !NMI_T3
@@ -1597,7 +1597,7 @@ WramBuildOam:
     cmp #$8000 : ror a : cmp #$8000 : ror a : cmp #$8000 : ror a : cmp #$8000 : ror a
     clc : adc.w #184 : sta !NMI_T1
     lda.w !SCROLL_STATE+2 : clc : adc !NMI_T3
-    cmp.w #120 : bcs .sc_nxt         ; Non-wrapping: emit blank space after final "KEYGEN MUSICIANS *"!
+    cmp.w #140 : bcs .sc_nxt         ; Non-wrapping: emit blank space after final "KEYGEN MUSICIANS *"!
     tax : lda.w !SCROLL_TEXT,x : and #$00FF
     cmp.w #36 : beq .sc_nxt
     pha : lsr a : lsr a : lsr a : asl a : asl a : asl a : asl a : asl a : sta !NMI_T2

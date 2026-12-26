@@ -775,11 +775,11 @@ InitWramTables:
     sep #$20 : lda #!A_SCR_GRAD_BANK : sta !TMP0
     rep #$30 : lda.w #448 : ldx.w #!A_SCR_GRAD_OFF : ldy.w #!SCR_GRAD_WRAM : jsr CopyRomToWram
 
-    ; Copy pre-mapped greets scroller glyph IDs (120 B) & all 13 v4 centered caption strings (312 B) into WRAM!
+    ; Copy pre-mapped greets scroller glyph IDs (140 B) & all 13 v4 centered caption strings (312 B) into WRAM!
     ldx #$0000
 .cp_scrt:
     lda.l ScrollerGlyphsData,x : sta.l $7E0000+!SCROLL_TEXT,x
-    inx : inx : cpx.w #120 : bne .cp_scrt
+    inx : inx : cpx.w #140 : bne .cp_scrt
     ldx #$0000
 .cp_caps:
     lda.l CaptionTilesData,x : sta.l $7E0000+!CAP_STR_BUF,x

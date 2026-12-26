@@ -29,8 +29,8 @@ FINAL_SFC = DEMO_DIR / "out" / "wrong_decade.sfc"
 SYM_PATH = ROM_DIR / "out" / "wrong_decade.sym"
 
 GREETS_TEXT = (
-    "GREETINGS TO NEWELL 75 * BAYER 73 * KUTARAGI 90 * CAMERON 2029 * "
-    "ARGONAUT 93 * KERBL 23 * FENG 24 * KEYGEN MUSICIANS *  "
+    "GREETS TO BAYER 73 * NEWELL 75 * KUTARAGI 90 * ARGONAUT 93 * "
+    "TURK 94 * LEVOY 94 * KERBL 23 * FENG 24 * CONNOR 2029 * KEYGEN MUSICIANS *     "
 )
 # Locked v4 Year/Tech Labels (#730) — 13 centered 24-char strings (312 B -> WRAM !CAP_STR_BUF)!
 CAPTIONS = [
@@ -139,7 +139,7 @@ def main() -> None:
         v = cm8.get(ch, 0)
         return int(v["tile"]) if isinstance(v, dict) else int(v)
 
-    s_txt = GREETS_TEXT.ljust(120)[:120]
+    s_txt = GREETS_TEXT.ljust(140)[:140]
     (RESOLVED / "scroller_glyphs.bin").write_bytes(bytes([get_glyph16(ch) for ch in s_txt]))
     cap_bytes = bytearray()
     for cap in CAPTIONS:
