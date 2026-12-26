@@ -1,0 +1,101 @@
+[
+  {
+    "cand_idx": 0,
+    "seeds": [
+      "0x9E4E",
+      "0x9B42",
+      "0x419D"
+    ],
+    "chords": {
+      "1975": "Am-F-C-G",
+      "1994": "F-C-C-Am",
+      "2029": "Dm-Am-Em-Em"
+    },
+    "score": 1.0138,
+    "metrics": {
+      "sb": 1.046,
+      "sc": 1.053,
+      "w4_sc": 0.96,
+      "lsd_sc": 1.0,
+      "out_sc": 0.92,
+      "lsd_uniq": 7,
+      "lsd_max_same": 2,
+      "out_uniq": 6,
+      "out_max_same": 3,
+      "out_cad": 1.0
+    },
+    "win_steps": [
+      54,
+      29,
+      60,
+      55,
+      66
+    ]
+  },
+  {
+    "cand_idx": 1,
+    "seeds": [
+      "0x9E4E",
+      "0x6B6F",
+      "0x8836"
+    ],
+    "chords": {
+      "1975": "Am-F-C-G",
+      "1994": "F-C-C-G",
+      "2029": "Am-C-Dm-Dm"
+    },
+    "score": 0.9957,
+    "metrics": {
+      "sb": 1.044,
+      "sc": 1.095,
+      "w4_sc": 0.885,
+      "lsd_sc": 0.92,
+      "out_sc": 0.85,
+      "lsd_uniq": 8,
+      "lsd_max_same": 3,
+      "out_uniq": 4,
+      "out_max_same": 2,
+      "out_cad": 1.0
+    },
+    "win_steps": [
+      54,
+      29,
+      60,
+      55,
+      66
+    ]
+  },
+  {
+    "cand_idx": 2,
+    "seeds": [
+      "0x9E4E",
+      "0x656E",
+      "0x81CB"
+    ],
+    "chords": {
+      "1975": "Am-F-C-G",
+      "1994": "F-F-C-G",
+      "2029": "Em-E-C-Asus4"
+    },
+    "score": 0.9824,
+    "metrics": {
+      "sb": 1.042,
+      "sc": 1.052,
+      "w4_sc": 0.885,
+      "lsd_sc": 0.9,
+      "out_sc": 0.87,
+      "lsd_uniq": 7,
+      "lsd_max_same": 2,
+      "out_uniq": 6,
+      "out_max_same": 3,
+      "out_cad": 1.0
+    },
+    "win_steps": [
+      54,
+      29,
+      60,
+      55,
+      66
+    ]
+  }
+]

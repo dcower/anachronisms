@@ -1,0 +1,22 @@
+{
+  "format": "CHIP_v1",
+  "best_epoch": 45,
+  "weights_bytes": 17202,
+  "vocab_bytes": 1024,
+  "macs_per_prefix": 24576,
+  "macs_per_sample_avg": 25600,
+  "est_frames_per_prefix_bsnes": 1.228,
+  "est_frames_per_sample_bsnes": 1.279,
+  "int8_eval_32seeds": {
+    "mean_hook_score": 0.8281,
+    "max_hook_score": 0.9505,
+    "mean_rhythm_id_13": 0.4964,
+    "mean_in_key_pct": 1.0,
+    "mean_chord_lock": 0.6824,
+    "mean_bass_bounce": 0.9922,
+    "mean_drum_drive": 0.8964,
+    "unique_lead_ratio": 1.0,
+    "mean_emitted": 159.1,
+    "mean_steps": 185.1
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "winner": "exp3_v3_elite_qat_finetune",
+  "best_default_temp": 0.64,
+  "runs": [
+    {
+      "name": "exp0_v2_baseline",
+      "val_nll": 1.6837,
+      "eval_96seeds": {
+        "mean_v3_score": 0.7278,
+        "max_v3_score": 0.9193,
+        "mean_beat1_a": 0.8594,
+        "mean_density_a": 5.52,
+        "mean_rhythm_id_13": 0.5062,
+        "mean_chord_lock_a": 0.7098,
+        "mean_chord_drive": 0.6299,
+        "mean_melodic_flow": 0.7534,
+        "mean_outro_score": 0.7788,
+        "mean_in_key_pct": 1.0,
+        "unique_lead_ratio": 1.0,
+        "mean_emitted": 176.0,
+        "mean_steps": 204.0
+      }
+    },
+    {
+      "name": "exp1_v3_curated_base",
+      "best_epoch": 18,
+      "val_nll": 1.6377,
+      "train_sec": 213.8,
+      "eval_96seeds": {
+        "mean_v3_score": 0.8302,
+        "max_v3_score": 0.9334,
+        "mean_beat1_a": 0.9896,
+        "mean_density_a": 6.47,
+        "mean_rhythm_id_13": 0.6698,
+        "mean_chord_lock_a": 0.8432,
+        "mean_chord_drive": 0.6931,
+        "mean_melodic_flow": 0.6793,
+        "mean_outro_score": 0.8623,
+        "mean_in_key_pct": 1.0,
+        "unique_lead_ratio": 1.0,
+        "mean_emitted": 183.9,
+        "mean_steps": 211.9
+      }
+    },
+    {
+      "name": "exp2_v3_motif_cadence_weighted",
+      "best_epoch": 66,
+      "val_nll": 1.6677,
+      "train_sec": 252.4,
+      "eval_96seeds": {
+        "mean_v3_score": 0.8171,
+        "max_v3_score": 0.9332,
+        "mean_beat1_a": 0.9661,
+        "mean_density_a": 6.34,
+        "mean_rhythm_id_13": 0.7242,
+        "mean_chord_lock_a": 0.805,
+        "mean_chord_drive": 0.7229,
+        "mean_melodic_flow": 0.6017,
+        "mean_outro_score": 0.8175,
+        "mean_in_key_pct": 1.0,
+        "unique_lead_ratio": 1.0,
+        "mean_emitted": 180.0,
+        "mean_steps": 208.0
+      }
+    },
+    {
+      "name": "exp3_v3_elite_qat_finetune",
+      "best_epoch": 18,
+      "val_nll": 1.6552,
+      "train_sec": 108.8,
+      "eval_96seeds": {
+        "mean_v3_score": 0.8474,
+        "max_v3_score": 0.9344,
+        "mean_beat1_a": 0.9948,
+        "mean_density_a": 6.37,
+        "mean_rhythm_id_13": 0.7577,
+        "mean_chord_lock_a": 0.8147,
+        "mean_chord_drive": 0.7356,
+        "mean_melodic_flow": 0.695,
+        "mean_outro_score": 0.8611,
+        "mean_in_key_pct": 1.0,
+        "unique_lead_ratio": 1.0,
+        "mean_emitted": 181.5,
+        "mean_steps": 209.5
+      }
+    },
+    {
+      "name": "exp4_temp_calibration",
+      "best_default_temp": 0.64,
+      "temp_sweep": {
+        "T=0.56": {
+          "mean_v3_score": 0.8485,
+          "max_v3_score": 0.9369,
+          "mean_beat1_a": 0.9948,
+          "mean_density_a": 6.54,
+          "mean_rhythm_id_13": 0.7683,
+          "mean_chord_lock_a": 0.8842,
+          "mean_chord_drive": 0.7347,
+          "mean_melodic_flow": 0.6256,
+          "mean_outro_score": 0.8632,
+          "mean_in_key_pct": 1.0,
+          "unique_lead_ratio": 1.0,
+          "mean_emitted": 182.4,
+          "mean_steps": 210.4
+        },
+        "T=0.64": {
+          "mean_v3_score": 0.8528,
+          "max_v3_score": 0.9265,
+          "mean_beat1_a": 1.0,
+          "mean_density_a": 6.48,
+          "mean_rhythm_id_13": 0.7726,
+          "mean_chord_lock_a": 0.8385,
+          "mean_chord_drive": 0.7383,
+          "mean_melodic_flow": 0.6774,
+          "mean_outro_score": 0.8597,
+          "mean_in_key_pct": 1.0,
+          "unique_lead_ratio": 1.0,
+          "mean_emitted": 182.4,
+          "mean_steps": 210.4
+        },
+        "T=0.72": {
+          "mean_v3_score": 0.8474,
+          "max_v3_score": 0.9344,
+          "mean_beat1_a": 0.9948,
+          "mean_density_a": 6.37,
+          "mean_rhythm_id_13": 0.7577,
+          "mean_chord_lock_a": 0.8147,
+          "mean_chord_drive": 0.7356,
+          "mean_melodic_flow": 0.695,
+          "mean_outro_score": 0.8611,
+          "mean_in_key_pct": 1.0,
+          "unique_lead_ratio": 1.0,
+          "mean_emitted": 181.5,
+          "mean_steps": 209.5
+        },
+        "T=0.80": {
+          "mean_v3_score": 0.838,
+          "max_v3_score": 0.9306,
+          "mean_beat1_a": 1.0,
+          "mean_density_a": 6.33,
+          "mean_rhythm_id_13": 0.6923,
+          "mean_chord_lock_a": 0.8111,
+          "mean_chord_drive": 0.7377,
+          "mean_melodic_flow": 0.687,
+          "mean_outro_score": 0.8599,
+          "mean_in_key_pct": 1.0,
+          "unique_lead_ratio": 1.0,
+          "mean_emitted": 180.7,
+          "mean_steps": 208.7
+        }
+      }
+    }
+  ]
+}

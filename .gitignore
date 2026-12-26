@@ -25,6 +25,14 @@ node_modules/
 !/snes/games/boss-fight/out/aether_fx_mode3_bsnes.gif
 !/snes/games/specimen-tube/out/specimen_tube.sfc
 !/snes/games/specimen-tube/out/specimen_tube_bsnes.gif
+/snes/demos/wrong-decade/ml/out/golden_vectors.json
+/snes/demos/wrong-decade/ml/out/v7_golden_vectors.json
+/snes/demos/wrong-decade/ml/out/corpus_manifest.json
+/snes/demos/wrong-decade/rom/out/wrong_decade.sym
+/snes/demos/wrong-decade/rom/out/stubs/
+/snes/demos/wrong-decade/rom/out/resolved/
+/snes/demos/wrong-decade/spc/out/spc_test_harness.sfc
+/snes/demos/wrong-decade/spc/out/spc_driver.sym
 *.dylib
 *.sfc.tmp
 

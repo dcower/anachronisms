@@ -1,0 +1,132 @@
+{
+ "teapot_1024": {
+  "spout_tip": [
+   15461,
+   4332,
+   33
+  ],
+  "spout_tip_float": [
+   0.9437,
+   0.2644,
+   0.002
+  ],
+  "bound_radius": 0.98
+ },
+ "bunny_768": {
+  "ear_tip_L": [
+   56,
+   10365,
+   2628
+  ],
+  "ear_tip_R": [
+   7093,
+   9577,
+   7386
+  ],
+  "bound_radius": 0.86,
+  "iconic_front_yaw": 32,
+  "iconic_profile_yaw": 0
+ },
+ "digits_1024": {
+  "front_yaw": 0,
+  "back_yaw": 128,
+  "front": "1993",
+  "back": "2026",
+  "cull": "draw iff sz < +1024 (see ABI 1.2)",
+  "even_records": "front",
+  "odd_records": "back"
+ },
+ "family_924": {
+  "centers": {
+   "teapot": [
+    -220,
+    -491,
+    -11807
+   ],
+   "bunny": [
+    -10971,
+    276,
+    5466
+   ],
+   "dragon": [
+    10474,
+    -109,
+    5807
+   ]
+  },
+  "facing_yaw": {
+   "teapot": 255,
+   "bunny": 173,
+   "dragon": 85
+  },
+  "color_ranges": {
+   "teapot": [
+    32,
+    81
+   ],
+   "bunny": [
+    82,
+    131
+   ],
+   "dragon": [
+    132,
+    181
+   ]
+  },
+  "counts": {
+   "teapot": 300,
+   "bunny": 300,
+   "dragon": 324
+  }
+ },
+ "endo_1024": {
+  "endo_eye_l": [
+   -3601,
+   1059,
+   -7955
+  ],
+  "endo_eye_r": [
+   3601,
+   1059,
+   -7955
+  ],
+  "eye_cgram_range": [
+   184,
+   191
+  ],
+  "bound_radius": 0.88,
+  "source": "Thingiverse #4937072 (CC-BY 4.0) via archive.org"
+ },
+ "endo_eye_l": [
+  -3601,
+  1059,
+  -7955
+ ],
+ "endo_eye_r": [
+  3601,
+  1059,
+  -7955
+ ],
+ "ohshit_768": {
+  "splats": 768,
+  "splats_per_letter": 128,
+  "recommended_prefix": 576,
+  "slam_cam_dist": 17800,
+  "expand_cam_dist": 11200,
+  "matched_target": "endo_768.bin",
+  "matched_blocks": [
+   [
+    0,
+    304
+   ],
+   [
+    304,
+    576
+   ],
+   [
+    576,
+    768
+   ]
+  ]
+ }
+}
