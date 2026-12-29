@@ -278,9 +278,19 @@ function updateStatsUI() {
 // Background Playback Keepalive (Silent WAV + Media Session + Worker Timer)
 // =============================================================================
 
-function createSilentWavUrl(durationSec = 2) {
-  const sr = 8000;
-  const numSamples = sr * durationSec;
+function setIosPlaybackSession() {
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+      navigator.audioSession.type = "playback";
+    }
+  } catch (_) {
+    // Not supported on older iOS / non-WebKit browsers
+  }
+}
+
+function createSilentWavDataUri(durationSec = 0.5) {
+  const sr = 44100;
+  const numSamples = Math.floor(sr * durationSec);
   const dataBytes = numSamples * 2;
   const ab = new ArrayBuffer(44 + dataBytes);
   const view = new DataView(ab);
@@ -300,19 +310,36 @@ function createSilentWavUrl(durationSec = 2) {
   view.setUint16(34, 16, true);
   writeStr(36, "data");
   view.setUint32(40, dataBytes, true);
-  const blob = new Blob([ab], { type: "audio/wav" });
-  return URL.createObjectURL(blob);
+  // Subtle +/-1 LSB pulse every 512 samples (-90 dB, inaudible) so CoreAudio
+  // treats the stream as real media instead of dropping pure digital zero.
+  for (let i = 0; i < numSamples; i += 512) {
+    view.setInt16(44 + i * 2, (i & 512) ? -1 : 1, true);
+  }
+  const bytes = new Uint8Array(ab);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return `data:audio/wav;base64,${btoa(binary)}`;
 }
 
 function ensureKeepaliveAudio() {
   if (state.keepaliveAudio) return state.keepaliveAudio;
   try {
-    state.keepaliveUrl = createSilentWavUrl(2);
-    const audio = new Audio(state.keepaliveUrl);
+    state.keepaliveUrl = createSilentWavDataUri(0.5);
+    const audio = document.createElement("audio");
+    audio.src = state.keepaliveUrl;
     audio.loop = true;
     audio.playsInline = true;
     audio.setAttribute("playsinline", "");
+    audio.setAttribute("webkit-playsinline", "");
+    audio.preload = "auto";
+    audio.muted = false;
     audio.volume = 0.01;
+    audio.style.display = "none";
+    document.body.appendChild(audio);
+    audio.load();
     state.keepaliveAudio = audio;
     return audio;
   } catch (_) {
@@ -361,6 +388,12 @@ function startSchedulerLoop() {
       const url = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
       const worker = new Worker(url);
       worker.onmessage = () => scheduleTick();
+      worker.onerror = () => {
+        stopSchedulerLoop();
+        if (state.playing) {
+          state.schedTimer = window.setInterval(scheduleTick, SCHED_INTERVAL_MS);
+        }
+      };
       state.schedWorker = worker;
       state.schedWorkerUrl = url;
       return;
@@ -472,6 +505,15 @@ function scheduleTick() {
 
 function startPlayback() {
   if (!state.ready || state.playing) return;
+
+  // Set iOS playback audio session (ignores hardware silent switch on iOS 17+)
+  // and kick the preloaded keepalive <audio> synchronously inside the user gesture.
+  setIosPlaybackSession();
+  const keepalive = ensureKeepaliveAudio();
+  if (keepalive) {
+    keepalive.play().catch(() => {});
+  }
+
   const audioCtx = state.synth.ensureContext();
   if (!audioCtx) return;
 
@@ -483,18 +525,24 @@ function startPlayback() {
     };
   }
 
-  // Keep mobile Chrome / iOS media session alive in background or lock screen
-  const keepalive = ensureKeepaliveAudio();
-  if (keepalive) {
-    keepalive.play().catch(() => {});
-  }
-
   state.playing = true;
   state.nextRowTime = audioCtx.currentTime + 0.05;
   scheduleTick();
   startSchedulerLoop();
   updatePlayButton();
   updateMediaSession();
+
+  // If iOS WebKit finishes transitioning suspended -> running asynchronously,
+  // resync nextRowTime and immediately feed rows at the live clock.
+  if (audioCtx.state !== "running") {
+    audioCtx.resume().then(() => {
+      if (!state.playing) return;
+      if (state.nextRowTime < audioCtx.currentTime) {
+        state.nextRowTime = audioCtx.currentTime + 0.04;
+      }
+      scheduleTick();
+    }).catch(() => {});
+  }
 }
 
 function stopPlayback() {
@@ -1113,6 +1161,9 @@ function setEcho(modeId) {
 // =============================================================================
 
 async function boot() {
+  els.btnPlay.disabled = true;
+  setIosPlaybackSession();
+  ensureKeepaliveAudio();
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
   document.addEventListener("visibilitychange", () => {
@@ -1121,6 +1172,17 @@ async function boot() {
       if (!document.hidden) updateStatsUI();
     }
   });
+  const gestureRecover = () => {
+    if (!state.playing || !state.synth || !state.synth.ctx) return;
+    if (state.synth.ctx.state !== "running") {
+      setIosPlaybackSession();
+      const ka = ensureKeepaliveAudio();
+      if (ka && ka.paused) ka.play().catch(() => {});
+      resumeIfSuspended();
+    }
+  };
+  document.addEventListener("pointerdown", gestureRecover, { passive: true });
+  document.addEventListener("touchend", gestureRecover, { passive: true });
   buildArcStrip();
   populateKeys();
   wireControls();
@@ -1140,6 +1202,7 @@ async function boot() {
     populateSeeds(state.seeds);
     initSequence(state.seeds[0] || 0x9e4e, true);
     state.ready = true;
+    els.btnPlay.disabled = false;
     els.loadingOverlay.classList.add("is-hidden");
     state.rafId = window.requestAnimationFrame(rafLoop);
   } catch (err) {

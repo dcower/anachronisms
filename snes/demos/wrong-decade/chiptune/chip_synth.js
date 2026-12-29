@@ -397,8 +397,9 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
       }
     }
 
-    const relEnd = startTime + durSec;
-    const relStart = Math.max(startTime + atk + 0.002, relEnd - 0.006);
+    const safeDur = Math.max(0.012, durSec);
+    const relEnd = startTime + safeDur;
+    const relStart = Math.min(relEnd - 0.002, Math.max(startTime + atk + 0.001, relEnd - 0.006));
     const decayTarget = optsV.pluck ? Math.max(0.001, peak * 0.35) : peak * 0.85;
     gain.gain.setValueAtTime(decayTarget, relStart);
     gain.gain.exponentialRampToValueAtTime(0.0001, relEnd);
@@ -740,7 +741,7 @@ export class ChipSynth {
 
   ensureContext() {
     if (this.ctx) {
-      if (this.ctx.state === "suspended") {
+      if (this.ctx.state !== "running") {
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
@@ -751,6 +752,19 @@ export class ChipSynth {
 
     const ctx = new AudioCtx();
     this.ctx = ctx;
+
+    // Unlock iOS WebKit (Chrome/Safari) synchronously inside the user gesture
+    try {
+      ctx.resume().catch(() => {});
+      const unlockBuf = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+      const unlockSrc = ctx.createBufferSource();
+      unlockSrc.buffer = unlockBuf;
+      unlockSrc.connect(ctx.destination);
+      unlockSrc.start(0);
+    } catch (_) {
+      // Ignore if environment disallows unlock probe
+    }
+
     this.graph = buildAudioGraph(ctx, this.echoModeId, ctx.destination);
     this.buffers = createAudioBuffers(ctx, this.soundfont);
     this.noiseBuf = createNoiseBuffer(ctx, 1.4);
