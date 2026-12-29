@@ -251,9 +251,9 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">Graphics &amp; Effects</div>
-          <h2>Four Tricks Behind the Demo</h2>
+          <h2>How the Scenes Work</h2>
           <p class="section-desc">
-            The SNES has no floating-point unit, no Z-buffer, and no alpha blending in 256-color Mode&nbsp;3. Every smooth reflection, morph, and scanline effect is faked with integer math and PPU tricks.
+            The SNES has no floating-point unit, no Z-buffer, and no alpha blending in 256-color Mode&nbsp;3. Every smooth reflection, morph, and scanline effect is faked with integer math and PPU tricks (see the <a href="../../gaussian-splats/">interactive SNES 3DGS walkthrough</a> for a live step-by-step look at the fixed-point splat renderer).
           </p>
         </div>
 
@@ -314,9 +314,9 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">On-Chip ML</div>
-          <h2>Why a 17&nbsp;KB minGRU Fits Where Transformers Can't</h2>
+          <h2>17&nbsp;KB Neural Chiptune Composer</h2>
           <p class="section-desc">
-            The composer is a 2-layer recurrent network trained on 1,290 real <code>.xm</code> and <code>.mod</code> keygen tracks. It generates distinct motifs for each decade, blends their hidden states during the Act&nbsp;IV meltdown, and composes 100% of the finale live on hardware.
+            The soundtrack is written live by a 2-layer recurrent network trained on 1,290 real <code>.xm</code> and <code>.mod</code> keygen tracks. It generates distinct motifs for each decade, blends their hidden states during Act&nbsp;IV, and composes the finale live on hardware (see the <a href="../../music-gen/v2/">SNES neural music walkthrough</a> for an interactive look at the SuperFX + SPC700 tracker pipeline, or <a href="../../../vmu/smol-language-model/">r/VMU</a> for a similar ternary minGRU running in 512&nbsp;bytes of RAM).
           </p>
         </div>
 
