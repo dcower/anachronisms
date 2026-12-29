@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Infinite Chiptune Generator · WRONG DECADE MinGRU</title>
+  <meta name="description" content="An infinite, non-repeating chiptune generator running the 17.2 KB 1.58-bit ternary MinGRU model from WRONG DECADE directly in your browser using the real Sony S-DSP BRR chip soundfont." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151e' stroke='%23f2c14e' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23f2c14e'%3EFX%3C/text%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var s = null;
+      try { s = localStorage.getItem('theme') || localStorage.getItem('anach-theme'); } catch (e) {}
+      var t = (s === 'light' || s === 'dark')
+        ? s
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="../../../../shared/editorial.css" />
+  <script type="module">
+    import { initThemeToggle } from '../../../../shared/theme.js';
+    initThemeToggle();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="../">
+        <span class="brand-mark">FX</span>
+        <span>WRONG DECADE · Chiptune Gen</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigation">
+        <a href="#studio">Generator</a>
+        <a href="#under-the-hood">Under the hood</a>
+        <a href="../">Watch WRONG DECADE</a>
+      </nav>
+
+      <div class="nav-ext">
+        <a class="pill-link" href="../../../../#exhibits">All exhibits</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="hero" id="studio">
+    <div class="container">
+      <div class="hero-intro">
+        <div class="eyebrow">17.2 KB Ternary MinGRU · 10.7 KB Sony BRR Soundfont · Bit-Exact Integer Math</div>
+        <h1>Infinite Chiptune Generator</h1>
+        <p class="hero-sub">
+          Powered by the exact <strong>1.58-bit MinGRU</strong> trained on 1,290 keygen and cracktro modules for
+          <a href="../">WRONG DECADE</a>. Every note runs pure integer arithmetic with persistent 128-byte recurrent
+          memory, synthesized live through the cartridge's real <strong>18-instrument Sony S-DSP BRR chip soundfont</strong>
+          in Web Audio.
+        </p>
+      </div>
+
+      <div class="studio-grid">
+        <!-- Left: Transport, Macro Arc, HiDPI Tracker CRT, Seed Bar -->
+        <div>
+          <div class="transport-bar">
+            <button type="button" class="play-btn" id="btn-play" aria-pressed="false">
+              <span id="play-icon" aria-hidden="true">▶</span>
+              <span id="play-label">Play Infinite Chiptune</span>
+            </button>
+            <button type="button" class="action-btn" id="btn-new-seed" title="Generate with a new random 16-bit seed (R)">
+              ✦ New Seed
+            </button>
+            <button type="button" class="action-btn" id="btn-next-section" title="Skip to next musical phrase (N)">
+              Next Section →
+            </button>
+            <button type="button" class="action-btn accent" id="btn-export-wav" title="Render generated phrases to a downloadable 32 kHz stereo WAV">
+              ↓ Export WAV (<span id="export-count">8</span> bars)
+            </button>
+          </div>
+
+          <div class="arc-strip" id="arc-strip" aria-label="Infinite 8-phrase song arc"></div>
+
+          <div class="console-bezel">
+            <div class="viewport-wrap" id="viewport-wrap">
+              <canvas
+                id="tracker-canvas"
+                width="640"
+                height="340"
+                aria-label="Live 5-track chiptune piano roll, S-DSP oscilloscope, MinGRU hidden state heatmap, and 8-voice VU meters"
+              ></canvas>
+              <div class="loading-overlay" id="loading-overlay">Decoding 17.2 KB MinGRU &amp; 10.7 KB Sony BRR Soundfont…</div>
+            </div>
+            <div class="bezel-footer">
+              <div class="bezel-stats">
+                <span>Section: <strong id="stat-section">—</strong></span>
+                <span>Tokens: <strong id="stat-tokens">0</strong></span>
+                <span>Gen: <strong id="stat-gen-ms">—</strong></span>
+                <span>h-CRC: <strong id="stat-crc">0x0000</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="seed-bar">
+            <span class="seed-label">Curated Seed</span>
+            <select class="field-select" id="seed-select" aria-label="Select curated seed"></select>
+            <span class="panel-note" id="chord-progression-note"></span>
+          </div>
+        </div>
+
+        <!-- Right: Generator Controls + 5-Track Mixer -->
+        <div>
+          <section class="panel" aria-label="Generator and synthesizer controls">
+            <div class="panel-head">
+              <h2 class="panel-title">Generator &amp; Synth</h2>
+              <span class="panel-note">CHIP v1</span>
+            </div>
+
+            <div class="ctrl-block">
+              <div class="ctrl-top">
+                <span>Playback Mode</span>
+              </div>
+              <div class="seg-group" id="mode-group" role="group" aria-label="Playback mode">
+                <button type="button" class="seg-btn is-active" data-mode="infinite">Infinite Stream</button>
+                <button type="button" class="seg-btn" data-mode="song">WRONG DECADE (37.5 Bars)</button>
+              </div>
+            </div>
+
+            <div class="ctrl-block">
+              <div class="ctrl-top">
+                <span>Creativity (Temperature)</span>
+                <span class="ctrl-val" id="temp-val">Balanced · 0.72</span>
+              </div>
+              <div class="seg-group" id="temp-group" role="group" aria-label="Sampling temperature">
+                <button type="button" class="seg-btn" data-temp="0">Tight</button>
+                <button type="button" class="seg-btn is-active" data-temp="1">Balanced</button>
+                <button type="button" class="seg-btn" data-temp="2">Lively</button>
+                <button type="button" class="seg-btn" data-temp="3">Wild</button>
+              </div>
+            </div>
+
+            <div class="ctrl-block">
+              <div class="ctrl-top">
+                <span>Synth Patch Bank</span>
+                <span class="ctrl-val" id="bank-val">Auto (Arc)</span>
+              </div>
+              <div class="seg-group wrap-grid" id="bank-group" role="group" aria-label="Synth patch bank">
+                <button type="button" class="seg-btn is-active" data-bank="auto">Auto</button>
+                <button type="button" class="seg-btn" data-bank="pwm1975">1975 PWM</button>
+                <button type="button" class="seg-btn" data-bank="arcade1994">1994 Arc</button>
+                <button type="button" class="seg-btn" data-bank="saw2029">2029 Saw</button>
+                <button type="button" class="seg-btn" data-bank="lsd">LSD Acid</button>
+                <button type="button" class="seg-btn" data-bank="velvet">Velvet Tri</button>
+              </div>
+            </div>
+
+            <div class="ctrl-block">
+              <div class="ctrl-top">
+                <span>S-DSP Echo</span>
+                <span class="ctrl-val" id="echo-val">Slapback</span>
+              </div>
+              <div class="seg-group" id="echo-group" role="group" aria-label="S-DSP Echo mode">
+                <button type="button" class="seg-btn is-active" data-echo="slapback">Slapback</button>
+                <button type="button" class="seg-btn" data-echo="deep">Deep</button>
+                <button type="button" class="seg-btn" data-echo="dry">Dry</button>
+              </div>
+            </div>
+
+            <div class="ctrl-block two-col-ctrl">
+              <div>
+                <div class="ctrl-top">
+                  <label for="tempo-slider">Tempo</label>
+                  <span class="ctrl-val" id="tempo-val">150 BPM</span>
+                </div>
+                <div class="tempo-row">
+                  <input type="range" class="tempo-slider" id="tempo-slider" min="110" max="180" step="1" value="150" />
+                  <button type="button" class="mini-btn" id="btn-tempo-reset" title="Reset to 150 BPM">150</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="ctrl-top">
+                  <label for="key-select">Key</label>
+                  <span class="ctrl-val" id="key-val">Am (0)</span>
+                </div>
+                <select class="field-select full" id="key-select"></select>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-label="5-track mixer">
+            <div class="panel-head">
+              <h2 class="panel-title">5-Track Mixer</h2>
+              <span class="panel-note">8 S-DSP Voices</span>
+            </div>
+
+            <div class="mixer-list" id="mixer-list">
+              <div class="mixer-row">
+                <div class="track-meta">
+                  <span class="track-name"><span class="track-dot lead"></span>LEAD</span>
+                  <span class="track-sub">V0 · Melody</span>
+                </div>
+                <div class="vu-track"><div class="vu-fill lead" id="vu-lead"></div></div>
+                <div class="ms-group">
+                  <button type="button" class="ms-btn" data-mute="lead" aria-pressed="false" title="Mute Lead">M</button>
+                  <button type="button" class="ms-btn" data-solo="lead" aria-pressed="false" title="Solo Lead">S</button>
+                </div>
+              </div>
+
+              <div class="mixer-row">
+                <div class="track-meta">
+                  <span class="track-name"><span class="track-dot echo"></span>ECHO/OCT</span>
+                  <span class="track-sub">V1 · Delay/Cnr</span>
+                </div>
+                <div class="vu-track"><div class="vu-fill echo" id="vu-echo"></div></div>
+                <div class="ms-group">
+                  <button type="button" class="ms-btn" data-mute="echo" aria-pressed="false" title="Mute Echo / Octave Double">M</button>
+                  <button type="button" class="ms-btn" data-solo="echo" aria-pressed="false" title="Solo Echo / Octave Double">S</button>
+                </div>
+              </div>
+
+              <div class="mixer-row">
+                <div class="track-meta">
+                  <span class="track-name"><span class="track-dot arp"></span>ARP</span>
+                  <span class="track-sub">V2 · 60 Hz 0xy</span>
+                </div>
+                <div class="vu-track"><div class="vu-fill arp" id="vu-arp"></div></div>
+                <div class="ms-group">
+                  <button type="button" class="ms-btn" data-mute="arp" aria-pressed="false" title="Mute Arpeggiator">M</button>
+                  <button type="button" class="ms-btn" data-solo="arp" aria-pressed="false" title="Solo Arpeggiator">S</button>
+                </div>
+              </div>
+
+              <div class="mixer-row">
+                <div class="track-meta">
+                  <span class="track-name"><span class="track-dot bass"></span>BASS</span>
+                  <span class="track-sub">V3 · Slap/Sub</span>
+                </div>
+                <div class="vu-track"><div class="vu-fill bass" id="vu-bass"></div></div>
+                <div class="ms-group">
+                  <button type="button" class="ms-btn" data-mute="bass" aria-pressed="false" title="Mute Bass">M</button>
+                  <button type="button" class="ms-btn" data-solo="bass" aria-pressed="false" title="Solo Bass">S</button>
+                </div>
+              </div>
+
+              <div class="mixer-row">
+                <div class="track-meta">
+                  <span class="track-name"><span class="track-dot drums"></span>DRUMS</span>
+                  <span class="track-sub">V4–7 · Kit &amp; FX</span>
+                </div>
+                <div class="vu-track"><div class="vu-fill drums" id="vu-drums"></div></div>
+                <div class="ms-group">
+                  <button type="button" class="ms-btn" data-mute="drums" aria-pressed="false" title="Mute Drums & FX">M</button>
+                  <button type="button" class="ms-btn" data-solo="drums" aria-pressed="false" title="Solo Drums & FX">S</button>
+                </div>
+              </div>
+            </div>
+
+            <p class="key-hints">
+              <kbd>Space</kbd> Play/Pause · <kbd>R</kbd> New Seed · <kbd>N</kbd> Next Section ·
+              <kbd>1–4</kbd> Temperature · <kbd>E</kbd> Echo
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <!-- Under the Hood -->
+      <section class="specs-section" id="under-the-hood">
+        <h2>Under the hood</h2>
+        <p class="specs-lead">
+          Zero cloud APIs and zero floating-point weights: your browser fetches the exact same
+          <code>chiptune_weights.bin</code>, <code>vocab_tables.bin</code>, and Sony BRR samples embedded inside the
+          512 KB <code>wrong_decade.sfc</code> SNES cartridge.
+        </p>
+
+        <div class="specs-grid">
+          <div class="spec-card">
+            <div class="spec-kicker">Neural Model</div>
+            <div class="spec-val">17,202 bytes</div>
+            <div class="spec-desc">2-layer <code>D=64, D_ff=32</code> 1.58-bit ternary MinGRU + ReLU FFN with direct residual connections and slot-sliced <code>LM_HEAD</code>.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-kicker">Recurrent Memory</div>
+            <div class="spec-val">128 bytes</div>
+            <div class="spec-desc">Persistent <code>h[2][64]</code> signed <code>int8</code> state never resets between phrases—and LERPs with Hook A during <code>LSD MORPH</code>.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-kicker">Soundfont</div>
+            <div class="spec-val">10,692 bytes</div>
+            <div class="spec-desc">18 pre-emphasized Sony S-DSP BRR chip instruments: 8 PWM pulses, saw, triangle, sine, slap bass, 909 kick, snare, crash, toms, stab, and open hat.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-kicker">Hardware Parity</div>
+            <div class="spec-val">Bit-exact int16</div>
+            <div class="spec-desc">Matches <code>ref_chiptune.py</code> and the SuperFX GSU-2 assembly bit-for-bit across every activation, lookup table, LFSR roll, and decoded note.</div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <span>Part of <a href="../">WRONG DECADE</a> · Anachronistic Computing</span>
+        <span>Loads live binaries directly from <code>ml/out/</code> and <code>spc/out/</code></span>
+      </footer>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

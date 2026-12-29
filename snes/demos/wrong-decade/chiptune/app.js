@@ -1,0 +1,972 @@
+/**
+ * Interactive UI controller & HiDPI CRT visualizer for the WRONG DECADE
+ * Infinite Chiptune Generator (CHIP v1 1.58-bit MinGRU + Sony S-DSP BRR Soundfont).
+ */
+
+import {
+  loadChipAssets,
+  InfiniteChipSession,
+  composeFullSong,
+  fullSongToPhrases,
+  ARC_PHRASES,
+  DEFAULT_TEMP,
+  TEMPERATURES,
+  TEMP_NAMES,
+  ARP_STYLE_NAMES,
+  SYNTH_BANKS,
+  DRUM_K,
+  DRUM_S,
+  DRUM_CH,
+  DRUM_OH,
+  DRUM_CR,
+  DRUM_TH,
+  DRUM_TM,
+  DRUM_TL,
+  keyNameForTranspose,
+} from "./chip_engine.js";
+
+import {
+  loadChipSoundfont,
+  ChipSynth,
+  ECHO_PRESETS,
+} from "./chip_synth.js";
+
+// =============================================================================
+// App State
+// =============================================================================
+
+const LOGICAL_W = 640;
+const LOGICAL_H = 340;
+const LOOKAHEAD_SEC = 0.14;
+const SCHED_INTERVAL_MS = 25;
+
+const state = {
+  ready: false,
+  model: null,
+  vocab: null,
+  seeds: [],
+  soundfont: null,
+  synth: null,
+  session: null,
+
+  mode: "infinite", // "infinite" | "song"
+  seedU16: 0x9e4e,
+  tempIdx: DEFAULT_TEMP,
+  synthBank: "auto",
+  echoMode: "slapback",
+  bpm: 150,
+  transpose: 0,
+
+  playing: false,
+  nextRowTime: 0,
+  schedTimer: null,
+  rafId: null,
+  lastRafTime: 0,
+
+  // Phrase & playback cursors
+  phrases: [],           // Generated phrases retained for playback/history/WAV export
+  curPhraseIdx: 0,       // Index in `phrases` for scheduler
+  curBarInPhrase: 0,
+  curRowInBar: 0,
+  totalBarsPlayed: 0,
+
+  // Visual event queue synced to audio clock
+  visualQueue: [],
+  visPhrase: null,
+  visBarInPhrase: 0,
+  visRowInBar: 0,
+  visLeadMidi: 0,
+  waveBuf: new Float32Array(256),
+};
+
+// =============================================================================
+// DOM Elements
+// =============================================================================
+
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  canvas: $("tracker-canvas"),
+  loadingOverlay: $("loading-overlay"),
+  btnPlay: $("btn-play"),
+  playIcon: $("play-icon"),
+  playLabel: $("play-label"),
+  btnNewSeed: $("btn-new-seed"),
+  btnNextSection: $("btn-next-section"),
+  btnExportWav: $("btn-export-wav"),
+  seedSelect: $("seed-select"),
+  arcStrip: $("arc-strip"),
+  modeGroup: $("mode-group"),
+  tempGroup: $("temp-group"),
+  tempVal: $("temp-val"),
+  bankGroup: $("bank-group"),
+  bankVal: $("bank-val"),
+  echoGroup: $("echo-group"),
+  echoVal: $("echo-val"),
+  tempoSlider: $("tempo-slider"),
+  tempoVal: $("tempo-val"),
+  btnTempoReset: $("btn-tempo-reset"),
+  keySelect: $("key-select"),
+  keyVal: $("key-val"),
+  statSection: $("stat-section"),
+  statTokens: $("stat-tokens"),
+  statGenMs: $("stat-gen-ms"),
+  statCrc: $("stat-crc"),
+  exportCount: $("export-count"),
+  mixerList: $("mixer-list"),
+  chordProgressionNote: $("chord-progression-note"),
+};
+
+// =============================================================================
+// Canvas Setup (HiDPI)
+// =============================================================================
+
+const ctx = els.canvas.getContext("2d");
+
+function resizeCanvas() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  els.canvas.width = LOGICAL_W * dpr;
+  els.canvas.height = LOGICAL_H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// =============================================================================
+// Sequence Management
+// =============================================================================
+
+function buildArcStrip() {
+  els.arcStrip.innerHTML = "";
+  ARC_PHRASES.forEach((p, idx) => {
+    const chip = document.createElement("div");
+    chip.className = "arc-chip";
+    chip.dataset.arcIdx = String(idx);
+    chip.style.setProperty("--chip-color", p.color);
+    chip.textContent = p.name;
+    els.arcStrip.appendChild(chip);
+  });
+}
+
+function updateArcStrip(phrase) {
+  const activeIdx = state.mode === "infinite" && phrase ? phrase.arcIdx : -1;
+  els.arcStrip.querySelectorAll(".arc-chip").forEach((el) => {
+    const idx = Number(el.dataset.arcIdx);
+    el.classList.toggle("is-active", idx === activeIdx);
+  });
+}
+
+function populateSeeds(seeds) {
+  els.seedSelect.innerHTML = "";
+  seeds.forEach((sd, idx) => {
+    const opt = document.createElement("option");
+    opt.value = String(sd);
+    const hex = `0x${sd.toString(16).toUpperCase().padStart(4, "0")}`;
+    opt.textContent = idx === 0 ? `${hex} · WRONG DECADE Anthem` : `${hex} · Seed #${idx + 1}`;
+    els.seedSelect.appendChild(opt);
+  });
+}
+
+function populateKeys() {
+  els.keySelect.innerHTML = "";
+  for (let s = -5; s <= 7; s++) {
+    const opt = document.createElement("option");
+    opt.value = String(s);
+    const sign = s > 0 ? `+${s}` : `${s}`;
+    opt.textContent = `${keyNameForTranspose(s)} (${sign})`;
+    if (s === 0) opt.selected = true;
+    els.keySelect.appendChild(opt);
+  }
+}
+
+function ensureSeedOption(seedU16) {
+  const val = String(seedU16);
+  let found = false;
+  for (const opt of els.seedSelect.options) {
+    if (opt.value === val) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    const opt = document.createElement("option");
+    opt.value = val;
+    const hex = `0x${seedU16.toString(16).toUpperCase().padStart(4, "0")}`;
+    opt.textContent = `${hex} · Random`;
+    opt.dataset.custom = "1";
+    // Remove previous custom random option so dropdown stays tidy
+    const prev = els.seedSelect.querySelector('option[data-custom="1"]');
+    if (prev) prev.remove();
+    els.seedSelect.appendChild(opt);
+  }
+  els.seedSelect.value = val;
+}
+
+function initSequence(seedU16, resetPlayhead = true) {
+  state.seedU16 = seedU16 & 0xffff;
+  ensureSeedOption(state.seedU16);
+  if (state.synth) state.synth.resetSequenceState();
+  state.visualQueue = [];
+
+  if (state.mode === "infinite") {
+    state.session = new InfiniteChipSession(state.model, state.vocab, state.seedU16, state.tempIdx);
+    const first = state.session.generateNextPhrase();
+    const second = state.session.generateNextPhrase();
+    state.phrases = [first, second];
+  } else {
+    const song = composeFullSong(state.model, state.vocab, state.seedU16, state.tempIdx, false);
+    state.phrases = fullSongToPhrases(song, state.vocab);
+    state.session = null;
+  }
+
+  if (resetPlayhead) {
+    state.curPhraseIdx = 0;
+    state.curBarInPhrase = 0;
+    state.curRowInBar = 0;
+    state.totalBarsPlayed = 0;
+    state.visPhrase = state.phrases[0];
+    state.visBarInPhrase = 0;
+    state.visRowInBar = 0;
+  }
+
+  updateStatsUI();
+}
+
+function getCurrentPhraseForSched() {
+  if (state.mode === "infinite") {
+    while (state.curPhraseIdx >= state.phrases.length - 1) {
+      state.session.setTemp(state.tempIdx);
+      const nxt = state.session.generateNextPhrase();
+      state.phrases.push(nxt);
+      // Keep last 12 phrases so history/export stays bounded without unbounded memory growth
+      if (state.phrases.length > 16) {
+        state.phrases.shift();
+        state.curPhraseIdx--;
+      }
+    }
+  } else if (state.curPhraseIdx >= state.phrases.length) {
+    state.curPhraseIdx = 0;
+  }
+  return state.phrases[state.curPhraseIdx];
+}
+
+function updateStatsUI() {
+  const p = state.visPhrase || state.phrases[0];
+  if (!p) return;
+
+  els.statSection.textContent = p.sectionName;
+  const toks = state.mode === "infinite" && state.session ? state.session.totalTokens : p.tokensEmitted;
+  els.statTokens.textContent = String(toks);
+  els.statGenMs.textContent = p.genMs > 0 ? `${p.genMs.toFixed(1)} ms` : "precomputed";
+  els.statCrc.textContent = `0x${p.stateCrc.toString(16).toUpperCase().padStart(4, "0")}`;
+
+  const exportPhrases = Math.min(8, state.phrases.length);
+  const bars = state.phrases.slice(-exportPhrases).reduce((s, ph) => s + ph.bars.length, 0);
+  els.exportCount.textContent = String(bars);
+
+  const arpLbl = ARP_STYLE_NAMES[p.arpStyle] || "16th";
+  els.chordProgressionNote.textContent = `${p.chordNames.join(" – ")} · ${arpLbl}`;
+  updateArcStrip(p);
+}
+
+// =============================================================================
+// Audio Scheduler & Transport
+// =============================================================================
+
+function rowDurSec() {
+  return 60.0 / state.bpm / 4.0;
+}
+
+function scheduleTick() {
+  if (!state.playing || !state.synth) return;
+  const audioCtx = state.synth.ctx;
+  if (!audioCtx) return;
+
+  const rDur = rowDurSec();
+  if (state.nextRowTime < audioCtx.currentTime - 0.1) {
+    state.nextRowTime = audioCtx.currentTime + 0.04;
+  }
+
+  while (state.nextRowTime < audioCtx.currentTime + LOOKAHEAD_SEC) {
+    const phrase = getCurrentPhraseForSched();
+    const bar = phrase.bars[state.curBarInPhrase];
+    const hits = state.synth.scheduleRow(
+      phrase,
+      state.curBarInPhrase,
+      state.curRowInBar,
+      state.nextRowTime,
+      rDur
+    );
+
+    state.visualQueue.push({
+      time: state.nextRowTime,
+      phrase,
+      barInPhrase: state.curBarInPhrase,
+      rowInBar: state.curRowInBar,
+      hits,
+    });
+
+    state.nextRowTime += rDur;
+    state.curRowInBar++;
+
+    if (state.curRowInBar >= bar.nRows) {
+      state.curRowInBar = 0;
+      state.curBarInPhrase++;
+      state.totalBarsPlayed++;
+
+      if (state.curBarInPhrase >= phrase.bars.length) {
+        state.curBarInPhrase = 0;
+        state.curPhraseIdx++;
+        if (state.mode === "song" && state.curPhraseIdx >= state.phrases.length) {
+          state.curPhraseIdx = 0;
+          state.synth.resetSequenceState();
+        }
+      }
+    }
+  }
+}
+
+function startPlayback() {
+  if (!state.ready || state.playing) return;
+  const audioCtx = state.synth.ensureContext();
+  if (!audioCtx) return;
+  state.playing = true;
+  state.nextRowTime = audioCtx.currentTime + 0.05;
+  state.schedTimer = window.setInterval(scheduleTick, SCHED_INTERVAL_MS);
+  updatePlayButton();
+}
+
+function stopPlayback() {
+  state.playing = false;
+  if (state.schedTimer !== null) {
+    window.clearInterval(state.schedTimer);
+    state.schedTimer = null;
+  }
+  updatePlayButton();
+}
+
+function togglePlayback() {
+  if (state.playing) stopPlayback();
+  else startPlayback();
+}
+
+function updatePlayButton() {
+  els.btnPlay.classList.toggle("is-playing", state.playing);
+  els.btnPlay.setAttribute("aria-pressed", String(state.playing));
+  els.playIcon.textContent = state.playing ? "❚❚" : "▶";
+  els.playLabel.textContent = state.playing ? "Pause" : "Play Infinite Chiptune";
+}
+
+function jumpToNextSection() {
+  if (!state.ready) return;
+  state.curPhraseIdx++;
+  state.curBarInPhrase = 0;
+  state.curRowInBar = 0;
+  const phrase = getCurrentPhraseForSched();
+  state.visPhrase = phrase;
+  state.visBarInPhrase = 0;
+  state.visRowInBar = 0;
+  state.visualQueue = [];
+  if (state.playing && state.synth && state.synth.ctx) {
+    state.nextRowTime = state.synth.ctx.currentTime + 0.04;
+  }
+  updateStatsUI();
+}
+
+function rollNewSeed() {
+  if (!state.ready) return;
+  const newSeed = Math.floor(Math.random() * 0xffff) || 1;
+  initSequence(newSeed, true);
+  if (state.playing && state.synth && state.synth.ctx) {
+    state.nextRowTime = state.synth.ctx.currentTime + 0.04;
+  }
+}
+
+// =============================================================================
+// HiDPI Tracker Canvas Renderer
+// =============================================================================
+
+function drawTrackerFrame() {
+  // Background
+  ctx.fillStyle = "#080b12";
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  const phrase = state.visPhrase || state.phrases[0];
+  if (!phrase) return;
+
+  const barIdx = Math.min(state.visBarInPhrase, phrase.bars.length - 1);
+  const bar = phrase.bars[barIdx];
+  const rowIdx = Math.min(state.visRowInBar, bar.nRows - 1);
+  const accent = phrase.accentColor || "#f2c14e";
+
+  // 1. Top HUD Bar (y: 0..34)
+  ctx.fillStyle = "#101521";
+  ctx.fillRect(0, 0, LOGICAL_W, 34);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 33, LOGICAL_W, 1);
+
+  // Section Badge
+  ctx.fillStyle = accent;
+  roundRect(ctx, 12, 7, 108, 20, 4);
+  ctx.fill();
+  ctx.fillStyle = "#0a0d14";
+  ctx.font = "600 10.5px 'IBM Plex Mono', monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(phrase.sectionName, 66, 17.5);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#dce3ef";
+  ctx.font = "500 11px 'IBM Plex Mono', monospace";
+  const barNum = String(bar.globalBarIndex + 1).padStart(3, "0");
+  const rowNum = String(rowIdx + 1).padStart(2, "0");
+  ctx.fillText(`BAR ${barNum} · R${rowNum}`, 132, 17.5);
+
+  ctx.fillStyle = accent;
+  ctx.fillText(`CHORD ${bar.chord.name}`, 256, 17.5);
+
+  ctx.fillStyle = "#8f9bb0";
+  const keyStr = keyNameForTranspose(state.transpose + (bar.trans || 0));
+  ctx.fillText(`KEY ${keyStr} · ${state.bpm} BPM`, 368, 17.5);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#6e7a90";
+  const seedHex = state.seedU16.toString(16).toUpperCase().padStart(4, "0");
+  ctx.fillText(`SEED 0x${seedHex}`, LOGICAL_W - 12, 17.5);
+  ctx.textAlign = "left";
+
+  // 2. Main 4-Bar Piano Roll (y: 42..226)
+  const rollX = 56;
+  const rollY = 44;
+  const rollW = LOGICAL_W - rollX - 12; // 572
+  const rollH = 180;
+
+  // Left lane labels
+  const lanes = [
+    { label: "LEAD",  y: rollY,       h: 72, color: "#f2c14e" },
+    { label: "ECHO",  y: rollY + 72,  h: 24, color: "#e879f9" },
+    { label: "ARP",   y: rollY + 96,  h: 22, color: "#38bdf8" },
+    { label: "BASS",  y: rollY + 118, h: 32, color: "#34d399" },
+    { label: "DRUMS", y: rollY + 150, h: 30, color: "#fb7185" },
+  ];
+
+  for (let i = 0; i < lanes.length; i++) {
+    const ln = lanes[i];
+    ctx.fillStyle = i % 2 === 0 ? "#0c1019" : "#0a0e16";
+    ctx.fillRect(rollX, ln.y, rollW, ln.h);
+    ctx.fillStyle = "#192030";
+    ctx.fillRect(rollX, ln.y + ln.h - 1, rollW, 1);
+
+    ctx.fillStyle = ln.color;
+    ctx.font = "600 9.5px 'IBM Plex Mono', monospace";
+    ctx.fillText(ln.label, 12, ln.y + ln.h * 0.5 + 1);
+  }
+
+  // Draw bars across the roll (up to 4 bars)
+  const nBars = phrase.bars.length;
+  const totalCols = nBars * 16;
+  const colW = rollW / totalCols;
+
+  // Vertical beat & bar gridlines
+  for (let b = 0; b < nBars; b++) {
+    const bx = rollX + b * 16 * colW;
+    for (let beat = 1; beat < 4; beat++) {
+      ctx.fillStyle = "#131926";
+      ctx.fillRect(bx + beat * 4 * colW, rollY, 1, rollH);
+    }
+    ctx.fillStyle = "#222b40";
+    ctx.fillRect(bx, rollY, 1, rollH);
+
+    // Subtle bar chord label at top of lane
+    ctx.fillStyle = b === barIdx ? accent : "#4c566a";
+    ctx.font = "500 9px 'IBM Plex Mono', monospace";
+    ctx.fillText(phrase.bars[b].chord.name, bx + 4, rollY + 9);
+  }
+
+  // Note blocks per bar
+  for (let b = 0; b < nBars; b++) {
+    const br = phrase.bars[b];
+    const bStart = b * 16;
+
+    // LEAD (MIDI 58..90)
+    if (br.leadEn) {
+      let r = 0;
+      while (r < br.nRows) {
+        const n = br.leadRows[r * 2];
+        const fx = br.leadRows[r * 2 + 1];
+        if (n >= 0x20) {
+          let d = 1;
+          while (r + d < br.nRows && br.leadRows[(r + d) * 2] === 0x00) d++;
+          const norm = Math.max(0, Math.min(1, (n - 58) / 32));
+          const ny = lanes[0].y + 12 + (1 - norm) * (lanes[0].h - 20);
+          const x = rollX + (bStart + r) * colW + 0.5;
+          const w = Math.max(3, d * colW - 1.5);
+          const isNow = b === barIdx && rowIdx >= r && rowIdx < r + d;
+          ctx.fillStyle = isNow ? "#fff1b8" : fx ? "#fbbf24" : "#f2c14e";
+          roundRect(ctx, x, ny, w, 6, 1.5);
+          ctx.fill();
+          r += d;
+        } else {
+          r++;
+        }
+      }
+    }
+
+    // ECHO / OCT / COUNTER
+    if (br.counterRows) {
+      let r = 0;
+      while (r < br.nRows) {
+        const n = br.counterRows[r * 2];
+        if (n >= 0x20) {
+          let d = 1;
+          while (r + d < br.nRows && br.counterRows[(r + d) * 2] === 0x00) d++;
+          const norm = Math.max(0, Math.min(1, (n - 58) / 32));
+          const ny = lanes[1].y + 3 + (1 - norm) * (lanes[1].h - 9);
+          ctx.fillStyle = "#e879f9";
+          roundRect(ctx, rollX + (bStart + r) * colW + 0.5, ny, Math.max(3, d * colW - 1.5), 4.5, 1);
+          ctx.fill();
+          r += d;
+        } else r++;
+      }
+    } else if (br.echoEn || br.octDbl) {
+      for (let r = 0; r < br.nRows; r++) {
+        const n = br.leadRows[r * 2];
+        if (n >= 0x20) {
+          const offsetR = br.octDbl ? 0 : 3;
+          const gx = bStart + r + offsetR;
+          if (gx < totalCols) {
+            const norm = Math.max(0, Math.min(1, (n - 58) / 32));
+            const ny = lanes[1].y + 4 + (1 - norm) * (lanes[1].h - 10);
+            ctx.fillStyle = br.octDbl ? "rgba(232,121,249,0.9)" : "rgba(232,121,249,0.48)";
+            ctx.fillRect(rollX + gx * colW + 0.5, ny, Math.max(2.5, colW - 1), 4);
+          }
+        }
+      }
+    }
+
+    // ARP chord steps
+    if (br.arpEn) {
+      const rootNorm = Math.max(0, Math.min(1, (br.chord.arpRoot - 48) / 18));
+      const ay = lanes[2].y + 4 + (1 - rootNorm) * (lanes[2].h - 11);
+      for (let r = 0; r < br.nRows; r++) {
+        if (br.arpStyle === 1 && r % 2 === 1) continue;
+        ctx.fillStyle = r % 4 === 0 ? "#38bdf8" : "rgba(56,189,248,0.5)";
+        ctx.fillRect(rollX + (bStart + r) * colW + 0.5, ay, Math.max(2, colW - 1.5), 5);
+      }
+    }
+
+    // BASS (MIDI 34..60)
+    if (br.bassEn) {
+      if (br.subSine) {
+        ctx.fillStyle = "rgba(52,211,153,0.65)";
+        roundRect(ctx, rollX + bStart * colW + 1, lanes[3].y + 13, 16 * colW - 2, 7, 2);
+        ctx.fill();
+      } else {
+        for (let r = 0; r < br.nRows; r++) {
+          const n = br.bassRows[r] & 0x7f;
+          const acc = Boolean(br.bassRows[r] & 0x80);
+          if (n >= 0x20) {
+            const norm = Math.max(0, Math.min(1, (n - 34) / 26));
+            const by = lanes[3].y + 3 + (1 - norm) * (lanes[3].h - 10);
+            ctx.fillStyle = acc ? "#6ee7b7" : "#34d399";
+            ctx.fillRect(rollX + (bStart + r) * colW + 0.5, by, Math.max(2.5, colW - 1.2), 5);
+          }
+        }
+      }
+    }
+
+    // DRUMS (4 mini sub-rows: CR/TOM, HAT, SNARE, KICK)
+    if (br.drumsEn) {
+      for (let r = 0; r < br.nRows; r++) {
+        const dm = br.drumRows[r] | (br.dblHats && !(br.drumRows[r] & DRUM_S) ? DRUM_CH : 0);
+        const x = rollX + (bStart + r) * colW + 0.5;
+        const w = Math.max(2.2, colW - 1.4);
+        if (dm & (DRUM_CR | DRUM_TH | DRUM_TM | DRUM_TL)) {
+          ctx.fillStyle = "#fde047";
+          ctx.fillRect(x, lanes[4].y + 3, w, 4);
+        }
+        if (dm & (DRUM_CH | DRUM_OH)) {
+          ctx.fillStyle = (dm & DRUM_OH) ? "#38bdf8" : "rgba(148,163,184,0.65)";
+          ctx.fillRect(x, lanes[4].y + 9, w, 4);
+        }
+        if (dm & DRUM_S) {
+          ctx.fillStyle = "#fb923c";
+          ctx.fillRect(x, lanes[4].y + 15, w, 5);
+        }
+        if (dm & DRUM_K) {
+          ctx.fillStyle = "#fb7185";
+          ctx.fillRect(x, lanes[4].y + 22, w, 5);
+        }
+      }
+    }
+  }
+
+  // Playhead cursor
+  const phCol = barIdx * 16 + rowIdx;
+  const phX = rollX + phCol * colW;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.fillRect(phX, rollY, Math.max(3, colW), rollH);
+  ctx.fillStyle = accent;
+  ctx.fillRect(phX, rollY, 2, rollH);
+
+  // 3. Bottom Strip (y: 236..328)
+  const botY = 236;
+  const botH = 92;
+
+  // Left: S-DSP Stereo Oscilloscope
+  const oscX = 12;
+  const oscW = 248;
+  ctx.fillStyle = "#0c1019";
+  ctx.fillRect(oscX, botY, oscW, botH);
+  ctx.strokeStyle = "#1d2433";
+  ctx.strokeRect(oscX + 0.5, botY + 0.5, oscW - 1, botH - 1);
+
+  ctx.fillStyle = "#6e7a90";
+  ctx.font = "500 9px 'IBM Plex Mono', monospace";
+  ctx.fillText("S-DSP OUTPUT SCOPE", oscX + 8, botY + 12);
+
+  // Zero line
+  ctx.fillStyle = "#1a2232";
+  ctx.fillRect(oscX + 1, botY + botH * 0.55, oscW - 2, 1);
+
+  if (state.synth) state.synth.getWaveform(state.waveBuf);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i < state.waveBuf.length; i++) {
+    const px = oscX + 6 + (i / (state.waveBuf.length - 1)) * (oscW - 12);
+    const py = botY + botH * 0.55 - state.waveBuf[i] * 30;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Middle: 128-D MinGRU Hidden State "Writing Bars" Heatmap (h[2][64])
+  const hmX = 270;
+  const hmW = 222;
+  ctx.fillStyle = "#0c1019";
+  ctx.fillRect(hmX, botY, hmW, botH);
+  ctx.strokeStyle = "#1d2433";
+  ctx.strokeRect(hmX + 0.5, botY + 0.5, hmW - 1, botH - 1);
+
+  ctx.fillStyle = "#6e7a90";
+  ctx.fillText("MINGRU h[2][64] STATE", hmX + 8, botY + 12);
+
+  const cellW = (hmW - 16) / 64;
+  const h0 = phrase.h0Snapshot;
+  const h1 = phrase.h1Snapshot;
+  if (h0 && h1) {
+    for (let i = 0; i < 64; i++) {
+      ctx.fillStyle = stateColor(h0[i]);
+      ctx.fillRect(hmX + 8 + i * cellW, botY + 22, Math.max(1.5, cellW - 0.5), 28);
+      ctx.fillStyle = stateColor(h1[i]);
+      ctx.fillRect(hmX + 8 + i * cellW, botY + 54, Math.max(1.5, cellW - 0.5), 28);
+    }
+  }
+  ctx.fillStyle = "#4b5568";
+  ctx.font = "500 8px 'IBM Plex Mono', monospace";
+  ctx.fillText("L0", hmX + 10, botY + 47);
+  ctx.fillText("L1", hmX + 10, botY + 79);
+
+  // Right: 8-Voice S-DSP VU Meters
+  const vuX = 502;
+  const vuW = LOGICAL_W - vuX - 12;
+  ctx.fillStyle = "#0c1019";
+  ctx.fillRect(vuX, botY, vuW, botH);
+  ctx.strokeStyle = "#1d2433";
+  ctx.strokeRect(vuX + 0.5, botY + 0.5, vuW - 1, botH - 1);
+
+  ctx.fillStyle = "#6e7a90";
+  ctx.font = "500 9px 'IBM Plex Mono', monospace";
+  ctx.fillText("8-VOICE S-DSP", vuX + 8, botY + 12);
+
+  const vColors = ["#f2c14e", "#e879f9", "#38bdf8", "#34d399", "#fb7185", "#fb923c", "#94a3b8", "#fde047"];
+  const vLabels = ["V0", "V1", "V2", "V3", "V4", "V5", "V6", "V7"];
+  const barSlot = (vuW - 14) / 8;
+  const maxBarH = 52;
+  const vuArr = state.synth ? state.synth.voiceVu : null;
+
+  for (let i = 0; i < 8; i++) {
+    const val = vuArr ? vuArr[i] : 0;
+    const bx = vuX + 8 + i * barSlot;
+    const bh = Math.round(val * maxBarH);
+    ctx.fillStyle = "#151b28";
+    ctx.fillRect(bx, botY + 22, barSlot - 3, maxBarH);
+    if (bh > 0) {
+      ctx.fillStyle = vColors[i];
+      ctx.fillRect(bx, botY + 22 + (maxBarH - bh), barSlot - 3, bh);
+    }
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 7.5px 'IBM Plex Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(vLabels[i], bx + (barSlot - 3) * 0.5, botY + 83);
+  }
+  ctx.textAlign = "left";
+}
+
+function stateColor(v) {
+  const n = Math.max(-1, Math.min(1, v / 127));
+  if (n >= 0) {
+    const r = Math.round(22 + n * 220);
+    const g = Math.round(28 + n * 165);
+    const b = Math.round(44 + n * 34);
+    return `rgb(${r},${g},${b})`;
+  } else {
+    const a = -n;
+    const r = Math.round(22 + a * 34);
+    const g = Math.round(28 + a * 160);
+    const b = Math.round(44 + a * 204);
+    return `rgb(${r},${g},${b})`;
+  }
+}
+
+function roundRect(c, x, y, w, h, r) {
+  const rr = Math.min(r, w * 0.5, h * 0.5);
+  c.beginPath();
+  c.moveTo(x + rr, y);
+  c.arcTo(x + w, y, x + w, y + h, rr);
+  c.arcTo(x + w, y + h, x, y + h, rr);
+  c.arcTo(x, y + h, x, y, rr);
+  c.arcTo(x, y, x + w, y, rr);
+  c.closePath();
+}
+
+function updateMixerVus() {
+  if (!state.synth) return;
+  for (const k of ["lead", "echo", "arp", "bass", "drums"]) {
+    const fill = document.getElementById(`vu-${k}`);
+    if (fill) {
+      fill.style.width = `${Math.round(state.synth.trackVu[k] * 100)}%`;
+    }
+  }
+}
+
+function rafLoop(ts) {
+  const dt = state.lastRafTime ? Math.min(0.05, (ts - state.lastRafTime) / 1000) : 0.016;
+  state.lastRafTime = ts;
+
+  if (state.synth) {
+    const now = state.synth.ctx ? state.synth.ctx.currentTime : 0;
+    let phraseChanged = false;
+
+    while (state.visualQueue.length > 0 && state.visualQueue[0].time <= now) {
+      const ev = state.visualQueue.shift();
+      if (state.visPhrase !== ev.phrase) {
+        state.visPhrase = ev.phrase;
+        phraseChanged = true;
+      }
+      state.visBarInPhrase = ev.barInPhrase;
+      state.visRowInBar = ev.rowInBar;
+      state.synth.pushVisualHits(ev.hits);
+    }
+
+    if (phraseChanged) updateStatsUI();
+    state.synth.tickVisuals(dt);
+    updateMixerVus();
+  }
+
+  drawTrackerFrame();
+  state.rafId = window.requestAnimationFrame(rafLoop);
+}
+
+// =============================================================================
+// Control Wiring
+// =============================================================================
+
+function setActiveSeg(container, attr, value) {
+  container.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.getAttribute(attr) === String(value));
+  });
+}
+
+function wireControls() {
+  els.btnPlay.addEventListener("click", togglePlayback);
+
+  els.btnNewSeed.addEventListener("click", rollNewSeed);
+
+  els.btnNextSection.addEventListener("click", jumpToNextSection);
+
+  els.seedSelect.addEventListener("change", () => {
+    if (!state.ready) return;
+    const sd = Number(els.seedSelect.value) & 0xffff;
+    initSequence(sd, true);
+    if (state.playing && state.synth && state.synth.ctx) {
+      state.nextRowTime = state.synth.ctx.currentTime + 0.04;
+    }
+  });
+
+  // Mode toggle
+  els.modeGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn || !state.ready) return;
+    const mode = btn.dataset.mode;
+    if (mode === state.mode) return;
+    state.mode = mode;
+    setActiveSeg(els.modeGroup, "data-mode", mode);
+    initSequence(state.seedU16, true);
+    if (state.playing && state.synth && state.synth.ctx) {
+      state.nextRowTime = state.synth.ctx.currentTime + 0.04;
+    }
+  });
+
+  // Temperature selector
+  els.tempGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    const tIdx = Number(btn.dataset.temp);
+    setTemp(tIdx);
+  });
+
+  // Synth Bank selector
+  els.bankGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    const bank = btn.dataset.bank;
+    state.synthBank = bank;
+    if (state.synth) state.synth.setSynthBank(bank);
+    setActiveSeg(els.bankGroup, "data-bank", bank);
+    const meta = SYNTH_BANKS.find((b) => b.id === bank);
+    els.bankVal.textContent = meta ? meta.label : bank;
+  });
+
+  // Echo selector
+  els.echoGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    setEcho(btn.dataset.echo);
+  });
+
+  // Tempo slider & reset
+  els.tempoSlider.addEventListener("input", () => {
+    state.bpm = Number(els.tempoSlider.value);
+    els.tempoVal.textContent = `${state.bpm} BPM`;
+  });
+
+  els.btnTempoReset.addEventListener("click", () => {
+    state.bpm = 150;
+    els.tempoSlider.value = "150";
+    els.tempoVal.textContent = "150 BPM";
+  });
+
+  // Key transpose
+  els.keySelect.addEventListener("change", () => {
+    state.transpose = Number(els.keySelect.value);
+    if (state.synth) state.synth.setTranspose(state.transpose);
+    const sign = state.transpose > 0 ? `+${state.transpose}` : `${state.transpose}`;
+    els.keyVal.textContent = `${keyNameForTranspose(state.transpose)} (${sign})`;
+  });
+
+  // 5-Track Mute/Solo mixer
+  els.mixerList.addEventListener("click", (e) => {
+    const mBtn = e.target.closest("[data-mute]");
+    const sBtn = e.target.closest("[data-solo]");
+    if (!state.synth) return;
+
+    if (mBtn) {
+      const trk = mBtn.dataset.mute;
+      const next = !state.synth.muted[trk];
+      state.synth.setMuted(trk, next);
+      mBtn.classList.toggle("is-muted", next);
+      mBtn.setAttribute("aria-pressed", String(next));
+    } else if (sBtn) {
+      const trk = sBtn.dataset.solo;
+      const next = !state.synth.solo[trk];
+      state.synth.setSolo(trk, next);
+      sBtn.classList.toggle("is-solo", next);
+      sBtn.setAttribute("aria-pressed", String(next));
+    }
+  });
+
+  // Export WAV
+  els.btnExportWav.addEventListener("click", async () => {
+    if (!state.ready || !state.synth) return;
+    els.btnExportWav.disabled = true;
+    const orig = els.btnExportWav.innerHTML;
+    els.btnExportWav.textContent = "Rendering WAV…";
+    try {
+      const subset = state.phrases.slice(-8);
+      const blob = await state.synth.renderPhrasesToWavBlob(subset, state.bpm);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const hex = state.seedU16.toString(16).toUpperCase().padStart(4, "0");
+      a.href = url;
+      a.download = `wrong_decade_chiptune_0x${hex}_${state.bpm}bpm.wav`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (err) {
+      console.error("WAV export failed:", err);
+      alert(`WAV export failed: ${err.message}`);
+    } finally {
+      els.btnExportWav.innerHTML = orig;
+      els.btnExportWav.disabled = false;
+    }
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      togglePlayback();
+    } else if (e.key === "r" || e.key === "R") {
+      rollNewSeed();
+    } else if (e.key === "n" || e.key === "N") {
+      jumpToNextSection();
+    } else if (e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4") {
+      setTemp(Number(e.key) - 1);
+    } else if (e.key === "e" || e.key === "E") {
+      const order = ["slapback", "deep", "dry"];
+      setEcho(order[(order.indexOf(state.echoMode) + 1) % order.length]);
+    }
+  });
+}
+
+function setTemp(tIdx) {
+  state.tempIdx = Math.max(0, Math.min(3, tIdx));
+  if (state.session) state.session.setTemp(state.tempIdx);
+  setActiveSeg(els.tempGroup, "data-temp", state.tempIdx);
+  els.tempVal.textContent = `${TEMP_NAMES[state.tempIdx]} · ${TEMPERATURES[state.tempIdx].toFixed(2)}`;
+}
+
+function setEcho(modeId) {
+  state.echoMode = modeId;
+  if (state.synth) state.synth.setEchoMode(modeId);
+  setActiveSeg(els.echoGroup, "data-echo", modeId);
+  els.echoVal.textContent = ECHO_PRESETS[modeId].label;
+}
+
+// =============================================================================
+// Boot
+// =============================================================================
+
+async function boot() {
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+  buildArcStrip();
+  populateKeys();
+  wireControls();
+
+  try {
+    const [assets, soundfont] = await Promise.all([
+      loadChipAssets(".."),
+      loadChipSoundfont("../spc/out/spc_brr_data.bin", "../spc/out/spc_soundfont_meta.json"),
+    ]);
+
+    state.model = assets.model;
+    state.vocab = assets.vocab;
+    state.seeds = assets.seeds;
+    state.soundfont = soundfont;
+    state.synth = new ChipSynth(soundfont);
+
+    populateSeeds(state.seeds);
+    initSequence(state.seeds[0] || 0x9e4e, true);
+    state.ready = true;
+    els.loadingOverlay.classList.add("is-hidden");
+    state.rafId = window.requestAnimationFrame(rafLoop);
+  } catch (err) {
+    console.error("Failed to boot chiptune generator:", err);
+    els.loadingOverlay.textContent = `Load error: ${err.message}`;
+  }
+}
+
+boot();
