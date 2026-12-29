@@ -131,8 +131,7 @@
               </div>
               <div id="model-group" class="model-rows" role="group" aria-label="Model selection">
                 <div class="seg-group">
-                  <button type="button" class="seg-btn is-active" data-model="snes">SNES · 38K</button>
-                  <button type="button" class="seg-btn" data-model="hq">HQ · 1.3M</button>
+                  <button type="button" class="seg-btn is-active" data-model="snes">SNES · 38K · Cartridge</button>
                 </div>
                 <div class="seg-group">
                   <button type="button" class="seg-btn" data-model="chq2-s">CHQ2-S · 806K</button>
@@ -321,8 +320,8 @@
         <h2>Under the hood</h2>
         <p class="specs-lead">
           Zero cloud APIs. Switch live between the exact <strong>17.2 KB</strong> 1.58-bit MinGRU embedded inside the
-          512 KB <code>wrong_decade.sfc</code> SNES cartridge, the <strong>1.28 MB</strong> <code>CHQ1</code> Transformer,
-          and all three rungs of the <strong><code>CHQ2 v4</code> polyphonic scaling ladder</strong>
+          512 KB <code>wrong_decade.sfc</code> SNES cartridge and all three rungs of the
+          <strong><code>CHQ2 v4</code> polyphonic scaling ladder</strong>
           (<strong>0.79 MB</strong> / <strong>1.93 MB</strong> / <strong>3.52 MB</strong>) trained with Pretrain → Elite SFT → GRPO RL.
         </p>
 
@@ -331,12 +330,6 @@
             <div class="spec-kicker">SNES Model (CHIP v1)</div>
             <div class="spec-val">38.4K · 17.2 KB</div>
             <div class="spec-desc">2-layer <code>D=64, D_ff=32</code> ternary MinGRU (128 B state). 32-seed eval: <code>hook 0.828</code>, <code>r13 0.496</code>, <code>drum 0.896</code>, bit-exact with GSU-2.</div>
-          </div>
-
-          <div class="spec-card">
-            <div class="spec-kicker">HQ Web Model (CHQ1 v3)</div>
-            <div class="spec-val">1.31M · 1.28 MB</div>
-            <div class="spec-desc">6-layer <code>D=128, H=4, D_ff=384</code> RoPE + SwiGLU Transformer (INT8). 32-seed eval: <code>hook 0.932</code>, <code>r13 0.978</code>, <code>chord 0.933</code>, <code>drum 0.997</code>, <code>bass 1.000</code>, 100% unique.</div>
           </div>
 
           <div class="spec-card">

@@ -32,12 +32,6 @@ import {
 } from "./chip_synth.js";
 
 import {
-  loadHqModel,
-  HqInfiniteChipSession,
-  composeFullSongHq,
-} from "./hq_engine.js";
-
-import {
   loadChq2Model,
   Chq2InfiniteSession,
   composeFullSongChq2,
@@ -79,8 +73,10 @@ function parseUrlParams(searchStr) {
   }
 
   const rawModel = (params.get("model") || "").trim().toLowerCase();
-  if (rawModel === "hq" || rawModel === "snes" || isChq2Model(rawModel)) {
+  if (rawModel === "snes" || isChq2Model(rawModel)) {
     cfg.model = rawModel;
+  } else if (rawModel === "hq") {
+    cfg.model = "chq2-m";
   } else if (rawModel === "chq2") {
     const rawSize = (params.get("size") || "").trim().toLowerCase();
     const mapped = `chq2-${rawSize}`;
@@ -219,8 +215,6 @@ function syncUrlParams(debounced = false) {
 const state = {
   ready: false,
   model: null,
-  hqModel: null,
-  hqLoading: false,
   chq2Models: {},
   chq2Metas: {},
   chq2Loading: false,
@@ -232,7 +226,7 @@ const state = {
   chq2TotalTokens: 0,
   chq2Style: "auto",
   chq2Scale: "auto",
-  modelId: "snes", // "snes" | "hq" | "chq2-s" | "chq2-m" | "chq2-l"
+  modelId: "snes", // "snes" | "chq2-s" | "chq2-m" | "chq2-l"
   vocab: null,
   seeds: [],
   soundfont: null,
@@ -494,11 +488,6 @@ function updateModelBadgeUI() {
       : `${Math.round(meta.nParams / 1e3)}K`;
     els.modelBadge.textContent = `${v.short} · ${kLbl}`;
     els.modelVal.textContent = `Poly · ${mb} MB`;
-  } else if (state.modelId === "hq" && state.hqModel) {
-    const mb = (state.hqModel.bytes / (1024 * 1024)).toFixed(2);
-    const mParams = (state.hqModel.nParams / 1e6).toFixed(2);
-    els.modelBadge.textContent = `CHQ1 · ${mParams}M`;
-    els.modelVal.textContent = `HQ · ${mb} MB`;
   } else {
     els.modelBadge.textContent = "CHIP v1 · 38K";
     els.modelVal.textContent = "SNES · 17 KB";
@@ -601,18 +590,12 @@ function initSequence(seedU16, resetPlayhead = true) {
       }
     }
   } else if (state.mode === "infinite") {
-    if (state.modelId === "hq" && state.hqModel) {
-      state.session = new HqInfiniteChipSession(state.hqModel, state.vocab, state.seedU16, state.tempIdx);
-    } else {
-      state.session = new InfiniteChipSession(state.model, state.vocab, state.seedU16, state.tempIdx);
-    }
+    state.session = new InfiniteChipSession(state.model, state.vocab, state.seedU16, state.tempIdx);
     const first = state.session.generateNextPhrase();
     const second = state.session.generateNextPhrase();
     state.phrases = [first, second];
   } else {
-    const song = (state.modelId === "hq" && state.hqModel)
-      ? composeFullSongHq(state.hqModel, state.vocab, state.seedU16, state.tempIdx)
-      : composeFullSong(state.model, state.vocab, state.seedU16, state.tempIdx, false);
+    const song = composeFullSong(state.model, state.vocab, state.seedU16, state.tempIdx, false);
     state.phrases = fullSongToPhrases(song, state.vocab);
     state.session = null;
   }
@@ -761,7 +744,7 @@ function updateMediaSession() {
     if (typeof window.MediaMetadata === "function") {
       const modelLabel = isChq2Model(state.modelId)
         ? CHQ2_VARIANTS[state.modelId].label
-        : (state.modelId === "hq" ? "HQ 1.3M Transformer" : "SNES 38K MinGRU");
+        : "SNES 38K MinGRU";
       navigator.mediaSession.metadata = new window.MediaMetadata({
         title: `Infinite Chiptune · ${sectionName}`,
         artist: `${modelLabel} · Seed 0x${hex}`,
@@ -1271,9 +1254,7 @@ function drawTrackerFrame() {
 
   ctx.fillStyle = "#6e7a90";
   const chq2Meta = isChq2Model(state.modelId) ? state.chq2Metas[state.modelId] : null;
-  const hmTitle = chq2Meta
-    ? `CHQ2 L${chq2Meta.nLayers} STATE`
-    : (state.modelId === "hq" ? "TRANSFORMER L6 STATE" : "MINGRU h[2][64] STATE");
+  const hmTitle = chq2Meta ? `CHQ2 L${chq2Meta.nLayers} STATE` : "MINGRU h[2][64] STATE";
   ctx.fillText(hmTitle, hmX + 8, botY + 12);
 
   const cellW = (hmW - 16) / 64;
@@ -1289,8 +1270,8 @@ function drawTrackerFrame() {
   }
   ctx.fillStyle = "#4b5568";
   ctx.font = "500 8px 'IBM Plex Mono', monospace";
-  const lMid = chq2Meta ? `L${Math.max(1, chq2Meta.nLayers >> 1)}` : (state.modelId === "hq" ? "L3" : "L0");
-  const lTop = chq2Meta ? `L${chq2Meta.nLayers}` : (state.modelId === "hq" ? "L6" : "L1");
+  const lMid = chq2Meta ? `L${Math.max(1, chq2Meta.nLayers >> 1)}` : "L0";
+  const lTop = chq2Meta ? `L${chq2Meta.nLayers}` : "L1";
   ctx.fillText(lMid, hmX + 10, botY + 47);
   ctx.fillText(lTop, hmX + 10, botY + 79);
 
@@ -1429,27 +1410,15 @@ function wireControls() {
     }
   });
 
-  // Model toggle (SNES 38K MinGRU <-> HQ 1.3M CHQ1 <-> CHQ2 Polyphonic)
+  // Model toggle (SNES 38K MinGRU <-> CHQ2-S / CHQ2-M / CHQ2-L)
   if (els.modelGroup) {
     els.modelGroup.addEventListener("click", async (e) => {
       const btn = e.target.closest(".seg-btn");
-      if (!btn || !state.ready || state.hqLoading || state.chq2Loading) return;
+      if (!btn || !state.ready || state.chq2Loading) return;
       const targetModel = btn.dataset.model;
       if (targetModel === state.modelId) return;
 
-      if (targetModel === "hq" && !state.hqModel) {
-        state.hqLoading = true;
-        els.modelVal.textContent = "Loading 1.3 MB…";
-        try {
-          state.hqModel = await loadHqModel("./chiptune_hq.bin");
-        } catch (err) {
-          console.error("Failed to load HQ model:", err);
-          els.modelVal.textContent = "Load failed";
-          state.hqLoading = false;
-          return;
-        }
-        state.hqLoading = false;
-      } else if (isChq2Model(targetModel)) {
+      if (isChq2Model(targetModel)) {
         try {
           const meta = await ensureChq2Loaded(targetModel);
           if (!meta) return;
@@ -1691,9 +1660,7 @@ async function boot() {
   populateKeys();
   wireControls();
 
-  if (urlCfg.model === "hq") {
-    els.loadingOverlay.textContent = "Decoding HQ 1.3 MB Transformer & 10.7 KB Sony BRR Soundfont…";
-  } else if (isChq2Model(urlCfg.model)) {
+  if (isChq2Model(urlCfg.model)) {
     const v = CHQ2_VARIANTS[urlCfg.model];
     els.loadingOverlay.textContent = `Decoding ${v.short} (${v.sizeLbl}) Polyphonic Transformer & 10.7 KB Sony BRR Soundfont…`;
   }
@@ -1703,14 +1670,7 @@ async function boot() {
       loadChipAssets(".."),
       loadChipSoundfont("../spc/out/spc_brr_data.bin", "../spc/out/spc_soundfont_meta.json"),
     ];
-    if (urlCfg.model === "hq") {
-      loads.push(
-        loadHqModel("./chiptune_hq.bin").catch((err) => {
-          console.error("Failed to load HQ model from URL param:", err);
-          return null;
-        })
-      );
-    } else if (isChq2Model(urlCfg.model)) {
+    if (isChq2Model(urlCfg.model)) {
       loads.push(
         ensureChq2Loaded(urlCfg.model).catch((err) => {
           console.error(`Failed to load ${urlCfg.model} from URL param:`, err);
@@ -1738,11 +1698,7 @@ async function boot() {
       if (els.scaleVal) els.scaleVal.textContent = state.chq2Scale.charAt(0).toUpperCase() + state.chq2Scale.slice(1);
     }
 
-    if (urlCfg.model === "hq" && extraModel) {
-      state.hqModel = extraModel;
-      state.modelId = "hq";
-      setActiveSeg(els.modelGroup, "data-model", "hq");
-    } else if (isChq2Model(urlCfg.model) && extraModel) {
+    if (isChq2Model(urlCfg.model) && extraModel) {
       state.modelId = urlCfg.model;
       setActiveSeg(els.modelGroup, "data-model", urlCfg.model);
     }
