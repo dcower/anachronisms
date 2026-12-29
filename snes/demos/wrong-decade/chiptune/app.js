@@ -37,6 +37,13 @@ import {
   composeFullSongHq,
 } from "./hq_engine.js";
 
+import {
+  loadChq2Model,
+  Chq2InfiniteSession,
+  composeFullSongChq2,
+  CHQ2_ARP_NAMES,
+} from "./chq2_engine.js";
+
 // =============================================================================
 // App State
 // =============================================================================
@@ -66,8 +73,18 @@ function parseUrlParams(searchStr) {
   }
 
   const rawModel = (params.get("model") || "").trim().toLowerCase();
-  if (rawModel === "hq" || rawModel === "snes") {
+  if (rawModel === "hq" || rawModel === "snes" || rawModel === "chq2") {
     cfg.model = rawModel;
+  }
+
+  const rawStyle = (params.get("style") || "").trim().toLowerCase();
+  if (rawStyle === "auto" || rawStyle === "keygen" || rawStyle === "nes" || rawStyle === "demo") {
+    cfg.chq2Style = rawStyle;
+  }
+
+  const rawScale = (params.get("scale") || "").trim().toLowerCase();
+  if (rawScale === "auto" || rawScale === "minor" || rawScale === "major") {
+    cfg.chq2Scale = rawScale;
   }
 
   const rawMode = (params.get("mode") || "").trim().toLowerCase();
@@ -132,7 +149,11 @@ function buildUrlSearch() {
   const params = new URLSearchParams();
   params.set("seed", (state.seedU16 & 0xffff).toString(16).toUpperCase().padStart(4, "0"));
 
-  if (state.modelId === "hq") params.set("model", "hq");
+  if (state.modelId === "hq" || state.modelId === "chq2") params.set("model", state.modelId);
+  if (state.modelId === "chq2") {
+    if (state.chq2Style && state.chq2Style !== "auto") params.set("style", state.chq2Style);
+    if (state.chq2Scale && state.chq2Scale !== "auto") params.set("scale", state.chq2Scale);
+  }
   if (state.mode === "song") params.set("mode", "song");
   if (state.tempIdx !== DEFAULT_TEMP) {
     params.set("temp", TEMP_SLUGS[state.tempIdx] || String(state.tempIdx));
@@ -190,7 +211,18 @@ const state = {
   model: null,
   hqModel: null,
   hqLoading: false,
-  modelId: "snes", // "snes" | "hq"
+  chq2Model: null,
+  chq2Meta: null,
+  chq2Loading: false,
+  chq2Worker: null,
+  chq2WorkerReady: false,
+  chq2ReqId: 0,
+  chq2Pending: new Map(),
+  chq2Prefetching: false,
+  chq2TotalTokens: 0,
+  chq2Style: "auto",
+  chq2Scale: "auto",
+  modelId: "snes", // "snes" | "hq" | "chq2"
   vocab: null,
   seeds: [],
   soundfont: null,
@@ -253,6 +285,11 @@ const els = {
   modelGroup: $("model-group"),
   modelBadge: $("model-badge"),
   modelVal: $("model-val"),
+  chq2Opts: $("chq2-opts"),
+  styleGroup: $("style-group"),
+  styleVal: $("style-val"),
+  scaleGroup: $("scale-group"),
+  scaleVal: $("scale-val"),
   tempGroup: $("temp-group"),
   tempVal: $("temp-val"),
   bankGroup: $("bank-group"),
@@ -356,13 +393,183 @@ function ensureSeedOption(seedU16) {
   els.seedSelect.value = val;
 }
 
+function createChq2WorkerClient() {
+  if (typeof Worker !== "function") return null;
+  try {
+    const w = new Worker("./chq2_worker.js", { type: "module" });
+    w.onmessage = (e) => {
+      const { id, ok, error, ...rest } = e.data || {};
+      const pending = state.chq2Pending.get(id);
+      if (!pending) return;
+      state.chq2Pending.delete(id);
+      if (ok) pending.resolve(rest);
+      else pending.reject(new Error(error || "CHQ2 worker error"));
+    };
+    w.onerror = (err) => {
+      console.warn("CHQ2 worker failed, falling back to main thread:", err.message || err);
+      state.chq2WorkerReady = false;
+      for (const [, p] of state.chq2Pending) p.reject(new Error("CHQ2 worker terminated"));
+      state.chq2Pending.clear();
+    };
+    return w;
+  } catch (_) {
+    return null;
+  }
+}
+
+function callChq2Worker(cmd, payload = {}) {
+  return new Promise((resolve, reject) => {
+    if (!state.chq2Worker) {
+      reject(new Error("No CHQ2 worker"));
+      return;
+    }
+    const id = ++state.chq2ReqId;
+    state.chq2Pending.set(id, { resolve, reject });
+    state.chq2Worker.postMessage({ id, cmd, ...payload });
+  });
+}
+
+async function ensureChq2Loaded() {
+  if (state.chq2Meta && (state.chq2WorkerReady || state.chq2Model)) return state.chq2Meta;
+  if (state.chq2Loading) return null;
+  state.chq2Loading = true;
+  if (els.modelVal) els.modelVal.textContent = "Loading CHQ2…";
+
+  try {
+    if (!state.chq2Worker) {
+      state.chq2Worker = createChq2WorkerClient();
+    }
+    if (state.chq2Worker) {
+      try {
+        const res = await callChq2Worker("load", { url: "./chiptune_chq2.bin" });
+        state.chq2Meta = res.meta;
+        state.chq2WorkerReady = true;
+        return state.chq2Meta;
+      } catch (err) {
+        console.warn("CHQ2 worker load failed, using main thread:", err);
+        state.chq2WorkerReady = false;
+      }
+    }
+    const m = await loadChq2Model("./chiptune_chq2.bin");
+    state.chq2Model = m;
+    state.chq2Meta = {
+      bytes: m.bytes,
+      nParams: m.nParams,
+      nLayers: m.nLayers,
+      dModel: m.dModel,
+      nHeads: m.nHeads,
+      dFf: m.dFf,
+      maxSeqLen: m.maxSeqLen,
+      crc32: m.crc32,
+    };
+    return state.chq2Meta;
+  } finally {
+    state.chq2Loading = false;
+  }
+}
+
+function updateModelBadgeUI() {
+  if (els.chq2Opts) els.chq2Opts.hidden = state.modelId !== "chq2";
+  if (state.modelId === "chq2" && state.chq2Meta) {
+    const mb = (state.chq2Meta.bytes / (1024 * 1024)).toFixed(2);
+    const kLbl = state.chq2Meta.nParams >= 1e6
+      ? `${(state.chq2Meta.nParams / 1e6).toFixed(2)}M`
+      : `${Math.round(state.chq2Meta.nParams / 1e3)}K`;
+    els.modelBadge.textContent = `CHQ2 · ${kLbl}`;
+    els.modelVal.textContent = `Poly · ${mb} MB`;
+  } else if (state.modelId === "hq" && state.hqModel) {
+    const mb = (state.hqModel.bytes / (1024 * 1024)).toFixed(2);
+    const mParams = (state.hqModel.nParams / 1e6).toFixed(2);
+    els.modelBadge.textContent = `CHQ1 · ${mParams}M`;
+    els.modelVal.textContent = `HQ · ${mb} MB`;
+  } else {
+    els.modelBadge.textContent = "CHIP v1 · 38K";
+    els.modelVal.textContent = "SNES · 17 KB";
+  }
+}
+
+function prefetchChq2IfNeeded() {
+  if (state.modelId !== "chq2" || state.mode !== "infinite" || !state.chq2WorkerReady || state.chq2Prefetching) return;
+  if (state.phrases.length - state.curPhraseIdx >= 3) return;
+  const genToken = state.seedU16 ^ (state.chq2Style.length << 17) ^ (state.chq2Scale.length << 21);
+  state.chq2Prefetching = true;
+  callChq2Worker("next").then((res) => {
+    state.chq2Prefetching = false;
+    if (state.modelId !== "chq2" || state.mode !== "infinite") return;
+    if (genToken !== (state.seedU16 ^ (state.chq2Style.length << 17) ^ (state.chq2Scale.length << 21))) return;
+    state.phrases.push(res.phrase);
+    state.chq2TotalTokens = res.totalTokens || state.chq2TotalTokens;
+    if (state.phrases.length > 16) {
+      state.phrases.shift();
+      state.curPhraseIdx = Math.max(0, state.curPhraseIdx - 1);
+    }
+  }).catch(() => {
+    state.chq2Prefetching = false;
+  });
+}
+
 function initSequence(seedU16, resetPlayhead = true) {
   state.seedU16 = seedU16 & 0xffff;
   ensureSeedOption(state.seedU16);
   if (state.synth) state.synth.resetSequenceState();
   state.visualQueue = [];
 
-  if (state.mode === "infinite") {
+  if (state.modelId === "chq2" && (state.chq2WorkerReady || state.chq2Model)) {
+    const opts = { style: state.chq2Style, scale: state.chq2Scale };
+    if (state.chq2WorkerReady) {
+      // Async init in worker; keep current phrases until first arrives if already playing,
+      // or show loading badge briefly on cold switch.
+      state.session = null;
+      state.chq2TotalTokens = 0;
+      const mySeed = state.seedU16;
+      const myMode = state.mode;
+      const myStyle = state.chq2Style;
+      const myScale = state.chq2Scale;
+      state.chq2Prefetching = true;
+      (async () => {
+        try {
+          await callChq2Worker("init", { seedU16: mySeed, tempIdx: state.tempIdx, opts });
+          const p1 = await callChq2Worker("next");
+          const p2 = await callChq2Worker("next");
+          if (state.modelId !== "chq2" || state.seedU16 !== mySeed || state.mode !== myMode || state.chq2Style !== myStyle || state.chq2Scale !== myScale) {
+            state.chq2Prefetching = false;
+            return;
+          }
+          state.phrases = [p1.phrase, p2.phrase];
+          state.chq2TotalTokens = p2.totalTokens || 0;
+          if (resetPlayhead) {
+            state.curPhraseIdx = 0;
+            state.curBarInPhrase = 0;
+            state.curRowInBar = 0;
+            state.totalBarsPlayed = 0;
+            state.visPhrase = state.phrases[0];
+            state.visBarInPhrase = 0;
+            state.visRowInBar = 0;
+          }
+          if (state.playing && state.synth && state.synth.ctx) {
+            state.nextRowTime = state.synth.ctx.currentTime + 0.04;
+          }
+          state.chq2Prefetching = false;
+          updateStatsUI();
+          updateMediaSession();
+          prefetchChq2IfNeeded();
+        } catch (err) {
+          console.error("CHQ2 worker init failed:", err);
+          state.chq2Prefetching = false;
+        }
+      })();
+      syncUrlParams();
+      return;
+    } else if (state.chq2Model) {
+      if (state.mode === "infinite") {
+        state.session = new Chq2InfiniteSession(state.chq2Model, state.seedU16, state.tempIdx, opts);
+        state.phrases = [state.session.generateNextPhrase(), state.session.generateNextPhrase()];
+      } else {
+        state.phrases = composeFullSongChq2(state.chq2Model, state.seedU16, state.tempIdx, opts);
+        state.session = null;
+      }
+    }
+  } else if (state.mode === "infinite") {
     if (state.modelId === "hq" && state.hqModel) {
       state.session = new HqInfiniteChipSession(state.hqModel, state.vocab, state.seedU16, state.tempIdx);
     } else {
@@ -395,6 +602,13 @@ function initSequence(seedU16, resetPlayhead = true) {
 }
 
 function getCurrentPhraseForSched() {
+  if (state.modelId === "chq2" && state.chq2WorkerReady) {
+    prefetchChq2IfNeeded();
+    if (state.curPhraseIdx >= state.phrases.length) {
+      state.curPhraseIdx = Math.max(0, state.phrases.length - 1);
+    }
+    return state.phrases[state.curPhraseIdx];
+  }
   if (state.mode === "infinite") {
     while (state.curPhraseIdx >= state.phrases.length - 1) {
       state.session.setTemp(state.tempIdx);
@@ -417,7 +631,9 @@ function updateStatsUI() {
   if (!p) return;
 
   els.statSection.textContent = p.sectionName;
-  const toks = state.mode === "infinite" && state.session ? state.session.totalTokens : p.tokensEmitted;
+  const toks = state.modelId === "chq2" && state.chq2WorkerReady
+    ? state.chq2TotalTokens
+    : (state.mode === "infinite" && state.session ? state.session.totalTokens : p.tokensEmitted);
   els.statTokens.textContent = String(toks);
   els.statGenMs.textContent = p.genMs > 0 ? `${p.genMs.toFixed(1)} ms` : "precomputed";
   els.statCrc.textContent = `0x${p.stateCrc.toString(16).toUpperCase().padStart(4, "0")}`;
@@ -426,7 +642,9 @@ function updateStatsUI() {
   const bars = state.phrases.slice(-exportPhrases).reduce((s, ph) => s + ph.bars.length, 0);
   els.exportCount.textContent = String(bars);
 
-  const arpLbl = ARP_STYLE_NAMES[p.arpStyle] || "16th";
+  const arpLbl = state.modelId === "chq2"
+    ? (CHQ2_ARP_NAMES[p.arpStyle] || "OFF")
+    : (ARP_STYLE_NAMES[p.arpStyle] || "16th");
   els.chordProgressionNote.textContent = `${p.chordNames.join(" – ")} · ${arpLbl}`;
   updateArcStrip(p);
 }
@@ -611,6 +829,7 @@ function scheduleTick() {
 
   while (state.nextRowTime < audioCtx.currentTime + lookahead) {
     const phrase = getCurrentPhraseForSched();
+    if (!phrase || !phrase.bars || !phrase.bars.length) return;
     const bar = phrase.bars[state.curBarInPhrase];
     const hits = state.synth.scheduleRow(
       phrase,
@@ -1171,11 +1390,11 @@ function wireControls() {
     }
   });
 
-  // Model toggle (SNES 38K MinGRU <-> HQ 1.3M Transformer)
+  // Model toggle (SNES 38K MinGRU <-> HQ 1.3M CHQ1 <-> CHQ2 Polyphonic)
   if (els.modelGroup) {
     els.modelGroup.addEventListener("click", async (e) => {
       const btn = e.target.closest(".seg-btn");
-      if (!btn || !state.ready || state.hqLoading) return;
+      if (!btn || !state.ready || state.hqLoading || state.chq2Loading) return;
       const targetModel = btn.dataset.model;
       if (targetModel === state.modelId) return;
 
@@ -1191,24 +1410,53 @@ function wireControls() {
           return;
         }
         state.hqLoading = false;
+      } else if (targetModel === "chq2") {
+        try {
+          const meta = await ensureChq2Loaded();
+          if (!meta) return;
+        } catch (err) {
+          console.error("Failed to load CHQ2 model:", err);
+          els.modelVal.textContent = "Load failed";
+          return;
+        }
       }
 
       state.modelId = targetModel;
       setActiveSeg(els.modelGroup, "data-model", targetModel);
-      if (targetModel === "hq") {
-        const mb = (state.hqModel.bytes / (1024 * 1024)).toFixed(2);
-        const mParams = (state.hqModel.nParams / 1e6).toFixed(2);
-        els.modelBadge.textContent = `CHQ1 · ${mParams}M`;
-        els.modelVal.textContent = `HQ · ${mb} MB`;
-      } else {
-        els.modelBadge.textContent = "CHIP v1 · 38K";
-        els.modelVal.textContent = "SNES · 17 KB";
-      }
+      updateModelBadgeUI();
 
       initSequence(state.seedU16, true);
       if (state.playing && state.synth && state.synth.ctx) {
         state.nextRowTime = state.synth.ctx.currentTime + 0.04;
       }
+    });
+  }
+
+  // CHQ2 Style & Scale selectors
+  if (els.styleGroup) {
+    els.styleGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn || !state.ready) return;
+      const val = btn.dataset.style;
+      if (val === state.chq2Style) return;
+      state.chq2Style = val;
+      setActiveSeg(els.styleGroup, "data-style", val);
+      els.styleVal.textContent = val.charAt(0).toUpperCase() + val.slice(1);
+      if (state.modelId === "chq2") initSequence(state.seedU16, true);
+      else syncUrlParams();
+    });
+  }
+  if (els.scaleGroup) {
+    els.scaleGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn || !state.ready) return;
+      const val = btn.dataset.scale;
+      if (val === state.chq2Scale) return;
+      state.chq2Scale = val;
+      setActiveSeg(els.scaleGroup, "data-scale", val);
+      els.scaleVal.textContent = val.charAt(0).toUpperCase() + val.slice(1);
+      if (state.modelId === "chq2") initSequence(state.seedU16, true);
+      else syncUrlParams();
     });
   }
 
@@ -1355,6 +1603,9 @@ function wireControls() {
 function setTemp(tIdx) {
   state.tempIdx = Math.max(0, Math.min(3, tIdx));
   if (state.session) state.session.setTemp(state.tempIdx);
+  if (state.modelId === "chq2" && state.chq2WorkerReady) {
+    callChq2Worker("setTemp", { tempIdx: state.tempIdx }).catch(() => {});
+  }
   setActiveSeg(els.tempGroup, "data-temp", state.tempIdx);
   els.tempVal.textContent = `${TEMP_NAMES[state.tempIdx]} · ${TEMPERATURES[state.tempIdx].toFixed(2)}`;
   syncUrlParams();
@@ -1402,6 +1653,8 @@ async function boot() {
 
   if (urlCfg.model === "hq") {
     els.loadingOverlay.textContent = "Decoding HQ 1.3 MB Transformer & 10.7 KB Sony BRR Soundfont…";
+  } else if (urlCfg.model === "chq2") {
+    els.loadingOverlay.textContent = "Decoding CHQ2 Polyphonic Transformer & 10.7 KB Sony BRR Soundfont…";
   }
 
   try {
@@ -1416,9 +1669,16 @@ async function boot() {
           return null;
         })
       );
+    } else if (urlCfg.model === "chq2") {
+      loads.push(
+        ensureChq2Loaded().catch((err) => {
+          console.error("Failed to load CHQ2 model from URL param:", err);
+          return null;
+        })
+      );
     }
 
-    const [assets, soundfont, hqModel] = await Promise.all(loads);
+    const [assets, soundfont, extraModel] = await Promise.all(loads);
 
     state.model = assets.model;
     state.vocab = assets.vocab;
@@ -1426,15 +1686,26 @@ async function boot() {
     state.soundfont = soundfont;
     state.synth = new ChipSynth(soundfont);
 
-    if (hqModel) {
-      state.hqModel = hqModel;
+    if (urlCfg.chq2Style) {
+      state.chq2Style = urlCfg.chq2Style;
+      if (els.styleGroup) setActiveSeg(els.styleGroup, "data-style", state.chq2Style);
+      if (els.styleVal) els.styleVal.textContent = state.chq2Style.charAt(0).toUpperCase() + state.chq2Style.slice(1);
+    }
+    if (urlCfg.chq2Scale) {
+      state.chq2Scale = urlCfg.chq2Scale;
+      if (els.scaleGroup) setActiveSeg(els.scaleGroup, "data-scale", state.chq2Scale);
+      if (els.scaleVal) els.scaleVal.textContent = state.chq2Scale.charAt(0).toUpperCase() + state.chq2Scale.slice(1);
+    }
+
+    if (urlCfg.model === "hq" && extraModel) {
+      state.hqModel = extraModel;
       state.modelId = "hq";
       setActiveSeg(els.modelGroup, "data-model", "hq");
-      const mb = (hqModel.bytes / (1024 * 1024)).toFixed(2);
-      const mParams = (hqModel.nParams / 1e6).toFixed(2);
-      els.modelBadge.textContent = `CHQ1 · ${mParams}M`;
-      els.modelVal.textContent = `HQ · ${mb} MB`;
+    } else if (urlCfg.model === "chq2" && extraModel) {
+      state.modelId = "chq2";
+      setActiveSeg(els.modelGroup, "data-model", "chq2");
     }
+    updateModelBadgeUI();
 
     if (urlCfg.mode) {
       state.mode = urlCfg.mode;

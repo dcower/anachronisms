@@ -1,0 +1,554 @@
+{
+  "vocab_size": 200,
+  "pad": 0,
+  "bos": 1,
+  "eos": 2,
+  "bar": 3,
+  "style_base": 4,
+  "style_names": [
+    "KEYGEN",
+    "NES",
+    "DEMO",
+    "CHIP"
+  ],
+  "mode_base": 8,
+  "mode_names": [
+    "MINOR",
+    "MAJOR"
+  ],
+  "sec_base": 10,
+  "sec_names": [
+    "INTRO",
+    "A",
+    "A'",
+    "B",
+    "BREAK",
+    "CLIMAX"
+  ],
+  "trk_base": 16,
+  "trk_lead": 16,
+  "trk_harm": 17,
+  "trk_bass": 18,
+  "trk_drum": 19,
+  "chord_base": 20,
+  "chords": [
+    {
+      "name": "Am",
+      "rootMidi": 57,
+      "intervals": [
+        0,
+        3,
+        7
+      ]
+    },
+    {
+      "name": "F",
+      "rootMidi": 53,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "C",
+      "rootMidi": 48,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "G",
+      "rootMidi": 55,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "Dm",
+      "rootMidi": 50,
+      "intervals": [
+        0,
+        3,
+        7
+      ]
+    },
+    {
+      "name": "Em",
+      "rootMidi": 52,
+      "intervals": [
+        0,
+        3,
+        7
+      ]
+    },
+    {
+      "name": "E",
+      "rootMidi": 52,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "E7",
+      "rootMidi": 52,
+      "intervals": [
+        0,
+        4,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "Am7",
+      "rootMidi": 57,
+      "intervals": [
+        0,
+        3,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "Fmaj7",
+      "rootMidi": 53,
+      "intervals": [
+        0,
+        4,
+        7,
+        11
+      ]
+    },
+    {
+      "name": "Cmaj7",
+      "rootMidi": 48,
+      "intervals": [
+        0,
+        4,
+        7,
+        11
+      ]
+    },
+    {
+      "name": "G7",
+      "rootMidi": 55,
+      "intervals": [
+        0,
+        4,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "Dm7",
+      "rootMidi": 50,
+      "intervals": [
+        0,
+        3,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "Em7",
+      "rootMidi": 52,
+      "intervals": [
+        0,
+        3,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "Asus4",
+      "rootMidi": 57,
+      "intervals": [
+        0,
+        5,
+        7
+      ]
+    },
+    {
+      "name": "Esus4",
+      "rootMidi": 52,
+      "intervals": [
+        0,
+        5,
+        7
+      ]
+    },
+    {
+      "name": "Dsus4",
+      "rootMidi": 50,
+      "intervals": [
+        0,
+        5,
+        7
+      ]
+    },
+    {
+      "name": "Csus2",
+      "rootMidi": 48,
+      "intervals": [
+        0,
+        2,
+        7
+      ]
+    },
+    {
+      "name": "Gsus4",
+      "rootMidi": 55,
+      "intervals": [
+        0,
+        5,
+        7
+      ]
+    },
+    {
+      "name": "D",
+      "rootMidi": 50,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "D7",
+      "rootMidi": 50,
+      "intervals": [
+        0,
+        4,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "A",
+      "rootMidi": 57,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "A7",
+      "rootMidi": 57,
+      "intervals": [
+        0,
+        4,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "Fm",
+      "rootMidi": 53,
+      "intervals": [
+        0,
+        3,
+        7
+      ]
+    },
+    {
+      "name": "Bb",
+      "rootMidi": 58,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "Eb",
+      "rootMidi": 51,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "Ab",
+      "rootMidi": 56,
+      "intervals": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "name": "Bdim",
+      "rootMidi": 59,
+      "intervals": [
+        0,
+        3,
+        6
+      ]
+    },
+    {
+      "name": "G#dim",
+      "rootMidi": 56,
+      "intervals": [
+        0,
+        3,
+        6
+      ]
+    },
+    {
+      "name": "F#m",
+      "rootMidi": 54,
+      "intervals": [
+        0,
+        3,
+        7
+      ]
+    },
+    {
+      "name": "Bm",
+      "rootMidi": 59,
+      "intervals": [
+        0,
+        3,
+        7
+      ]
+    },
+    {
+      "name": "B7",
+      "rootMidi": 59,
+      "intervals": [
+        0,
+        4,
+        7,
+        10
+      ]
+    },
+    {
+      "name": "C_oct",
+      "rootMidi": 48,
+      "intervals": [
+        0,
+        12
+      ]
+    },
+    {
+      "name": "G_oct",
+      "rootMidi": 55,
+      "intervals": [
+        0,
+        12
+      ]
+    },
+    {
+      "name": "A_oct",
+      "rootMidi": 57,
+      "intervals": [
+        0,
+        12
+      ]
+    },
+    {
+      "name": "D_oct",
+      "rootMidi": 50,
+      "intervals": [
+        0,
+        12
+      ]
+    }
+  ],
+  "arp_base": 56,
+  "arp_names": [
+    "OFF",
+    "TRILL_16",
+    "TRILL_8",
+    "MEL_UP",
+    "MEL_UPDN",
+    "OCT_BOUNCE",
+    "CHORD_8",
+    "SHIMMER"
+  ],
+  "rest": 64,
+  "pitch_base": 65,
+  "pitch_min_midi": 36,
+  "pitch_max_midi": 95,
+  "track_midi_range": {
+    "lead": [
+      55,
+      95
+    ],
+    "harm": [
+      48,
+      88
+    ],
+    "bass": [
+      36,
+      67
+    ]
+  },
+  "drum_base": 125,
+  "drum_masks": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    5,
+    6,
+    9,
+    10,
+    17,
+    18,
+    3,
+    32,
+    64,
+    128,
+    129
+  ],
+  "dur_base": 141,
+  "n_dur": 16,
+  "dur_fx_base": 157,
+  "dur_fx_table": [
+    {
+      "dur": 1,
+      "fx": "cut"
+    },
+    {
+      "dur": 2,
+      "fx": "cut"
+    },
+    {
+      "dur": 3,
+      "fx": "cut"
+    },
+    {
+      "dur": 4,
+      "fx": "cut"
+    },
+    {
+      "dur": 5,
+      "fx": "cut"
+    },
+    {
+      "dur": 6,
+      "fx": "cut"
+    },
+    {
+      "dur": 7,
+      "fx": "cut"
+    },
+    {
+      "dur": 8,
+      "fx": "cut"
+    },
+    {
+      "dur": 2,
+      "fx": "vib"
+    },
+    {
+      "dur": 3,
+      "fx": "vib"
+    },
+    {
+      "dur": 4,
+      "fx": "vib"
+    },
+    {
+      "dur": 6,
+      "fx": "vib"
+    },
+    {
+      "dur": 8,
+      "fx": "vib"
+    },
+    {
+      "dur": 10,
+      "fx": "vib"
+    },
+    {
+      "dur": 12,
+      "fx": "vib"
+    },
+    {
+      "dur": 16,
+      "fx": "vib"
+    },
+    {
+      "dur": 1,
+      "fx": "slide"
+    },
+    {
+      "dur": 2,
+      "fx": "slide"
+    },
+    {
+      "dur": 3,
+      "fx": "slide"
+    },
+    {
+      "dur": 4,
+      "fx": "slide"
+    },
+    {
+      "dur": 6,
+      "fx": "slide"
+    },
+    {
+      "dur": 8,
+      "fx": "slide"
+    },
+    {
+      "dur": 12,
+      "fx": "slide"
+    },
+    {
+      "dur": 16,
+      "fx": "slide"
+    },
+    {
+      "dur": 1,
+      "fx": "acc"
+    },
+    {
+      "dur": 2,
+      "fx": "acc"
+    },
+    {
+      "dur": 3,
+      "fx": "acc"
+    },
+    {
+      "dur": 4,
+      "fx": "acc"
+    },
+    {
+      "dur": 6,
+      "fx": "acc"
+    },
+    {
+      "dur": 8,
+      "fx": "acc"
+    },
+    {
+      "dur": 12,
+      "fx": "acc"
+    },
+    {
+      "dur": 16,
+      "fx": "acc"
+    }
+  ],
+  "energy_base": 189,
+  "energy_names": [
+    "LOW",
+    "MID",
+    "HIGH",
+    "PEAK"
+  ]
+}

@@ -502,9 +502,13 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
       const optsV = { attackSec: 0.004, pluck: false };
 
       if ((fx & 0xf0) === 0xe0) {
-        // ECx note cut (staccato)
-        const cutTicks = fx & 0x0f;
-        durSec = Math.min(durSec, Math.max(tickSec * 1.5, cutTicks * tickSec));
+        // ECx note cut (proportional for CHQ2 so long notes don't leave dead silence)
+        if (bar.chq2ArpMode !== undefined) {
+          durSec = Math.max(tickSec * 2.5, durSec * 0.52);
+        } else {
+          const cutTicks = fx & 0x0f;
+          durSec = Math.min(durSec, Math.max(tickSec * 1.5, cutTicks * tickSec));
+        }
       } else if ((fx & 0xf0) === 0x40) {
         // 4xy immediate vibrato
         const depth = fx & 0x0f;
@@ -557,58 +561,133 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     }
   }
 
-  // Optional Counter-melody on V1
+  // Optional Counter-melody / Learned Harmony on V1
   if (bar.counterRows) {
     const cn = bar.counterRows[rowIdx * 2];
+    const cfx = bar.counterRows[rowIdx * 2 + 1];
     if (cn >= 0x20) {
       const cd = measureNoteDurRows(bar.counterRows, rowIdx);
+      let cDurSec = cd * rowDurSec;
       const cmidi = cn + totalTrans;
-      playPitchedVoice("echo", 5, cmidi, time, cd * rowDurSec, 0.14, "right", 0.38, {
-        attackSec: 0.008,
+      const cOpts = {
+        attackSec: 0.006,
         vibDepthSemi: cd >= 4 ? 0.18 : 0,
         vibDelaySec: 0.1,
-      });
+      };
+      if ((cfx & 0xf0) === 0xe0) {
+        if (bar.chq2ArpMode !== undefined) {
+          cDurSec = Math.max(tickSec * 2.5, cDurSec * 0.52);
+        } else {
+          cDurSec = Math.min(cDurSec, Math.max(tickSec * 1.5, (cfx & 0x0f) * tickSec));
+        }
+      } else if ((cfx & 0xf0) === 0x40) {
+        cOpts.vibDepthSemi = 0.07 * (cfx & 0x0f);
+        cOpts.vibDelaySec = 0.0;
+      } else if ((cfx & 0xf0) === 0x30) {
+        cOpts.slideFromMidi = state.lastCounterMidi || cmidi;
+      } else if ((cfx & 0xf0) === 0x90) {
+        cOpts.retrigCount = Math.max(2, Math.round(6 / Math.max(1, cfx & 0x0f)));
+      }
+      const cSrcn = bank === "saw2029" ? 8 : bank === "velvet" ? 9 : 5;
+      const cAmp = bar.chq2ArpMode !== undefined ? 0.135 * duck : 0.14;
+      chokeVoice(state.activeCounter, time);
+      state.activeCounter = playPitchedVoice("echo", cSrcn, cmidi, time, cDurSec, cAmp, "right", 0.30, cOpts);
+      state.lastCounterMidi = cmidi;
       hits.v1 = 0.9;
     }
   }
 
   // ---------------------------------------------------------------------------
-  // V2: 60 Hz 0xy Keygen Chord Arpeggiator (monophonic pitch-stepped BufferSource)
+  // V2: Arpeggiator (60 Hz 0xy trill for SNES/CHQ1; 8-mode melodic+trill for CHQ2)
   // ---------------------------------------------------------------------------
   if (bar.arpEn && !bar.finalStab && !(bar.dropB4 && rowIdx >= 12) && !(bar.restR15 && rowIdx === 15)) {
-    const skipRow =
-      (bar.fissionRoll && rowIdx % 2 === 1) ||
-      (bar.arpStyle === 1 && rowIdx % 2 === 1);
+    const chq2Mode = bar.chq2ArpMode;
+    let rootM = bar.chord.arpRoot + totalTrans + (bar.arpOct || 0);
+    if (rootM < 60) rootM += 12; // Lift low chords into clean chime register so 60 Hz stepping never gargles
+    const arpDuck = isKick ? 0.82 : 1.0;
+    const arpSrcn = bank === "velvet" ? 9 : 1; // Bright nasal PULSE_12 (authentic C64/SNES arp)
+    const arpInst = soundfont.instruments[arpSrcn];
 
-    if (!skipRow) {
-      let rootM = bar.chord.arpRoot + totalTrans + (bar.arpOct || 0);
-      if (rootM < 60) rootM += 12; // Lift low chords into clean chime register so 60 Hz stepping never gargles
-      const xy = bar.chord.arpXy;
-      const s1 = (xy >> 4) & 0x0f;
-      const s2 = xy & 0x0f;
-      const intervals = xy === 0x0c ? [0, 12, 0] : [0, s1, s2];
-      const durTicks = bar.arpStyle === 0 ? 5 : 6;
-      const arpDuck = isKick ? 0.82 : 1.0;
-      const arpAmp = (bar.halfTime ? 0.21 : 0.27) * arpDuck;
-      const arpSrcn = bank === "velvet" ? 9 : 1; // Bright nasal PULSE_12 (authentic C64/SNES arp)
-      const arpInst = soundfont.instruments[arpSrcn];
-
-      if (arpInst) {
-        const rateSteps = [];
-        for (let tk = 0; tk < durTicks; tk++) {
-          const semi = intervals[tk % 3];
-          rateSteps.push({
-            rate: midiToHz(rootM + semi) / arpInst.nativeHz,
-            time: time + tk * tickSec,
+    if (chq2Mode !== undefined) {
+      if (chq2Mode === 0) {
+        // OFF
+      } else if (chq2Mode === 1 || chq2Mode === 2) {
+        // Classic 60 Hz chord trill (16th or 8th)
+        const skip = chq2Mode === 2 && (rowIdx % 2 === 1);
+        if (!skip && arpInst) {
+          const ivs = bar.chord.intervals && bar.chord.intervals.length >= 2 ? bar.chord.intervals : [0, 3, 7];
+          const durTicks = chq2Mode === 1 ? 5 : 6;
+          const rateSteps = [];
+          for (let tk = 0; tk < durTicks; tk++) {
+            const semi = ivs[tk % Math.min(3, ivs.length)];
+            rateSteps.push({
+              rate: midiToHz(rootM + semi) / arpInst.nativeHz,
+              time: time + tk * tickSec,
+            });
+          }
+          playPitchedVoice("arp", arpSrcn, rootM, time, durTicks * tickSec, 0.24 * arpDuck, "left", 0.08, {
+            attackSec: 0.002,
+            pluck: false,
+            rateSteps,
+          });
+          hits.v2 = 0.82 * arpDuck;
+        }
+      } else if (chq2Mode === 3 || chq2Mode === 4 || chq2Mode === 5 || chq2Mode === 7) {
+        // Musical 16th-note individual chord-tone arps (MEL_UP, MEL_UPDN, OCT_BOUNCE, SHIMMER)
+        const ivs = bar.chord.intervals && bar.chord.intervals.length >= 2 ? bar.chord.intervals : [0, 4, 7];
+        let pattern;
+        if (chq2Mode === 3) pattern = [...ivs, ivs[0] + 12];
+        else if (chq2Mode === 4) pattern = [...ivs, ivs[0] + 12, ...ivs.slice(1).reverse()];
+        else if (chq2Mode === 5) pattern = [0, 12];
+        else pattern = [12, 12 + (ivs[1] || 7), 24, 12 + (ivs[2] || 7)]; // SHIMMER high sparkle
+        const semi = pattern[rowIdx % pattern.length];
+        const noteM = Math.min(100, rootM + semi);
+        playPitchedVoice("arp", arpSrcn, noteM, time, rowDurSec * 0.88, (chq2Mode === 7 ? 0.16 : 0.21) * arpDuck, "left", chq2Mode === 7 ? 0.22 : 0.12, {
+          attackSec: 0.002,
+          pluck: true,
+        });
+        hits.v2 = 0.78 * arpDuck;
+      } else if (chq2Mode === 6 && (rowIdx % 2 === 0)) {
+        // CHORD_8: pulsing 8th-note triad/power stab
+        const ivs = bar.chord.intervals && bar.chord.intervals.length >= 2 ? bar.chord.intervals : [0, 4, 7];
+        for (let k = 0; k < Math.min(3, ivs.length); k++) {
+          playPitchedVoice("arp", arpSrcn, Math.min(96, rootM + ivs[k]), time, rowDurSec * 1.4, 0.09 * arpDuck, "left", 0.14, {
+            attackSec: 0.003,
+            pluck: true,
           });
         }
-        playPitchedVoice("arp", arpSrcn, rootM, time, durTicks * tickSec, arpAmp, "left", bar.halfTime ? 0.22 : 0.08, {
-          attackSec: 0.002,
-          pluck: false,
-          rateSteps,
-        });
+        hits.v2 = 0.85 * arpDuck;
       }
-      hits.v2 = 0.85 * arpDuck;
+    } else {
+      const skipRow =
+        (bar.fissionRoll && rowIdx % 2 === 1) ||
+        (bar.arpStyle === 1 && rowIdx % 2 === 1);
+
+      if (!skipRow) {
+        const xy = bar.chord.arpXy;
+        const s1 = (xy >> 4) & 0x0f;
+        const s2 = xy & 0x0f;
+        const intervals = xy === 0x0c ? [0, 12, 0] : [0, s1, s2];
+        const durTicks = bar.arpStyle === 0 ? 5 : 6;
+        const arpAmp = (bar.halfTime ? 0.21 : 0.27) * arpDuck;
+
+        if (arpInst) {
+          const rateSteps = [];
+          for (let tk = 0; tk < durTicks; tk++) {
+            const semi = intervals[tk % 3];
+            rateSteps.push({
+              rate: midiToHz(rootM + semi) / arpInst.nativeHz,
+              time: time + tk * tickSec,
+            });
+          }
+          playPitchedVoice("arp", arpSrcn, rootM, time, durTicks * tickSec, arpAmp, "left", bar.halfTime ? 0.22 : 0.08, {
+            attackSec: 0.002,
+            pluck: false,
+            rateSteps,
+          });
+        }
+        hits.v2 = 0.85 * arpDuck;
+      }
     }
   }
 
@@ -753,8 +832,10 @@ export class ChipSynth {
     this.trackVu = { lead: 0, echo: 0, arp: 0, bass: 0, drums: 0 };
     this.echoQueue = [];
     this.lastLeadMidi = 69;
+    this.lastCounterMidi = 64;
     this.stepCounter = 0;
     this.activeLead = null;
+    this.activeCounter = null;
     this.activeBass = null;
   }
 
@@ -836,8 +917,10 @@ export class ChipSynth {
   resetSequenceState() {
     this.echoQueue = [];
     this.lastLeadMidi = 69;
+    this.lastCounterMidi = 64;
     this.stepCounter = 0;
     this.activeLead = null;
+    this.activeCounter = null;
     this.activeBass = null;
   }
 
@@ -853,8 +936,10 @@ export class ChipSynth {
       noiseBuf: this.noiseBuf,
       echoQueue: this.echoQueue,
       lastLeadMidi: this.lastLeadMidi,
+      lastCounterMidi: this.lastCounterMidi,
       stepCounter: this.stepCounter,
       activeLead: this.activeLead,
+      activeCounter: this.activeCounter,
       activeBass: this.activeBass,
     };
 
@@ -864,8 +949,10 @@ export class ChipSynth {
     });
 
     this.lastLeadMidi = state.lastLeadMidi;
+    this.lastCounterMidi = state.lastCounterMidi;
     this.stepCounter = state.stepCounter;
     this.activeLead = state.activeLead;
+    this.activeCounter = state.activeCounter;
     this.activeBass = state.activeBass;
     return hits;
   }
@@ -940,8 +1027,10 @@ export class ChipSynth {
       noiseBuf,
       echoQueue: [],
       lastLeadMidi: 69,
+      lastCounterMidi: 64,
       stepCounter: 0,
       activeLead: null,
+      activeCounter: null,
       activeBass: null,
     };
 

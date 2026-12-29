@@ -130,8 +130,35 @@
                 <span class="ctrl-val" id="model-val">SNES · 17 KB</span>
               </div>
               <div class="seg-group" id="model-group" role="group" aria-label="Model selection">
-                <button type="button" class="seg-btn is-active" data-model="snes">SNES · 38K (17 KB)</button>
-                <button type="button" class="seg-btn" data-model="hq">HQ · 1.3M (1.3 MB)</button>
+                <button type="button" class="seg-btn is-active" data-model="snes">SNES · 38K</button>
+                <button type="button" class="seg-btn" data-model="hq">HQ · 1.3M</button>
+                <button type="button" class="seg-btn" data-model="chq2">CHQ2 · Poly</button>
+              </div>
+            </div>
+
+            <div class="ctrl-block two-col-ctrl" id="chq2-opts" hidden>
+              <div>
+                <div class="ctrl-top">
+                  <span>Style</span>
+                  <span class="ctrl-val" id="style-val">Auto</span>
+                </div>
+                <div class="seg-group" id="style-group" role="group" aria-label="CHQ2 style">
+                  <button type="button" class="seg-btn is-active" data-style="auto">Auto</button>
+                  <button type="button" class="seg-btn" data-style="keygen">Key</button>
+                  <button type="button" class="seg-btn" data-style="nes">NES</button>
+                  <button type="button" class="seg-btn" data-style="demo">Demo</button>
+                </div>
+              </div>
+              <div>
+                <div class="ctrl-top">
+                  <span>Scale</span>
+                  <span class="ctrl-val" id="scale-val">Auto</span>
+                </div>
+                <div class="seg-group" id="scale-group" role="group" aria-label="CHQ2 scale">
+                  <button type="button" class="seg-btn is-active" data-scale="auto">Auto</button>
+                  <button type="button" class="seg-btn" data-scale="minor">Min</button>
+                  <button type="button" class="seg-btn" data-scale="major">Maj</button>
+                </div>
               </div>
             </div>
 
@@ -288,8 +315,8 @@
         <h2>Under the hood</h2>
         <p class="specs-lead">
           Zero cloud APIs. Switch live between the exact <strong>17.2 KB</strong> 1.58-bit MinGRU embedded inside the
-          512 KB <code>wrong_decade.sfc</code> SNES cartridge and the lazy-loaded <strong>1.3 MB</strong> web-only
-          <code>CHQ1</code> causal Transformer trained with Pretrain → Elite SFT → GRPO RL.
+          512 KB <code>wrong_decade.sfc</code> SNES cartridge, the <strong>1.28 MB</strong> <code>CHQ1</code> Transformer,
+          and the <strong>1.93 MB</strong> <code>CHQ2-M</code> polyphonic Transformer trained with Pretrain → Elite SFT → GRPO RL.
         </p>
 
         <div class="specs-grid">
@@ -306,9 +333,9 @@
           </div>
 
           <div class="spec-card">
-            <div class="spec-kicker">Training Pipeline</div>
-            <div class="spec-val">Pre → SFT → RL</div>
-            <div class="spec-desc">Early-stopped pretrain (1,018 songs, <code>1.21M</code> tokens + online 2-cycle batches), elite SFT (<code>638K</code> tokens), then 150-step KL-anchored GRPO RL (<code>G=24</code>) for full-band hooks.</div>
+            <div class="spec-kicker">CHQ2 Polyphonic (Next-Gen)</div>
+            <div class="spec-val">1.97M · 1.93 MB</div>
+            <div class="spec-desc">6-layer <code>D=160, H=5, D_ff=448</code> 200-token polyphonic Transformer (INT8, Web Worker) trained on <code>4,294</code> XM/MOD + NES-MDB songs (<code>17.6M</code> tokens): learned Lead, Harmony, Bass, Drums, 36 chords, 8 arp modes, Minor &amp; Major.</div>
           </div>
 
           <div class="spec-card">
