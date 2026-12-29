@@ -47,6 +47,144 @@ const LOOKAHEAD_FG_SEC = 0.25;
 const LOOKAHEAD_BG_SEC = 2.5;
 const SCHED_INTERVAL_MS = 50;
 
+const TEMP_SLUGS = ["tight", "balanced", "lively", "wild"];
+const VALID_BANKS = new Set(SYNTH_BANKS.map((b) => b.id));
+const VALID_TRACKS = ["lead", "echo", "arp", "bass", "drums"];
+let urlSyncTimer = null;
+
+function parseUrlParams(searchStr) {
+  const params = new URLSearchParams(searchStr || "");
+  const cfg = {};
+
+  const rawSeed = params.get("seed");
+  if (rawSeed != null) {
+    const cleaned = rawSeed.trim().replace(/^0x/i, "");
+    if (/^[0-9a-fA-F]{1,8}$/.test(cleaned)) {
+      const parsed = parseInt(cleaned, 16) & 0xffff;
+      if (parsed > 0) cfg.seed = parsed;
+    }
+  }
+
+  const rawModel = (params.get("model") || "").trim().toLowerCase();
+  if (rawModel === "hq" || rawModel === "snes") {
+    cfg.model = rawModel;
+  }
+
+  const rawMode = (params.get("mode") || "").trim().toLowerCase();
+  if (rawMode === "song" || rawMode === "infinite") {
+    cfg.mode = rawMode;
+  }
+
+  const rawTemp = (params.get("temp") || "").trim().toLowerCase();
+  if (rawTemp !== "") {
+    const slugIdx = TEMP_SLUGS.indexOf(rawTemp);
+    if (slugIdx >= 0) {
+      cfg.tempIdx = slugIdx;
+    } else if (/^[0-3]$/.test(rawTemp)) {
+      cfg.tempIdx = Number(rawTemp);
+    }
+  }
+
+  const rawBank = (params.get("bank") || "").trim().toLowerCase();
+  if (VALID_BANKS.has(rawBank)) {
+    cfg.bank = rawBank;
+  }
+
+  const rawEcho = (params.get("echo") || "").trim().toLowerCase();
+  if (rawEcho && Object.prototype.hasOwnProperty.call(ECHO_PRESETS, rawEcho)) {
+    cfg.echo = rawEcho;
+  }
+
+  const rawBpm = params.get("bpm");
+  if (rawBpm != null && /^-?\d+$/.test(rawBpm.trim())) {
+    const bpm = Number(rawBpm.trim());
+    if (Number.isFinite(bpm)) {
+      cfg.bpm = Math.max(110, Math.min(180, Math.round(bpm)));
+    }
+  }
+
+  const rawKey = params.get("key");
+  if (rawKey != null && /^[+-]?\d+$/.test(rawKey.trim())) {
+    const key = Number(rawKey.trim());
+    if (Number.isFinite(key)) {
+      cfg.transpose = Math.max(-5, Math.min(7, Math.round(key)));
+    }
+  }
+
+  const parseTrackList = (raw) => {
+    if (!raw) return null;
+    const valid = [];
+    for (const part of raw.split(",")) {
+      const t = part.trim().toLowerCase();
+      if (VALID_TRACKS.includes(t) && !valid.includes(t)) valid.push(t);
+    }
+    return valid.length > 0 ? valid : null;
+  };
+  const muted = parseTrackList(params.get("mute"));
+  if (muted) cfg.muted = muted;
+  const solo = parseTrackList(params.get("solo"));
+  if (solo) cfg.solo = solo;
+
+  return cfg;
+}
+
+function buildUrlSearch() {
+  const params = new URLSearchParams();
+  params.set("seed", (state.seedU16 & 0xffff).toString(16).toUpperCase().padStart(4, "0"));
+
+  if (state.modelId === "hq") params.set("model", "hq");
+  if (state.mode === "song") params.set("mode", "song");
+  if (state.tempIdx !== DEFAULT_TEMP) {
+    params.set("temp", TEMP_SLUGS[state.tempIdx] || String(state.tempIdx));
+  }
+  if (state.synthBank && state.synthBank !== "auto") {
+    params.set("bank", state.synthBank);
+  }
+  if (state.echoMode && state.echoMode !== "slapback") {
+    params.set("echo", state.echoMode);
+  }
+  if (state.bpm !== 150) params.set("bpm", String(state.bpm));
+  if (state.transpose !== 0) params.set("key", String(state.transpose));
+
+  if (state.synth) {
+    const muted = VALID_TRACKS.filter((t) => state.synth.muted && state.synth.muted[t]);
+    const solo = VALID_TRACKS.filter((t) => state.synth.solo && state.synth.solo[t]);
+    if (muted.length > 0) params.set("mute", muted.join(","));
+    if (solo.length > 0) params.set("solo", solo.join(","));
+  }
+  return params;
+}
+
+function applyUrlUpdateNow() {
+  if (!state.ready) return;
+  try {
+    const qs = buildUrlSearch().toString();
+    const nextUrl = `${window.location.pathname}?${qs}${window.location.hash}`;
+    const curUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== curUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  } catch (_) {
+    // Ignore history API restrictions (e.g., sandboxed iframe or rate limit)
+  }
+}
+
+function syncUrlParams(debounced = false) {
+  if (!state.ready) return;
+  if (urlSyncTimer) {
+    window.clearTimeout(urlSyncTimer);
+    urlSyncTimer = null;
+  }
+  if (debounced) {
+    urlSyncTimer = window.setTimeout(() => {
+      urlSyncTimer = null;
+      applyUrlUpdateNow();
+    }, 150);
+  } else {
+    applyUrlUpdateNow();
+  }
+}
+
 const state = {
   ready: false,
   model: null,
@@ -253,6 +391,7 @@ function initSequence(seedU16, resetPlayhead = true) {
 
   updateStatsUI();
   updateMediaSession();
+  syncUrlParams();
 }
 
 function getCurrentPhraseForSched() {
@@ -599,6 +738,7 @@ function jumpToNextSection() {
   }
   updateStatsUI();
   updateMediaSession();
+  syncUrlParams();
 }
 
 function rollNewSeed() {
@@ -1104,6 +1244,7 @@ function wireControls() {
     setActiveSeg(els.bankGroup, "data-bank", bank);
     const meta = SYNTH_BANKS.find((b) => b.id === bank);
     els.bankVal.textContent = meta ? meta.label : bank;
+    syncUrlParams();
   });
 
   // Echo selector
@@ -1117,12 +1258,20 @@ function wireControls() {
   els.tempoSlider.addEventListener("input", () => {
     state.bpm = Number(els.tempoSlider.value);
     els.tempoVal.textContent = `${state.bpm} BPM`;
+    syncUrlParams(true);
+  });
+
+  els.tempoSlider.addEventListener("change", () => {
+    state.bpm = Number(els.tempoSlider.value);
+    els.tempoVal.textContent = `${state.bpm} BPM`;
+    syncUrlParams(false);
   });
 
   els.btnTempoReset.addEventListener("click", () => {
     state.bpm = 150;
     els.tempoSlider.value = "150";
     els.tempoVal.textContent = "150 BPM";
+    syncUrlParams();
   });
 
   // Key transpose
@@ -1131,6 +1280,7 @@ function wireControls() {
     if (state.synth) state.synth.setTranspose(state.transpose);
     const sign = state.transpose > 0 ? `+${state.transpose}` : `${state.transpose}`;
     els.keyVal.textContent = `${keyNameForTranspose(state.transpose)} (${sign})`;
+    syncUrlParams();
   });
 
   // 5-Track Mute/Solo mixer
@@ -1145,12 +1295,14 @@ function wireControls() {
       state.synth.setMuted(trk, next);
       mBtn.classList.toggle("is-muted", next);
       mBtn.setAttribute("aria-pressed", String(next));
+      syncUrlParams();
     } else if (sBtn) {
       const trk = sBtn.dataset.solo;
       const next = !state.synth.solo[trk];
       state.synth.setSolo(trk, next);
       sBtn.classList.toggle("is-solo", next);
       sBtn.setAttribute("aria-pressed", String(next));
+      syncUrlParams();
     }
   });
 
@@ -1205,6 +1357,7 @@ function setTemp(tIdx) {
   if (state.session) state.session.setTemp(state.tempIdx);
   setActiveSeg(els.tempGroup, "data-temp", state.tempIdx);
   els.tempVal.textContent = `${TEMP_NAMES[state.tempIdx]} · ${TEMPERATURES[state.tempIdx].toFixed(2)}`;
+  syncUrlParams();
 }
 
 function setEcho(modeId) {
@@ -1212,6 +1365,7 @@ function setEcho(modeId) {
   if (state.synth) state.synth.setEchoMode(modeId);
   setActiveSeg(els.echoGroup, "data-echo", modeId);
   els.echoVal.textContent = ECHO_PRESETS[modeId].label;
+  syncUrlParams();
 }
 
 // =============================================================================
@@ -1220,6 +1374,7 @@ function setEcho(modeId) {
 
 async function boot() {
   els.btnPlay.disabled = true;
+  const urlCfg = parseUrlParams(window.location.search);
   setIosPlaybackSession();
   ensureKeepaliveAudio();
   resizeCanvas();
@@ -1245,11 +1400,25 @@ async function boot() {
   populateKeys();
   wireControls();
 
+  if (urlCfg.model === "hq") {
+    els.loadingOverlay.textContent = "Decoding HQ 1.3 MB Transformer & 10.7 KB Sony BRR Soundfont…";
+  }
+
   try {
-    const [assets, soundfont] = await Promise.all([
+    const loads = [
       loadChipAssets(".."),
       loadChipSoundfont("../spc/out/spc_brr_data.bin", "../spc/out/spc_soundfont_meta.json"),
-    ]);
+    ];
+    if (urlCfg.model === "hq") {
+      loads.push(
+        loadHqModel("./chiptune_hq.bin").catch((err) => {
+          console.error("Failed to load HQ model from URL param:", err);
+          return null;
+        })
+      );
+    }
+
+    const [assets, soundfont, hqModel] = await Promise.all(loads);
 
     state.model = assets.model;
     state.vocab = assets.vocab;
@@ -1257,9 +1426,70 @@ async function boot() {
     state.soundfont = soundfont;
     state.synth = new ChipSynth(soundfont);
 
+    if (hqModel) {
+      state.hqModel = hqModel;
+      state.modelId = "hq";
+      setActiveSeg(els.modelGroup, "data-model", "hq");
+      const mb = (hqModel.bytes / (1024 * 1024)).toFixed(2);
+      const mParams = (hqModel.nParams / 1e6).toFixed(2);
+      els.modelBadge.textContent = `CHQ1 · ${mParams}M`;
+      els.modelVal.textContent = `HQ · ${mb} MB`;
+    }
+
+    if (urlCfg.mode) {
+      state.mode = urlCfg.mode;
+      setActiveSeg(els.modeGroup, "data-mode", state.mode);
+    }
+    if (urlCfg.tempIdx !== undefined) {
+      setTemp(urlCfg.tempIdx);
+    }
+    if (urlCfg.bank) {
+      state.synthBank = urlCfg.bank;
+      state.synth.setSynthBank(urlCfg.bank);
+      setActiveSeg(els.bankGroup, "data-bank", urlCfg.bank);
+      const meta = SYNTH_BANKS.find((b) => b.id === urlCfg.bank);
+      els.bankVal.textContent = meta ? meta.label : urlCfg.bank;
+    }
+    if (urlCfg.echo) {
+      setEcho(urlCfg.echo);
+    }
+    if (urlCfg.bpm !== undefined) {
+      state.bpm = urlCfg.bpm;
+      els.tempoSlider.value = String(urlCfg.bpm);
+      els.tempoVal.textContent = `${urlCfg.bpm} BPM`;
+    }
+    if (urlCfg.transpose !== undefined) {
+      state.transpose = urlCfg.transpose;
+      state.synth.setTranspose(urlCfg.transpose);
+      els.keySelect.value = String(urlCfg.transpose);
+      const sign = urlCfg.transpose > 0 ? `+${urlCfg.transpose}` : `${urlCfg.transpose}`;
+      els.keyVal.textContent = `${keyNameForTranspose(urlCfg.transpose)} (${sign})`;
+    }
+    if (urlCfg.muted) {
+      for (const trk of urlCfg.muted) {
+        state.synth.setMuted(trk, true);
+        const btn = els.mixerList.querySelector(`[data-mute="${trk}"]`);
+        if (btn) {
+          btn.classList.add("is-muted");
+          btn.setAttribute("aria-pressed", "true");
+        }
+      }
+    }
+    if (urlCfg.solo) {
+      for (const trk of urlCfg.solo) {
+        state.synth.setSolo(trk, true);
+        const btn = els.mixerList.querySelector(`[data-solo="${trk}"]`);
+        if (btn) {
+          btn.classList.add("is-solo");
+          btn.setAttribute("aria-pressed", "true");
+        }
+      }
+    }
+
     populateSeeds(state.seeds);
-    initSequence(state.seeds[0] || 0x9e4e, true);
+    initSequence(urlCfg.seed ?? state.seeds[0] ?? 0x9e4e, true);
     state.ready = true;
+    syncUrlParams();
     els.btnPlay.disabled = false;
     els.loadingOverlay.classList.add("is-hidden");
     state.rafId = window.requestAnimationFrame(rafLoop);
