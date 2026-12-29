@@ -701,7 +701,7 @@ export class Chq2InfiniteSession {
     outArr.push(tokId);
   }
 
-  _stepSample(allowed, temp, outArr) {
+  _stepSample(allowed, temp, outArr, penaltyTok = -1, penaltyVal = 0.0) {
     this._compactIfNeeded(outArr);
     let lo = allowed[0];
     let hi = allowed[0];
@@ -710,6 +710,9 @@ export class Chq2InfiniteSession {
       if (allowed[i] > hi) hi = allowed[i];
     }
     const logits = this.tf.forwardStep(this.curTok, true, lo, hi + 1);
+    if (penaltyTok >= lo && penaltyTok <= hi && penaltyVal > 0.0) {
+      logits[penaltyTok] -= penaltyVal;
+    }
     const chosen = sampleFromAllowed(logits, allowed, temp, TOP_K_CHQ2, this.rngState);
     this.curTok = chosen;
     outArr.push(chosen);
@@ -717,22 +720,37 @@ export class Chq2InfiniteSession {
     return chosen;
   }
 
-  generateNextPhrase() {
+  generateNextPhrase(_retryDepth = 0) {
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     this._compactIfNeeded();
 
     const arcIdx = this.phraseIndex % ARC_PHRASES.length;
     const spec = ARC_PHRASES[arcIdx];
     const baseTemp = TEMPERATURES[this.tempIdx] || 0.72;
-    const temp = arcIdx === 5 ? Math.min(1.12, baseTemp + 0.14) : Math.max(0.45, baseTemp);
+    const temp = arcIdx === 5 ? Math.min(1.16, baseTemp + 0.16) : Math.max(0.55, baseTemp + 0.08);
     const startToks = this.totalTokens;
 
     const bars = [];
+    let lastLeadPitchTok = -1;
+    let consecSameLead = 0;
+
+    const ARC_SEC_TOKS = [
+      CHQ2_SEC_A,
+      CHQ2_SEC_AP,
+      CHQ2_SEC_B,
+      CHQ2_SEC_B,
+      CHQ2_SEC_BREAK,
+      CHQ2_SEC_B,
+      CHQ2_SEC_CLIMAX,
+      CHQ2_SEC_CLIMAX,
+    ];
+    const targetSecTok = ARC_SEC_TOKS[arcIdx] ?? CHQ2_SEC_A;
 
     for (let bi = 0; bi < 4; bi++) {
       const barToks = [];
       this._stepFixed(CHQ2_BAR, barToks);
-      const secTok = this._stepSample(_SEC_ALLOWED, temp, barToks);
+      this._stepFixed(targetSecTok, barToks);
+      const secTok = targetSecTok;
       const chordTok = this._stepSample(_CHORD_ALLOWED, temp, barToks);
       const arpTok = this._stepSample(_ARP_ALLOWED, temp, barToks);
 
@@ -748,6 +766,10 @@ export class Chq2InfiniteSession {
       let hasHarm = false;
       let hasBass = false;
       let hasDrum = false;
+      let barLeadOnsets = 0;
+      let barCurRest = 0;
+      let barMaxRest = 0;
+      const barLeadUniq = new Set();
 
       for (const [hdrTok, kind] of _TRK_SPEC) {
         this._stepFixed(hdrTok, barToks);
@@ -756,7 +778,13 @@ export class Chq2InfiniteSession {
         const evAllowed = _EVENT_ALLOWED[kind];
 
         while (rem > 0) {
-          const ev = this._stepSample(evAllowed, temp, barToks);
+          let penTok = -1;
+          let penVal = 0.0;
+          if (kind === "lead" && consecSameLead >= 3 && lastLeadPitchTok >= 0) {
+            penTok = lastLeadPitchTok;
+            penVal = 1.8 * (consecSameLead - 2);
+          }
+          const ev = this._stepSample(evAllowed, temp, barToks, penTok, penVal);
           const durAllowed = durAllowedIds(kind, ev, rem);
           const dt = this._stepSample(durAllowed, temp, barToks);
           const { dur, fx } = decodeDurTok(dt);
@@ -765,8 +793,16 @@ export class Chq2InfiniteSession {
             if (ev === CHQ2_REST) {
               leadRows[row * 2] = 0x01;
               for (let k = 1; k < dur && row + k < 16; k++) leadRows[(row + k) * 2] = 0x01;
+              barCurRest += dur;
+              if (barCurRest > barMaxRest) barMaxRest = barCurRest;
             } else {
-              leadRows[row * 2] = CHQ2_PITCH_MIN_MIDI + (ev - CHQ2_PITCH_BASE);
+              barCurRest = 0;
+              barLeadOnsets++;
+              const midi = CHQ2_PITCH_MIN_MIDI + (ev - CHQ2_PITCH_BASE);
+              barLeadUniq.add(midi);
+              if (ev === lastLeadPitchTok) consecSameLead++;
+              else { lastLeadPitchTok = ev; consecSameLead = 1; }
+              leadRows[row * 2] = midi;
               leadRows[row * 2 + 1] = FX_BYTE_MAP[fx] || 0;
             }
           } else if (kind === "harm") {
@@ -856,11 +892,31 @@ export class Chq2InfiniteSession {
         trans: 0, // Keep learned key intact (user can transpose with Key dropdown)
       });
 
-      if (this.hookABars.length < 2) {
+      // Only pin healthy melodic bars into hookABars so compaction never locks a blip/drone
+      if (this.hookABars.length < 2 && barLeadOnsets >= 2 && barMaxRest <= 8 && barLeadUniq.size >= 2) {
         this.hookABars.push(barToks);
       }
       this.barHistory.push(barToks);
       if (this.barHistory.length > 4) this.barHistory.shift();
+    }
+
+    // Phrase-0 health check: deterministic single retry if opening phrase is degenerate
+    if (this.phraseIndex === 0 && _retryDepth === 0) {
+      let totN = 0;
+      let maxR = 0;
+      let curR = 0;
+      const uniq = new Set();
+      for (const b of bars) {
+        for (let r = 0; r < 16; r++) {
+          const n = b.leadRows[r * 2];
+          if (n >= 0x20) { totN++; uniq.add(n); curR = 0; }
+          else if (n === 0x01) { curR++; if (curR > maxR) maxR = curR; }
+        }
+      }
+      if (uniq.size < 3 || maxR >= 10 || totN < 6) {
+        this.reset((this.seedU16 ^ 0x5a3c) & 0xffff);
+        return this.generateNextPhrase(1);
+      }
     }
 
     const genMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;

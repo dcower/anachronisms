@@ -707,8 +707,10 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
             "total": 0.0, "hook": 0.0, "harmony": 0.0, "bass": 0.0,
             "drum": 0.0, "chord_prog": 0.0, "arp_sc": 0.0, "fx_bal": 0.0,
             "fx_count": 0.0, "harm_active": 0.0, "r02": 0.0, "chord_cons": 0.0,
-            "max_rest_run": 64.0, "empty_lead_bars": 4.0, "arp_active": 0.0,
-            "tok_per_bar": 0.0,
+            "max_rest_run": 64.0, "max_onset_gap": 64.0, "min_notes_bar": 0.0,
+            "max_same_run": 0.0, "dom_pitch_ratio": 1.0, "motion_rate": 0.0,
+            "pitch_entropy": 0.0, "is_repeat_fail": 1.0, "is_blip_fail": 1.0,
+            "empty_lead_bars": 4.0, "arp_active": 0.0, "tok_per_bar": 0.0,
         }
     bars = bars[:4]
     is_minor = (song["mode"] == V.MODE_MINOR)
@@ -716,7 +718,7 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
     scale_pcs = V._A_MINOR_PCS if is_minor else V._C_MAJOR_PCS
     tonic_pcs = {9, 0, 4} if is_minor else {0, 4, 7}
 
-    # 1. Hook, anti-pause lead continuity & catchy density
+    # 1. Hook, anti-repeat monotony & anti-blip/pause continuity
     def onsets(rows: Sequence[Tuple[int, str]]) -> set[int]:
         return {r for r, (v, _) in enumerate(rows) if v > 0}
 
@@ -726,58 +728,194 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
     empty_lead_bars = sum(1 for b in bars if not any(v > 0 for v, _ in b["lead"]))
     lead_active = (4.0 - empty_lead_bars) / 4.0
 
-    # Longest consecutive run of REST (-1) across all 64 lead rows
+    # Walk all 64 lead rows for rest runs, inter-onset gaps, repeated-pitch runs, entropy
     cur_rest = 0
     max_rest_run = 0
+    cur_gap = 0
+    max_onset_gap = 0
+    cur_same = 0
+    max_same_run = 0
+    prev_p = -1
+    min_notes_bar = 999
+    lead_pitches: List[int] = []
     for b in bars:
+        bn = 0
         for v, _ in b["lead"]:
-            if v == -1:
+            if v > 0:
+                bn += 1
+                lead_pitches.append(v)
+                if cur_gap > max_onset_gap:
+                    max_onset_gap = cur_gap
+                cur_gap = 0
+                cur_rest = 0
+                if v == prev_p:
+                    cur_same += 1
+                    if cur_same > max_same_run:
+                        max_same_run = cur_same
+                else:
+                    cur_same = 1
+                    prev_p = v
+            elif v == -1:
                 cur_rest += 1
                 if cur_rest > max_rest_run:
                     max_rest_run = cur_rest
+                cur_gap += 1
             else:
-                cur_rest = 0
-    if max_rest_run <= 6:
-        cont_sc = 1.0
-    elif max_rest_run >= 16:
-        cont_sc = 0.0
-    else:
-        cont_sc = 1.0 - (max_rest_run - 6) / 10.0
+                cur_gap += 1
+        if bn < min_notes_bar:
+            min_notes_bar = bn
+    if cur_gap > max_onset_gap:
+        max_onset_gap = cur_gap
 
-    lead_pitches = [v for b in bars for v, _ in b["lead"] if v > 0]
-    dens_sc = _sweet_spot(len(lead_pitches) / 4.0, 3.8, 8.8, 14.0)
-    if len(lead_pitches) >= 4:
-        diffs = [abs(lead_pitches[i + 1] - lead_pitches[i]) for i in range(len(lead_pitches) - 1)]
+    n_lead = len(lead_pitches)
+    if n_lead > 0:
+        p_counts: Dict[int, int] = {}
+        for p in lead_pitches:
+            p_counts[p] = p_counts.get(p, 0) + 1
+        uniq_p = len(p_counts)
+        dom_pitch_ratio = max(p_counts.values()) / n_lead
+        pitch_entropy = -sum((c / n_lead) * math.log2(c / n_lead) for c in p_counts.values())
+    else:
+        uniq_p = 0
+        dom_pitch_ratio = 1.0
+        pitch_entropy = 0.0
+    if n_lead >= 2:
+        motion_rate = sum(1 for i in range(n_lead - 1) if lead_pitches[i + 1] != lead_pitches[i]) / (n_lead - 1)
+    else:
+        motion_rate = 0.0
+
+    # Strict bottleneck ANTI-REPEAT GATE
+    if max_same_run <= 3:
+        same_sc = 1.0
+    elif max_same_run == 4:
+        same_sc = 0.65
+    elif max_same_run == 5:
+        same_sc = 0.25
+    else:
+        same_sc = 0.05
+
+    if motion_rate >= 0.70:
+        motion_sc = 1.0
+    elif motion_rate <= 0.40:
+        motion_sc = 0.05
+    else:
+        motion_sc = 0.05 + 0.95 * (motion_rate - 0.40) / 0.30
+
+    if dom_pitch_ratio <= 0.42:
+        dom_sc = 1.0
+    elif dom_pitch_ratio >= 0.65:
+        dom_sc = 0.05
+    else:
+        dom_sc = 0.05 + 0.95 * (0.65 - dom_pitch_ratio) / 0.23
+
+    if uniq_p >= 5:
+        uniq_sc = 1.0
+    elif uniq_p == 4:
+        uniq_sc = 0.75
+    elif uniq_p == 3:
+        uniq_sc = 0.30
+    else:
+        uniq_sc = 0.05
+    repeat_gate = min(same_sc, motion_sc, dom_sc, uniq_sc)
+
+    # Strict bottleneck ANTI-BLIP / PAUSE GATE
+    if max_rest_run <= 5:
+        rest_sc = 1.0
+    elif max_rest_run >= 11:
+        rest_sc = 0.05
+    else:
+        rest_sc = 0.05 + 0.95 * (11.0 - max_rest_run) / 6.0
+
+    if max_onset_gap <= 9:
+        gap_sc = 1.0
+    elif max_onset_gap >= 15:
+        gap_sc = 0.05
+    else:
+        gap_sc = 0.05 + 0.95 * (15.0 - max_onset_gap) / 6.0
+
+    if min_notes_bar >= 2:
+        min_bar_sc = 1.0
+    elif min_notes_bar == 1:
+        min_bar_sc = 0.20
+    else:
+        min_bar_sc = 0.0
+    flow_gate = min(rest_sc, gap_sc, min_bar_sc)
+    melody_gate = repeat_gate * flow_gate
+
+    is_repeat_fail = 1.0 if (max_same_run >= 5 or dom_pitch_ratio >= 0.55 or uniq_p < 4) else 0.0
+    is_blip_fail = 1.0 if (max_rest_run >= 8 or max_onset_gap >= 12 or min_notes_bar < 2) else 0.0
+
+    # Lead duration entropy & straight-grid anti-collapse check
+    lead_durs: List[int] = []
+    for b in bars:
+        lrows = b["lead"]
+        for r in range(16):
+            if lrows[r][0] > 0:
+                d = 1
+                while r + d < 16 and lrows[r + d][0] == 0:
+                    d += 1
+                lead_durs.append(d)
+    if lead_durs:
+        dc: Dict[int, int] = {}
+        for d in lead_durs:
+            dc[d] = dc.get(d, 0) + 1
+        nd = len(lead_durs)
+        lead_dur_ent = -sum((c / nd) * math.log2(c / nd) for c in dc.values())
+        top_dur_ratio = max(dc.values()) / nd
+    else:
+        lead_dur_ent = 0.0
+        top_dur_ratio = 1.0
+
+    dur_ent_sc = 0.15 if lead_dur_ent <= 0.20 else (1.0 if lead_dur_ent >= 0.85 else 0.15 + 0.85 * (lead_dur_ent - 0.20) / 0.65)
+    no_straight_sc = 1.0 if top_dur_ratio <= 0.65 else (0.15 if top_dur_ratio >= 0.88 else 1.0 - 0.85 * (top_dur_ratio - 0.65) / 0.23)
+    rhythm_var = min(dur_ent_sc, no_straight_sc)
+    is_straight = 1.0 if top_dur_ratio >= 0.80 else 0.0
+
+    dens_sc = _sweet_spot(n_lead / 4.0, 3.8, 8.8, 14.0)
+    if n_lead >= 4:
+        diffs = [abs(lead_pitches[i + 1] - lead_pitches[i]) for i in range(n_lead - 1)]
         singable = sum(1 for d in diffs if 1 <= d <= 7) / len(diffs)
-        non_drone = min(1.0, len(set(lead_pitches)) / 5.0)
+        non_drone = min(1.0, uniq_p / 5.0)
         cadence_ok = 1.0 if (lead_pitches[-1] % 12) in tonic_pcs else 0.5
         contour = 0.50 * singable + 0.30 * non_drone + 0.20 * cadence_ok
     else:
         contour = 0.1
-    hook = (0.35 * r02_sc + 0.25 * cont_sc + 0.20 * contour + 0.20 * dens_sc) * lead_active
+    hook = (0.28 * r02_sc + 0.27 * rhythm_var + 0.25 * melody_gate + 0.20 * contour) * lead_active
 
-    # 2. Balanced Harmony (chord-tone & scale consonance + independent voice + density sweet spot)
+    # 2. Harmony voice-leading (below Lead, low clashes, breathing density)
     in_chord_hits = 0
     in_scale_hits = 0
     tot_mel_hits = 0
     harm_active_bars = 0
     harm_indep_hits = 0
     harm_tot_hits = 0
+    simul_pairs = 0
+    harm_above_cnt = 0
+    harm_clash_cnt = 0
     for b in bars:
-        cpcs = V.CHORD_PCS[b["chord"]]
+        # Use core triad (first 3 chord intervals) for chord_cons so 4-note 7th chords
+        # cannot exploit a free extra pitch class over crisp triads (Am/F/C/G).
+        cdef = V.CHORD_DEFS[b["chord"]]
+        cpcs = {(cdef[1] + iv) % 12 for iv in cdef[2][:3]}
         l_map = {r: v for r, (v, _) in enumerate(b["lead"]) if v > 0}
         h_has = False
+        cur_l = 0
+        cur_h = 0
         for r in range(16):
             lv = b["lead"][r][0]
             hv = b["harm"][r][0]
             bv = b["bass"][r][0]
             if lv > 0:
+                cur_l = lv
                 tot_mel_hits += 1
                 if (lv % 12) in cpcs:
                     in_chord_hits += 1
                 if (lv % 12) in scale_pcs:
                     in_scale_hits += 1
+            elif lv == -1:
+                cur_l = 0
             if hv > 0:
+                cur_h = hv
                 h_has = True
                 tot_mel_hits += 1
                 harm_tot_hits += 1
@@ -788,6 +926,15 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
                 lv_here = l_map.get(r)
                 if lv_here is None or (hv % 12) != (lv_here % 12):
                     harm_indep_hits += 1
+            elif hv == -1:
+                cur_h = 0
+            if cur_l > 0 and cur_h > 0:
+                simul_pairs += 1
+                if cur_h > cur_l:
+                    harm_above_cnt += 1
+                iv = abs(cur_l - cur_h) % 12
+                if iv in (1, 6, 11):
+                    harm_clash_cnt += 1
             if bv > 0:
                 tot_mel_hits += 1
                 if (bv % 12) in cpcs:
@@ -801,16 +948,22 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
     scale_cons = in_scale_hits / max(1, tot_mel_hits)
     harm_active = harm_active_bars / 4.0
     harm_indep = (harm_indep_hits / harm_tot_hits) if harm_tot_hits > 0 else 0.0
-    harm_dens = _sweet_spot(harm_tot_hits / 4.0, 2.0, 8.0, 14.0)
+    harm_dens = _sweet_spot(harm_tot_hits / 4.0, 2.5, 6.0, 12.0)
+    harm_above_rate = (harm_above_cnt / simul_pairs) if simul_pairs > 0 else 0.0
+    harm_clash_rate = (harm_clash_cnt / simul_pairs) if simul_pairs > 0 else 0.0
+    harm_below_sc = 1.0 if harm_above_rate <= 0.15 else max(0.15, 1.0 - (harm_above_rate - 0.15) / 0.55)
+    harm_nocls_sc = 1.0 if harm_clash_rate <= 0.05 else max(0.15, 1.0 - (harm_clash_rate - 0.05) / 0.25)
     harmony = (
-        0.30 * min(1.0, chord_cons / 0.72)
-        + 0.25 * scale_cons
-        + 0.18 * harm_active
-        + 0.15 * harm_indep
-        + 0.12 * harm_dens
+        0.24 * min(1.0, chord_cons / 0.72)
+        + 0.20 * scale_cons
+        + 0.14 * harm_active
+        + 0.12 * harm_indep
+        + 0.10 * harm_dens
+        + 0.10 * harm_below_sc
+        + 0.10 * harm_nocls_sc
     )
 
-    # 3. Bass groove & root anchor
+    # 3. Bass root lock & strong anti-monotony
     bass_bars_active = 0
     root_anchor = 0
     bass_pitches: List[int] = []
@@ -826,13 +979,16 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
                 root_anchor += 1
     b_act = bass_bars_active / 4.0
     b_root = root_anchor / 4.0
-    b_move = min(1.0, len(set(bass_pitches)) / 4.0) if bass_pitches else 0.0
+    b_uniq = len(set(bass_pitches))
+    is_bass_mono = 1.0 if b_uniq <= 2 else 0.0
+    b_move = 0.15 if b_uniq <= 2 else (0.75 if b_uniq == 3 else 1.0)
     b_dens = _sweet_spot(bass_onsets / 4.0, 2.5, 9.5, 16.0)
-    bass = 0.30 * b_act + 0.30 * b_root + 0.25 * b_move + 0.15 * b_dens
+    bass = 0.20 * b_act + 0.38 * b_root + 0.32 * b_move + 0.10 * b_dens
 
-    # 4. Stronger Drum Drive & backbeat anchor (kick on 0/8, snare on 4/12, hats, bar-3 variation)
+    # 4. True Drum Backbeat (Kick 0/8 AND Snare 4/12 on same bar) + hats + bar-4 fill
     drum_sc_bars = 0.0
     d_sigs: List[Tuple[int, ...]] = []
+    bb_ok_bars = 0
     for b in bars:
         d_rows = b["drum"]
         masks = [v for v, _ in d_rows if v > 0]
@@ -840,67 +996,86 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
         kicks = sum(1 for m in masks if m & V.DRUM_K)
         snares = sum(1 for m in masks if m & V.DRUM_S)
         hats = sum(1 for m in masks if m & (V.DRUM_CH | V.DRUM_OH))
-        kick_anchor = 1.0 if ((d_rows[0][0] & V.DRUM_K) or (d_rows[8][0] & V.DRUM_K)) else 0.0
-        snare_anchor = 1.0 if ((d_rows[4][0] & V.DRUM_S) or (d_rows[12][0] & V.DRUM_S)) else 0.0
+        k13 = bool((d_rows[0][0] & V.DRUM_K) or (d_rows[8][0] & V.DRUM_K))
+        s24 = bool((d_rows[4][0] & V.DRUM_S) or (d_rows[12][0] & V.DRUM_S))
+        bb_ok = k13 and s24
+        if bb_ok:
+            bb_ok_bars += 1
         if is_nes:
             b_sc = 0.2
-            if (kicks >= 1 and snares >= 1) or hats >= 3:
-                b_sc = 0.8 + 0.1 * kick_anchor + 0.1 * snare_anchor
+            if bb_ok:
+                b_sc = 1.0
+            elif (kicks >= 1 and snares >= 1) or hats >= 3:
+                b_sc = 0.80
             elif (kicks + snares + hats) >= 2:
-                b_sc = 0.65
+                b_sc = 0.60
         else:
             b_sc = (
-                0.28 * min(1.0, kicks / 2.0)
-                + 0.28 * min(1.0, snares / 2.0)
-                + 0.22 * min(1.0, hats / 4.0)
-                + 0.11 * kick_anchor
-                + 0.11 * snare_anchor
+                0.35 * (1.0 if bb_ok else (0.5 if (k13 or s24) else 0.0))
+                + 0.22 * min(1.0, kicks / 2.0)
+                + 0.22 * min(1.0, snares / 2.0)
+                + 0.21 * min(1.0, hats / 4.0)
             )
         drum_sc_bars += b_sc
-    drum_var = 1.0 if (len(set(d_sigs)) >= 2) else 0.65
+    drum_bb_rate = bb_ok_bars / 4.0
+    drum_var = 1.0 if (d_sigs[3] != d_sigs[1]) else (0.80 if len(set(d_sigs)) >= 2 else 0.60)
     drum = 0.85 * (drum_sc_bars / 4.0) + 0.15 * drum_var
 
-    # 5. Chord progression variety & motion
+    # 5. Chord progression variety & clean triad balance
     chords = [b["chord"] for b in bars]
     uniq_ch = len(set(chords))
-    ch_var = 1.0 if uniq_ch >= 3 else (0.72 if uniq_ch == 2 else 0.20)
+    ch_var = 1.0 if uniq_ch >= 3 else (0.45 if uniq_ch == 2 else 0.10)
     ch_moves = sum(1 for i in range(3) if chords[i] != chords[i + 1]) / 3.0
-    chord_prog = 0.65 * ch_var + 0.35 * ch_moves
+    sus7_bars = sum(1 for c in chords if any(x in V.CHORD_NAMES[c] for x in ("7", "sus", "dim")))
+    triad_bal = 1.0 if sus7_bars <= 2 else (0.70 if sus7_bars == 3 else 0.40)
+    chord_prog = 0.50 * ch_var + 0.25 * ch_moves + 0.25 * triad_bal
 
-    # 6. Style-aware Arp cohesion (stronger arp encouragement in KEYGEN)
+    # 6. Style-aware Arp cohesion + non-TRILL_8 variety bonus
     arps = [b["arp"] for b in bars]
     arp_active = sum(1 for a in arps if a > 0) / 4.0
     arp_consistent = 1.0 if len(set(arps)) == 1 else (0.75 if len(set(arps)) == 2 else 0.40)
+    has_rich_arp = any(a in (1, 3, 4, 5, 7) for a in arps)
     if is_nes:
         arp_sc = 0.75 + 0.25 * arp_consistent
     elif song["style"] == V.STYLE_KEYGEN:
-        arp_sc = 0.78 * arp_active + 0.22 * arp_consistent
+        arp_sc = 0.75 * arp_active + 0.25 * arp_consistent
     else:
-        arp_sc = 0.65 * arp_active + 0.35 * arp_consistent
+        arp_sc = 0.62 * arp_active + 0.38 * arp_consistent
+    if has_rich_arp:
+        arp_sc = min(1.0, arp_sc + 0.12)
 
-    # 7. Expressive FX balance (strict zero-floor penalty above 10 -> eliminates FX spam!)
+    # 7. Expressive FX count + type diversity (zero-FX penalized, spam > 10 penalized)
     fx_count = 0
+    fx_types = set()
     for b in bars:
         for k in ("lead", "harm", "bass"):
             for _, fx in b[k]:
                 if fx != "legato":
                     fx_count += 1
-    if fx_count < 2:
-        fx_bal = float(fx_count) / 2.0
-    elif fx_count <= 10:
+                    fx_types.add(fx)
+    if fx_count == 0:
+        fx_bal = 0.0
+    elif fx_count == 1:
+        fx_bal = 0.45
+    elif fx_count <= 9:
         fx_bal = 1.0
     else:
-        fx_bal = max(0.0, 1.0 - (float(fx_count) - 10.0) / 12.0)
+        fx_bal = max(0.0, 1.0 - (float(fx_count) - 9.0) / 11.0)
+    if len(fx_types) >= 2 and fx_count <= 12:
+        fx_bal = min(1.0, fx_bal + 0.15)
+    is_zero_fx = 1.0 if fx_count == 0 else 0.0
 
-    total = (
-        0.25 * hook
-        + 0.19 * harmony
+    raw_total = (
+        0.24 * hook
+        + 0.18 * harmony
         + 0.17 * bass
-        + 0.20 * drum
-        + 0.08 * chord_prog
+        + 0.19 * drum
+        + 0.09 * chord_prog
         + 0.06 * arp_sc
-        + 0.05 * fx_bal
+        + 0.07 * fx_bal
     )
+    # Hard multiplicative gate: drones, blips, AND robotic straight-8th grids cannot hack reward!
+    total = raw_total * (0.20 + 0.80 * melody_gate * (0.60 + 0.40 * rhythm_var))
     return {
         "total": total,
         "hook": hook,
@@ -912,9 +1087,24 @@ def score_chq2_song(seq: Sequence[int]) -> Dict[str, float]:
         "fx_bal": fx_bal,
         "fx_count": float(fx_count),
         "harm_active": harm_active,
+        "harm_above_rate": float(harm_above_rate),
         "r02": r02,
         "chord_cons": chord_cons,
         "max_rest_run": float(max_rest_run),
+        "max_onset_gap": float(max_onset_gap),
+        "min_notes_bar": float(min_notes_bar),
+        "max_same_run": float(max_same_run),
+        "dom_pitch_ratio": float(dom_pitch_ratio),
+        "motion_rate": float(motion_rate),
+        "pitch_entropy": float(pitch_entropy),
+        "dur_ent": float(lead_dur_ent),
+        "is_straight": is_straight,
+        "drum_bb_rate": float(drum_bb_rate),
+        "is_bass_mono": is_bass_mono,
+        "is_zero_fx": is_zero_fx,
+        "sus7_rate": sus7_bars / 4.0,
+        "is_repeat_fail": is_repeat_fail,
+        "is_blip_fail": is_blip_fail,
         "empty_lead_bars": float(empty_lead_bars),
         "arp_active": arp_active,
         "tok_per_bar": float(max(0, len(seq) - 5)) / 4.0,
@@ -931,8 +1121,8 @@ def _lead_signature(seq: Sequence[int]) -> Tuple[int, ...]:
 def eval_chq2_model(
     model: Chq2Transformer,
     device: torch.device,
-    n_seeds: int = 24,
-    temp: float = 0.80,
+    n_seeds: int = 32,
+    temp: float = 0.74,
     top_k: int = 16,
 ) -> Dict[str, Any]:
     prompts = make_balanced_prompts(n_seeds)
@@ -943,7 +1133,8 @@ def eval_chq2_model(
     sigs = {_lead_signature(s) for s in seqs}
     keys = (
         "total", "hook", "harmony", "bass", "drum", "chord_prog", "arp_sc",
-        "fx_bal", "fx_count", "harm_active", "r02", "chord_cons", "arp_active", "tok_per_bar",
+        "fx_bal", "fx_count", "harm_active", "r02", "chord_cons", "arp_active",
+        "tok_per_bar", "motion_rate", "pitch_entropy", "dur_ent",
     )
     out: Dict[str, Any] = {k: round(sum(r[k] for r in rows) / len(rows), 4) for k in keys}
     rests = sorted(r["max_rest_run"] for r in rows)
@@ -951,6 +1142,14 @@ def eval_chq2_model(
     out["max_rest_p90"] = round(rests[min(len(rests) - 1, int(0.9 * len(rests)))], 1)
     out["fx_p50"] = round(fxs[len(fxs) // 2], 1)
     out["fx_max"] = round(fxs[-1], 1)
+    out["repeat_fail_pct"] = round(100.0 * sum(r["is_repeat_fail"] for r in rows) / len(rows), 1)
+    out["blip_fail_pct"] = round(100.0 * sum(r["is_blip_fail"] for r in rows) / len(rows), 1)
+    out["straight_pct"] = round(100.0 * sum(r["is_straight"] for r in rows) / len(rows), 1)
+    out["drum_bb_pct"] = round(100.0 * sum(r["drum_bb_rate"] for r in rows) / len(rows), 1)
+    out["bass_mono_pct"] = round(100.0 * sum(r["is_bass_mono"] for r in rows) / len(rows), 1)
+    out["harm_above_pct"] = round(100.0 * sum(r["harm_above_rate"] for r in rows) / len(rows), 1)
+    out["zero_fx_pct"] = round(100.0 * sum(r["is_zero_fx"] for r in rows) / len(rows), 1)
+    out["sus7_pct"] = round(100.0 * sum(r["sus7_rate"] for r in rows) / len(rows), 1)
     out["empty_lead_pct"] = round(100.0 * sum(r["empty_lead_bars"] for r in rows) / (4.0 * len(rows)), 2)
     out["arp_active_pct"] = round(100.0 * out.pop("arp_active"), 1)
     out["unique_ratio"] = round(len(sigs) / len(seqs), 4)
@@ -1319,7 +1518,7 @@ def main() -> None:
         if not args.smoke_test and pre_best_path.exists():
             model.load_state_dict(torch.load(pre_best_path, map_location=device))
         best_pre_va = round(best_va, 4)
-        pre_eval = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 24))
+        pre_eval = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 32))
         timings["pretrain_sec"] = round(time.time() - t_pre, 1)
         print(f"Best Pretrain ({timings['pretrain_sec']:.1f}s, va={best_pre_va:.4f}): {pre_eval}", flush=True)
 
@@ -1366,7 +1565,7 @@ def main() -> None:
 
             tr_l = ep_loss / max(1, ep_tok)
             va_l = compute_val_loss(model, sft_val, device, batch_size=args.batch_size, max_batches=(2 if args.smoke_test else 30))
-            ev = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 24))
+            ev = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 32))
             mark = ""
             if va_l < best_va:
                 best_va = va_l
@@ -1380,8 +1579,9 @@ def main() -> None:
                 mark = f" (stale {stale}/2)"
             print(
                 f"SFT {ep:02d}/{args.sft_epochs} tr={tr_l:.4f} va={va_l:.4f} ({time.time()-t_ep:.1f}s){mark}"
-                f" | tot={ev['total']:.3f} hook={ev['hook']:.2f} harm={ev['harmony']:.2f}(act{ev['harm_active']:.2f})"
-                f" bs={ev['bass']:.2f} dr={ev['drum']:.2f} ch={ev['chord_prog']:.2f} fx={ev['fx_count']:.1f} uniq={ev['unique_ratio']:.2f}",
+                f" | tot={ev['total']:.3f} hook={ev['hook']:.2f} harm={ev['harmony']:.2f}"
+                f" bs={ev['bass']:.2f} dr={ev['drum']:.2f} rep={ev['repeat_fail_pct']:.1f}% blip={ev['blip_fail_pct']:.1f}%"
+                f" mot={ev['motion_rate']:.2f} fx={ev['fx_count']:.1f} uniq={ev['unique_ratio']:.2f}",
                 flush=True,
             )
             if stale >= 2:
@@ -1413,15 +1613,17 @@ def main() -> None:
         beta_kl = 0.05
 
         if not sft_eval:
-            sft_eval = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 24))
-        best_sel = sft_eval["total"] * sft_eval["unique_ratio"]
+            sft_eval = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 32))
+        def _sel(ev: Dict[str, Any]) -> float:
+            return ev["total"] * ev["unique_ratio"] * max(0.05, 1.0 - 0.5 * (ev["repeat_fail_pct"] + ev["blip_fail_pct"]) / 100.0)
+        best_sel = _sel(sft_eval)
         rl_eval = sft_eval
 
         for step in range(1, args.rl_steps + 1):
             t0 = time.time()
             prompts = make_balanced_prompts(args.rl_group, energy_cycle=(2, 3, 2, 1))
             seqs, smasks, _ = sample_chq2_batch_exact(
-                model, prompts, device=device, n_bars=4, temp=0.86, top_k=16
+                model, prompts, device=device, n_bars=4, temp=0.80, top_k=16
             )
             scores = [score_chq2_song(s)["total"] for s in seqs]
             # Group-level duplicate penalty
@@ -1461,13 +1663,14 @@ def main() -> None:
             sched.step()
 
             if step % 10 == 0 or step == args.rl_steps:
-                ev = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 24))
-                sel = ev["total"] * ev["unique_ratio"]
+                ev = eval_chq2_model(model, device, n_seeds=(6 if args.smoke_test else 32))
+                sel = _sel(ev)
                 kl_val = float(kl_loss.item())
                 msg = (
                     f"RL {step:03d}/{args.rl_steps} R={float(r_mean.item()):.3f} kl={kl_val:.4f} ({time.time()-t0:.1f}s)"
-                    f" | tot={ev['total']:.3f} hook={ev['hook']:.2f} harm={ev['harmony']:.2f}(act{ev['harm_active']:.2f})"
-                    f" bs={ev['bass']:.2f} dr={ev['drum']:.2f} ch={ev['chord_prog']:.2f} fx={ev['fx_count']:.1f} uniq={ev['unique_ratio']:.2f} sel={sel:.3f}"
+                    f" | tot={ev['total']:.3f} hook={ev['hook']:.2f} dr={ev['drum']:.2f}"
+                    f" rep={ev['repeat_fail_pct']:.1f}% blip={ev['blip_fail_pct']:.1f}% mot={ev['motion_rate']:.2f}"
+                    f" arp={ev['arp_active_pct']:.0f}% fx={ev['fx_count']:.1f} uniq={ev['unique_ratio']:.2f} sel={sel:.3f}"
                 )
                 if kl_val < 0.20 and ev["unique_ratio"] >= 0.90 and sel > best_sel:
                     best_sel = sel
@@ -1493,10 +1696,13 @@ def main() -> None:
         print("\n=== STAGE 4: INT8 CHQ2 EXPORT & VERIFICATION ===", flush=True)
         out_bin = SMOKE_BIN if args.smoke_test else OUT_BIN
         info = export_chq2_bin(model, out_bin)
+        if not args.smoke_test:
+            rung_copy = CKPT_DIR / f"chiptune_{args.tag}.bin"
+            rung_copy.write_bytes(out_bin.read_bytes())
         print(f"Exported {out_bin} ({info['bytes']:,} B, {info['bytes']/(1024*1024):.2f} MB, {info['n_params']:,} params, CRC32=0x{info['crc32']:08X})", flush=True)
 
         q_model = load_dequantized_chq2(out_bin, device)
-        int8_eval = eval_chq2_model(q_model, device, n_seeds=(6 if args.smoke_test else 24))
+        int8_eval = eval_chq2_model(q_model, device, n_seeds=(6 if args.smoke_test else 32))
         print(f"Reloaded INT8 CHQ2 eval: {int8_eval}", flush=True)
 
         if not args.smoke_test:

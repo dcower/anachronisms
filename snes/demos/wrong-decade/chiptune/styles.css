@@ -468,6 +468,12 @@ code {
   color: var(--accent);
 }
 
+.model-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .seg-group {
   display: grid;
   grid-auto-flow: column;

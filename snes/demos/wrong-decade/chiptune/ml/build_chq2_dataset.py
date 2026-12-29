@@ -200,22 +200,113 @@ def encode_window(
     return seq if len(seq) <= MAX_SEQ_LEN else None
 
 
-def max_lead_rest_run(bars: Sequence[Dict[str, Any]]) -> int:
-    """Longest consecutive run of REST (-1) rows in Lead across the window."""
-    cur = 0
-    best = 0
+def analyze_lead_melody(bars: Sequence[Dict[str, Any]]) -> Dict[str, float]:
+    """Compute anti-monotony and anti-blip/pause stats on Lead across the window."""
+    notes: List[int] = []
+    cur_rest = 0
+    max_rest = 0
+    cur_gap = 0
+    max_gap = 0
+    cur_same = 0
+    max_same = 0
+    prev_p = -1
+    min_bar_notes = 999
+
     for b in bars:
+        bn = 0
         for v, _ in b["lead"]:
-            if v == -1:
-                cur += 1
-                if cur > best:
-                    best = cur
+            if v > 0:
+                bn += 1
+                notes.append(v)
+                if cur_gap > max_gap:
+                    max_gap = cur_gap
+                cur_gap = 0
+                cur_rest = 0
+                if v == prev_p:
+                    cur_same += 1
+                    if cur_same > max_same:
+                        max_same = cur_same
+                else:
+                    cur_same = 1
+                    prev_p = v
+            elif v == -1:
+                cur_rest += 1
+                if cur_rest > max_rest:
+                    max_rest = cur_rest
+                cur_gap += 1
             else:
-                cur = 0
-    return best
+                cur_gap += 1
+        if bn < min_bar_notes:
+            min_bar_notes = bn
+    if cur_gap > max_gap:
+        max_gap = cur_gap
+
+    n_notes = len(notes)
+    if n_notes == 0:
+        return {
+            "min_notes_bar": 0.0, "max_rest_run": float(max_rest),
+            "max_onset_gap": float(max_gap), "max_same_run": 0.0,
+            "dom_pitch_ratio": 1.0, "motion_rate": 0.0, "uniq_lead": 0.0,
+        }
+    counts = collections.Counter(notes)
+    dom_ratio = counts.most_common(1)[0][1] / n_notes
+    if n_notes >= 2:
+        motion = sum(1 for i in range(n_notes - 1) if notes[i + 1] != notes[i]) / (n_notes - 1)
+    else:
+        motion = 0.0
+    return {
+        "min_notes_bar": float(min_bar_notes),
+        "max_rest_run": float(max_rest),
+        "max_onset_gap": float(max_gap),
+        "max_same_run": float(max_same),
+        "dom_pitch_ratio": float(dom_ratio),
+        "motion_rate": float(motion),
+        "uniq_lead": float(len(counts)),
+    }
 
 
-def score_window_quality(bars: Sequence[Dict[str, Any]]) -> Tuple[float, bool, bool]:
+def _lead_dur_entropy(bars: Sequence[Dict[str, Any]]) -> float:
+    durs: List[int] = []
+    for b in bars:
+        lrows = b["lead"]
+        for r in range(16):
+            if lrows[r][0] > 0:
+                d = 1
+                while r + d < 16 and lrows[r + d][0] == 0:
+                    d += 1
+                durs.append(d)
+    if not durs:
+        return 0.0
+    cnt = collections.Counter(durs)
+    n = len(durs)
+    return -sum((c / n) * math.log2(c / n) for c in cnt.values())
+
+
+def _decorate_expressive_fx(
+    rows: List[Tuple[int, str]],
+    bar_idx: int,
+    is_lead: bool,
+) -> List[Tuple[int, str]]:
+    """Deterministically add tasteful vibrato on sustained notes and beat-1 peak accents."""
+    pitches = [v for v, _ in rows if v > 0]
+    bar_max = max(pitches) if pitches else 0
+    out = list(rows)
+    for r in range(16):
+        v, fx = out[r]
+        if v <= 0 or fx != "legato":
+            continue
+        d = 1
+        while r + d < 16 and out[r + d][0] == 0:
+            d += 1
+        h = (bar_idx * 31 + r * 17 + v * 7) & 0xFF
+        if d >= 6 and (h & 1) == 0:
+            out[r] = (v, "vib")
+        elif is_lead and r == 0 and v >= bar_max and d >= 2 and (h % 4) == 0:
+            out[r] = (v, "acc")
+    return out
+
+
+def score_window_quality(bars: Sequence[Dict[str, Any]], is_nes: bool = False) -> Tuple[float, bool, bool]:
     """Return (quality_score, is_elite_sft, keep_pretrain) for a multi-bar window."""
     n = len(bars)
     if n < 8:
@@ -230,7 +321,17 @@ def score_window_quality(bars: Sequence[Dict[str, Any]]) -> Tuple[float, bool, b
     harm_cov = harm_bars / n
     bass_cov = bass_bars / n
     drum_cov = drum_bars / n
-    max_rest = max_lead_rest_run(bars)
+    lm = analyze_lead_melody(bars)
+    lead_dur_ent = _lead_dur_entropy(bars)
+    bass_uniq = len({v for b in bars for v, _ in b["bass"] if v > 0})
+    bb_bars = 0
+    for b in bars:
+        dr = [v for v, _ in b["drum"]]
+        std_bb = ((dr[0] & DRUM_K) or (dr[8] & DRUM_K)) and ((dr[4] & DRUM_S) or (dr[12] & DRUM_S))
+        half_bb = bool((dr[0] & DRUM_K) and (dr[8] & DRUM_S))
+        if std_bb or half_bb:
+            bb_bars += 1
+    backbeat_cov = bb_bars / n
 
     chords = [b["chord"] for b in bars]
     uniq_ch = len(set(chords))
@@ -242,7 +343,7 @@ def score_window_quality(bars: Sequence[Dict[str, Any]]) -> Tuple[float, bool, b
 
     # Lead note diversity
     lead_notes = [v for b in bars for v, _ in b["lead"] if v > 0]
-    uniq_lead = len(set(lead_notes))
+    uniq_lead = lm["uniq_lead"]
     density = len(lead_notes) / n
 
     sc = (
@@ -254,27 +355,40 @@ def score_window_quality(bars: Sequence[Dict[str, Any]]) -> Tuple[float, bool, b
         + hook * 1.8
         + min(uniq_lead, 10) * 0.15
     )
-    if density < 2.0 or density > 13.0:
+    if density < 2.0 or density > 12.5:
         sc -= 1.2
-    if max_rest > 12:
+    if lm["max_rest_run"] > 12:
         sc -= 0.8
 
     keep_pretrain = (
-        lead_cov >= 0.70
-        and max_rest <= 20
-        and 1.5 <= density <= 13.0
+        lead_cov >= 0.80
+        and lm["max_rest_run"] <= 16
+        and lm["max_onset_gap"] <= 20
+        and lm["max_same_run"] <= 8
+        and lm["dom_pitch_ratio"] <= 0.60
+        and lm["motion_rate"] >= 0.45
+        and uniq_lead >= 4
+        and 2.0 <= density <= 12.5
         and sc >= 3.8
     )
 
     is_elite = (
         lead_cov == 1.0
-        and max_rest <= 6
+        and lm["min_notes_bar"] >= 2
+        and lm["max_rest_run"] <= 6
+        and lm["max_onset_gap"] <= 10
+        and lm["max_same_run"] <= 4
+        and lm["dom_pitch_ratio"] <= 0.45
+        and lm["motion_rate"] >= 0.65
+        and uniq_lead >= 5
+        and lead_dur_ent >= 0.45
         and bass_cov >= 0.85
+        and bass_uniq >= 3
         and drum_cov >= 0.75
+        and (is_nes or backbeat_cov >= 0.35)
         and (harm_cov >= 0.50 or arp_bars / n >= 0.50)
         and uniq_ch >= 3
-        and hook >= 0.42
-        and uniq_lead >= 5
+        and hook >= 0.40
         and 3.0 <= density <= 10.5
     )
     return (sc, is_elite, keep_pretrain)
@@ -299,7 +413,27 @@ def parse_tracker_to_chq2_song(mod: ParsedModule) -> Optional[Dict[str, Any]]:
         return None
 
     n_ch = mod.n_channels
-    n_rows = (len(mod.rows) // 16) * 16
+    raw_rows = mod.rows
+    # Normalize double-speed trackers (speed <= 3) 2:1 into true 16th-note rows
+    if mod.default_speed <= 3 and len(raw_rows) >= 256:
+        ds_rows = []
+        for r in range(0, len(raw_rows) - 1, 2):
+            a = raw_rows[r]
+            b = raw_rows[r + 1]
+            merged = []
+            for c in range(n_ch):
+                ma, ia, fta, fpa = a[c]
+                mb, ib, ftb, fpb = b[c]
+                si_a = mod.samples.get(ia)
+                si_b = mod.samples.get(ib)
+                if (si_a and si_a.is_drum) or (si_b and si_b.is_drum):
+                    merged.append(a[c] if ma > 0 else b[c])
+                else:
+                    merged.append(a[c] if ma > 0 else (b[c] if mb > 0 else a[c]))
+            ds_rows.append(merged)
+        raw_rows = ds_rows
+
+    n_rows = (len(raw_rows) // 16) * 16
     n_bars = n_rows // 16
     if n_bars < 8:
         return None
@@ -310,7 +444,7 @@ def parse_tracker_to_chq2_song(mod: ParsedModule) -> Optional[Dict[str, Any]]:
     ch_arp_hits = [0] * n_ch
     ch_fx_hits = [0] * n_ch
 
-    for row in mod.rows[:n_rows]:
+    for row in raw_rows[:n_rows]:
         for c, (midi, inst, fxt, fxp) in enumerate(row):
             if fxt == 0x00 and fxp > 0:
                 ch_arp_hits[c] += 1
@@ -357,6 +491,19 @@ def parse_tracker_to_chq2_song(mod: ParsedModule) -> Optional[Dict[str, Any]]:
         harm_cands = [c for c in lead_cands[1:]]
     harm_ch = harm_cands[0] if harm_cands else None
 
+    # Keep Harmony strictly below Lead register (swap if comparable melodic voice sits higher)
+    harm_oct_drop = 0
+    if harm_ch is not None:
+        h_med = med_pitch[harm_ch]
+        l_med = med_pitch[lead_ch]
+        if h_med >= l_med + 3:
+            if len(set(ch_notes[harm_ch])) >= len(set(ch_notes[lead_ch])) * 0.75 and harm_ch != arp_ch:
+                lead_ch, harm_ch = harm_ch, lead_ch
+            else:
+                harm_oct_drop = 12
+        elif h_med > l_med + 2:
+            harm_oct_drop = 12
+
     # Key & mode detection (minor -> Am, major -> C)
     pc_hist = [0.0] * 12
     for c in pitched_chs:
@@ -367,11 +514,25 @@ def parse_tracker_to_chq2_song(mod: ParsedModule) -> Optional[Dict[str, Any]]:
     if in_key < 0.78:
         return None
 
+    # Check if song already has explicit Kick / Snare drum bits
+    has_explicit_k = False
+    has_explicit_s = False
+    for dc in drum_chs:
+        for row in raw_rows[: min(n_rows, 512)]:
+            dm, dinst, _, _ = row[dc]
+            if dm > 0:
+                si = mod.samples.get(dinst)
+                if si is not None:
+                    if si.drum_bit & DRUM_K:
+                        has_explicit_k = True
+                    if si.drum_bit & DRUM_S:
+                        has_explicit_s = True
+
     # Skip harmony if it is almost an identical unison copy of lead
     if harm_ch is not None:
         same_hits = 0
         tot_hits = 0
-        for row in mod.rows[: min(n_rows, 512)]:
+        for row in raw_rows[: min(n_rows, 512)]:
             lm = row[lead_ch][0]
             hm = row[harm_ch][0]
             if lm > 0 or hm > 0:
@@ -398,7 +559,7 @@ def parse_tracker_to_chq2_song(mod: ParsedModule) -> Optional[Dict[str, Any]]:
         arp_16_count = 0
 
         for ri in range(16):
-            row = mod.rows[r0 + ri]
+            row = raw_rows[r0 + ri]
             # Lead
             lm, _, lfxt, lfxp = row[lead_ch]
             if lm > 0:
@@ -410,11 +571,11 @@ def parse_tracker_to_chq2_song(mod: ParsedModule) -> Optional[Dict[str, Any]]:
             else:
                 lead_rows.append((0, "legato"))
 
-            # Harmony
+            # Harmony (folded below Lead register when needed)
             if harm_ch is not None:
                 hm, _, hfxt, hfxp = row[harm_ch]
                 if hm > 0:
-                    pm = hm + shift
+                    pm = hm + shift - harm_oct_drop
                     harm_pcs.append(pm % 12)
                     harm_rows.append((pm, _fx_from_tracker(hfxt, hfxp)))
                 elif hm == -1:
@@ -453,15 +614,22 @@ def parse_tracker_to_chq2_song(mod: ParsedModule) -> Optional[Dict[str, Any]]:
                         if s2:
                             arp_pcs.append((am + shift + s2) % 12)
 
-            # Drums: union masks across all drum channels
+            # Drums: union masks across all drum channels + backbeat disambiguation
             dmask = 0
             for dc in drum_chs:
                 dm, dinst, _, _ = row[dc]
                 if dm > 0:
                     si = mod.samples.get(dinst)
                     bit = si.drum_bit if (si is not None and si.drum_bit) else DRUM_CH
+                    if not has_explicit_s and ri in (4, 12) and (bit in (DRUM_CH, DRUM_TM)):
+                        bit = DRUM_S | DRUM_CH
+                    elif not has_explicit_k and ri in (0, 8) and si is not None and si.zcr < 0.12:
+                        bit = DRUM_K
                     dmask |= bit
             drum_rows.append((dmask, "legato"))
+
+        lead_rows = _decorate_expressive_fx(lead_rows, bi, is_lead=True)
+        harm_rows = _decorate_expressive_fx(harm_rows, bi, is_lead=False)
 
         # Classify Arp mode (0..7) using both explicit 0xy and melodic contour/register
         uniq_arp_pcs = len(set(arp_pcs))
@@ -726,8 +894,11 @@ def parse_nesmdb_to_chq2_song(fp: Path) -> Optional[Dict[str, Any]]:
         return None
 
     lead_all = _quantize_melodic_to_rows(trk_notes[lead_key], total_rows, step_sec, phase_sec, shift)
+    nes_harm_drop = 0
+    if harm_key and med_p[harm_key] > med_p[lead_key] + 2:
+        nes_harm_drop = -12
     harm_all = (
-        _quantize_melodic_to_rows(trk_notes[harm_key], total_rows, step_sec, phase_sec, shift)
+        _quantize_melodic_to_rows(trk_notes[harm_key], total_rows, step_sec, phase_sec, shift + nes_harm_drop)
         if harm_key else [(-1, "legato")] * total_rows
     )
     bass_all = _quantize_melodic_to_rows(trk_notes[bass_key], total_rows, step_sec, phase_sec, shift)
@@ -773,8 +944,8 @@ def parse_nesmdb_to_chq2_song(fp: Path) -> Optional[Dict[str, Any]]:
     bars: List[Dict[str, Any]] = []
     for bi in range(n_bars):
         r0 = bi * 16
-        l_bar = lead_all[r0 : r0 + 16]
-        h_bar = harm_all[r0 : r0 + 16]
+        l_bar = _decorate_expressive_fx(lead_all[r0 : r0 + 16], bi, is_lead=True)
+        h_bar = _decorate_expressive_fx(harm_all[r0 : r0 + 16], bi, is_lead=False)
         b_bar = bass_all[r0 : r0 + 16]
         d_bar = [(drum_all[r0 + i], "legato") for i in range(16)]
         l_pcs = [v % 12 for v, _ in l_bar if v > 0]
@@ -985,7 +1156,7 @@ def main() -> None:
                 if song_seqs >= max_seqs_per_song:
                     break
                 wbars = bars[start : start + wsz]
-                q_sc, is_elite, keep_pre = score_window_quality(wbars)
+                q_sc, is_elite, keep_pre = score_window_quality(wbars, is_nes=(song["source"] == "nesmdb"))
                 if not keep_pre:
                     continue
                 seq = encode_window(style_tok, mode_tok, wbars)

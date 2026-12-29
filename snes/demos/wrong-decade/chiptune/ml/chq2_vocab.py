@@ -473,6 +473,7 @@ def infer_chord_36(
 ) -> int:
     """Infer best chord index 0..35 from weighted bar pitch classes."""
     all_pcs = set(bass_pcs) | set(harm_pcs) | set(lead_pcs) | set(arp_pcs)
+    accomp_pcs = set(bass_pcs) | set(harm_pcs) | set(arp_pcs)
     if not all_pcs:
         return 0 if is_minor else 2  # Am or C
 
@@ -501,35 +502,34 @@ def infer_chord_36(
         # Lead notes (allow passing tones softly)
         for lp in lead_pcs:
             if lp in pcs:
-                sc += 0.9
+                sc += 0.85
             elif lp in diatonic_set:
-                sc -= 0.2
+                sc -= 0.15
             else:
                 sc -= 0.85
 
-        # Gentle complexity prior: don't over-pick 7ths/sus/oct without evidence
-        n_distinct_pcs = len(pcs)
+        # Strong triad prior: only pick 7ths/sus/borrowed when accompaniment supports it!
         if cid <= 6:
-            sc += 0.55
-        elif cid <= 13:  # 7ths: require matching 4th tone
-            if len(pcs & all_pcs) >= 4:
-                sc += 0.65
+            sc += 1.45
+        elif cid <= 13:  # 7ths: require matching 4th tone in accompaniment
+            if len(pcs & accomp_pcs) >= 4:
+                sc += 0.35
             else:
-                sc -= 0.75
-        elif cid <= 18:  # sus chords
-            if len(pcs & all_pcs) >= 3:
-                sc += 0.15
+                sc -= 1.25
+        elif cid <= 18:  # sus chords: require matching sus tone in accompaniment
+            if len(pcs & accomp_pcs) >= 3:
+                sc += 0.10
             else:
-                sc -= 0.9
-        elif cid >= 32:  # power/octave chords only if harmony really is 1-2 PCs
-            if len(all_pcs) <= 2:
-                sc += 0.2
+                sc -= 1.40
+        elif cid >= 32:  # power/octave chords only if accompaniment really is 1-2 PCs
+            if len(accomp_pcs) <= 2:
+                sc += 0.10
             else:
-                sc -= 1.2
+                sc -= 1.40
         else:
-            # Secondary dom / borrowed chromatic chord: reward when non-diatonic tones match!
-            non_dia_hits = sum(1 for p in (pcs & all_pcs) if p not in diatonic_set)
-            sc += non_dia_hits * 1.15 - 0.55
+            # Secondary dom / borrowed chromatic chord: reward non-diatonic hits in accomp_pcs
+            non_dia_hits = sum(1 for p in (pcs & accomp_pcs) if p not in diatonic_set)
+            sc += non_dia_hits * 1.25 - 0.55
 
         if sc > best_sc:
             best_sc = sc

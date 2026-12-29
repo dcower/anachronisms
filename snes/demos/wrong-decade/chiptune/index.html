@@ -129,10 +129,16 @@
                 <span>Model</span>
                 <span class="ctrl-val" id="model-val">SNES · 17 KB</span>
               </div>
-              <div class="seg-group" id="model-group" role="group" aria-label="Model selection">
-                <button type="button" class="seg-btn is-active" data-model="snes">SNES · 38K</button>
-                <button type="button" class="seg-btn" data-model="hq">HQ · 1.3M</button>
-                <button type="button" class="seg-btn" data-model="chq2">CHQ2 · Poly</button>
+              <div id="model-group" class="model-rows" role="group" aria-label="Model selection">
+                <div class="seg-group">
+                  <button type="button" class="seg-btn is-active" data-model="snes">SNES · 38K</button>
+                  <button type="button" class="seg-btn" data-model="hq">HQ · 1.3M</button>
+                </div>
+                <div class="seg-group">
+                  <button type="button" class="seg-btn" data-model="chq2-s">CHQ2-S · 806K</button>
+                  <button type="button" class="seg-btn" data-model="chq2-m">CHQ2-M · 2.0M</button>
+                  <button type="button" class="seg-btn" data-model="chq2-l">CHQ2-L · 3.6M</button>
+                </div>
               </div>
             </div>
 
@@ -316,7 +322,8 @@
         <p class="specs-lead">
           Zero cloud APIs. Switch live between the exact <strong>17.2 KB</strong> 1.58-bit MinGRU embedded inside the
           512 KB <code>wrong_decade.sfc</code> SNES cartridge, the <strong>1.28 MB</strong> <code>CHQ1</code> Transformer,
-          and the <strong>1.93 MB</strong> <code>CHQ2-M</code> polyphonic Transformer trained with Pretrain → Elite SFT → GRPO RL.
+          and all three rungs of the <strong><code>CHQ2 v4</code> polyphonic scaling ladder</strong>
+          (<strong>0.79 MB</strong> / <strong>1.93 MB</strong> / <strong>3.52 MB</strong>) trained with Pretrain → Elite SFT → GRPO RL.
         </p>
 
         <div class="specs-grid">
@@ -333,9 +340,9 @@
           </div>
 
           <div class="spec-card">
-            <div class="spec-kicker">CHQ2 Polyphonic (Next-Gen)</div>
-            <div class="spec-val">1.97M · 1.93 MB</div>
-            <div class="spec-desc">6-layer <code>D=160, H=5, D_ff=448</code> 200-token polyphonic Transformer (INT8, Web Worker) trained on <code>4,294</code> XM/MOD + NES-MDB songs (<code>17.6M</code> tokens): learned Lead, Harmony, Bass, Drums, 36 chords, 8 arp modes, Minor &amp; Major.</div>
+            <div class="spec-kicker">CHQ2 Polyphonic v4 (S / M / L)</div>
+            <div class="spec-val">806K / 1.97M / 3.62M</div>
+            <div class="spec-desc">200-token polyphonic RoPE + SwiGLU Transformers (INT8, Web Worker: <code>0.79 / 1.93 / 3.52 MB</code>) trained on <code>4,292</code> XM/MOD + NES-MDB songs (<code>13.45M</code> pretrain tokens): learned Lead, Harmony, Bass, Drums, 36 chords, 8 arp modes, Minor &amp; Major.</div>
           </div>
 
           <div class="spec-card">
