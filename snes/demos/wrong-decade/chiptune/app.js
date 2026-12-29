@@ -37,8 +37,9 @@ import {
 
 const LOGICAL_W = 640;
 const LOGICAL_H = 340;
-const LOOKAHEAD_SEC = 0.14;
-const SCHED_INTERVAL_MS = 25;
+const LOOKAHEAD_FG_SEC = 0.25;
+const LOOKAHEAD_BG_SEC = 2.5;
+const SCHED_INTERVAL_MS = 50;
 
 const state = {
   ready: false,
@@ -60,6 +61,11 @@ const state = {
   playing: false,
   nextRowTime: 0,
   schedTimer: null,
+  schedWorker: null,
+  schedWorkerUrl: null,
+  keepaliveAudio: null,
+  keepaliveUrl: null,
+  mediaHandlersReady: false,
   rafId: null,
   lastRafTime: 0,
 
@@ -228,6 +234,7 @@ function initSequence(seedU16, resetPlayhead = true) {
   }
 
   updateStatsUI();
+  updateMediaSession();
 }
 
 function getCurrentPhraseForSched() {
@@ -268,6 +275,131 @@ function updateStatsUI() {
 }
 
 // =============================================================================
+// Background Playback Keepalive (Silent WAV + Media Session + Worker Timer)
+// =============================================================================
+
+function createSilentWavUrl(durationSec = 2) {
+  const sr = 8000;
+  const numSamples = sr * durationSec;
+  const dataBytes = numSamples * 2;
+  const ab = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(ab);
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataBytes, true);
+  const blob = new Blob([ab], { type: "audio/wav" });
+  return URL.createObjectURL(blob);
+}
+
+function ensureKeepaliveAudio() {
+  if (state.keepaliveAudio) return state.keepaliveAudio;
+  try {
+    state.keepaliveUrl = createSilentWavUrl(2);
+    const audio = new Audio(state.keepaliveUrl);
+    audio.loop = true;
+    audio.playsInline = true;
+    audio.setAttribute("playsinline", "");
+    audio.volume = 0.01;
+    state.keepaliveAudio = audio;
+    return audio;
+  } catch (_) {
+    return null;
+  }
+}
+
+function updateMediaSession() {
+  if (!("mediaSession" in navigator)) return;
+  const p = state.visPhrase || state.phrases[0];
+  const sectionName = p ? p.sectionName : "Infinite Stream";
+  const hex = state.seedU16.toString(16).toUpperCase().padStart(4, "0");
+
+  try {
+    if (typeof window.MediaMetadata === "function") {
+      navigator.mediaSession.metadata = new window.MediaMetadata({
+        title: `Infinite Chiptune · ${sectionName}`,
+        artist: `WRONG DECADE MinGRU · Seed 0x${hex}`,
+        album: "SNES SuperFX (17.2 KB)",
+      });
+    }
+    navigator.mediaSession.playbackState = state.playing ? "playing" : "paused";
+  } catch (_) {
+    // Ignore unsupported metadata fields
+  }
+
+  if (!state.mediaHandlersReady) {
+    state.mediaHandlersReady = true;
+    const bind = (action, fn) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, fn);
+      } catch (_) {}
+    };
+    bind("play", startPlayback);
+    bind("pause", stopPlayback);
+    bind("nexttrack", jumpToNextSection);
+    bind("previoustrack", rollNewSeed);
+  }
+}
+
+function startSchedulerLoop() {
+  stopSchedulerLoop();
+  if (typeof window.Worker === "function" && typeof window.Blob === "function") {
+    try {
+      const code = `const id = setInterval(() => postMessage("tick"), ${SCHED_INTERVAL_MS});`;
+      const url = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+      const worker = new Worker(url);
+      worker.onmessage = () => scheduleTick();
+      state.schedWorker = worker;
+      state.schedWorkerUrl = url;
+      return;
+    } catch (_) {
+      // Fallback below
+    }
+  }
+  state.schedTimer = window.setInterval(scheduleTick, SCHED_INTERVAL_MS);
+}
+
+function stopSchedulerLoop() {
+  if (state.schedWorker) {
+    try {
+      state.schedWorker.terminate();
+    } catch (_) {}
+    state.schedWorker = null;
+  }
+  if (state.schedWorkerUrl) {
+    URL.revokeObjectURL(state.schedWorkerUrl);
+    state.schedWorkerUrl = null;
+  }
+  if (state.schedTimer !== null) {
+    window.clearInterval(state.schedTimer);
+    state.schedTimer = null;
+  }
+}
+
+function resumeIfSuspended() {
+  if (!state.playing || !state.synth || !state.synth.ctx) return;
+  if (state.synth.ctx.state !== "running") {
+    state.synth.ctx.resume().then(() => {
+      scheduleTick();
+    }).catch(() => {});
+  } else {
+    scheduleTick();
+  }
+}
+
+// =============================================================================
 // Audio Scheduler & Transport
 // =============================================================================
 
@@ -285,7 +417,10 @@ function scheduleTick() {
     state.nextRowTime = audioCtx.currentTime + 0.04;
   }
 
-  while (state.nextRowTime < audioCtx.currentTime + LOOKAHEAD_SEC) {
+  const isHidden = typeof document !== "undefined" && document.hidden;
+  const lookahead = isHidden ? LOOKAHEAD_BG_SEC : LOOKAHEAD_FG_SEC;
+
+  while (state.nextRowTime < audioCtx.currentTime + lookahead) {
     const phrase = getCurrentPhraseForSched();
     const bar = phrase.bars[state.curBarInPhrase];
     const hits = state.synth.scheduleRow(
@@ -296,13 +431,24 @@ function scheduleTick() {
       rDur
     );
 
-    state.visualQueue.push({
-      time: state.nextRowTime,
-      phrase,
-      barInPhrase: state.curBarInPhrase,
-      rowInBar: state.curRowInBar,
-      hits,
-    });
+    if (isHidden) {
+      // Keep UI state loosely synced without piling up visual events in background
+      if (state.visPhrase !== phrase) {
+        state.visPhrase = phrase;
+        updateMediaSession();
+      }
+    } else {
+      state.visualQueue.push({
+        time: state.nextRowTime,
+        phrase,
+        barInPhrase: state.curBarInPhrase,
+        rowInBar: state.curRowInBar,
+        hits,
+      });
+      if (state.visualQueue.length > 96) {
+        state.visualQueue.splice(0, state.visualQueue.length - 96);
+      }
+    }
 
     state.nextRowTime += rDur;
     state.curRowInBar++;
@@ -328,19 +474,37 @@ function startPlayback() {
   if (!state.ready || state.playing) return;
   const audioCtx = state.synth.ensureContext();
   if (!audioCtx) return;
+
+  if (!audioCtx.onstatechange) {
+    audioCtx.onstatechange = () => {
+      if (state.playing && audioCtx.state !== "running") {
+        audioCtx.resume().catch(() => {});
+      }
+    };
+  }
+
+  // Keep mobile Chrome / iOS media session alive in background or lock screen
+  const keepalive = ensureKeepaliveAudio();
+  if (keepalive) {
+    keepalive.play().catch(() => {});
+  }
+
   state.playing = true;
   state.nextRowTime = audioCtx.currentTime + 0.05;
-  state.schedTimer = window.setInterval(scheduleTick, SCHED_INTERVAL_MS);
+  scheduleTick();
+  startSchedulerLoop();
   updatePlayButton();
+  updateMediaSession();
 }
 
 function stopPlayback() {
   state.playing = false;
-  if (state.schedTimer !== null) {
-    window.clearInterval(state.schedTimer);
-    state.schedTimer = null;
+  stopSchedulerLoop();
+  if (state.keepaliveAudio) {
+    state.keepaliveAudio.pause();
   }
   updatePlayButton();
+  updateMediaSession();
 }
 
 function togglePlayback() {
@@ -369,6 +533,7 @@ function jumpToNextSection() {
     state.nextRowTime = state.synth.ctx.currentTime + 0.04;
   }
   updateStatsUI();
+  updateMediaSession();
 }
 
 function rollNewSeed() {
@@ -743,6 +908,11 @@ function rafLoop(ts) {
   const dt = state.lastRafTime ? Math.min(0.05, (ts - state.lastRafTime) / 1000) : 0.016;
   state.lastRafTime = ts;
 
+  if (typeof document !== "undefined" && document.hidden) {
+    state.rafId = window.requestAnimationFrame(rafLoop);
+    return;
+  }
+
   if (state.synth) {
     const now = state.synth.ctx ? state.synth.ctx.currentTime : 0;
     let phraseChanged = false;
@@ -758,7 +928,10 @@ function rafLoop(ts) {
       state.synth.pushVisualHits(ev.hits);
     }
 
-    if (phraseChanged) updateStatsUI();
+    if (phraseChanged) {
+      updateStatsUI();
+      updateMediaSession();
+    }
     state.synth.tickVisuals(dt);
     updateMixerVus();
   }
@@ -942,6 +1115,12 @@ function setEcho(modeId) {
 async function boot() {
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
+  document.addEventListener("visibilitychange", () => {
+    if (state.playing) {
+      resumeIfSuspended();
+      if (!document.hidden) updateStatsUI();
+    }
+  });
   buildArcStrip();
   populateKeys();
   wireControls();

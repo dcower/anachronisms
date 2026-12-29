@@ -57,8 +57,17 @@ export async function loadChipSoundfont(
     const endOff = startOff + inst.brr_bytes;
     const pcm16 = decodeBrr(u8, startOff, endOff);
     const pcmFloat = new Float32Array(pcm16.length);
+    let sum = 0;
     for (let i = 0; i < pcm16.length; i++) {
-      pcmFloat[i] = pcm16[i] / 16384.0;
+      const v = pcm16[i] / 16384.0;
+      pcmFloat[i] = v;
+      sum += v;
+    }
+    const mean = pcm16.length > 0 ? sum / pcm16.length : 0;
+    if (mean !== 0) {
+      for (let i = 0; i < pcmFloat.length; i++) {
+        pcmFloat[i] -= mean;
+      }
     }
 
     let nativeHz = 500.0;
@@ -130,17 +139,24 @@ function buildAudioGraph(ctx, echoModeId = "slapback", destination = ctx.destina
   gaussianLp.frequency.value = 11500;
   gaussianLp.Q.value = 0.55;
 
+  // Strip sub-audible rumble that makes small phone speakers rattle/clip
+  const subHp = ctx.createBiquadFilter();
+  subHp.type = "highpass";
+  subHp.frequency.value = 48;
+  subHp.Q.value = 0.7;
+
   const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.value = -11;
+  compressor.threshold.value = -8;
   compressor.knee.value = 16;
-  compressor.ratio.value = 3.2;
+  compressor.ratio.value = 2.5;
   compressor.attack.value = 0.004;
   compressor.release.value = 0.14;
 
   const masterGain = ctx.createGain();
-  masterGain.gain.value = 0.72;
+  masterGain.gain.value = 0.62;
 
-  gaussianLp.connect(compressor);
+  gaussianLp.connect(subHp);
+  subHp.connect(compressor);
   compressor.connect(masterGain);
 
   let analyser = null;
@@ -200,8 +216,27 @@ function buildAudioGraph(ctx, echoModeId = "slapback", destination = ctx.destina
     trackGains[k] = g;
   }
 
+  // Reusable stereo bus panners (avoids allocating a StereoPannerNode per note)
+  const makeBusPan = (trackKey, panVal) => {
+    const p = createStereoPanner(ctx, panVal);
+    p.connect(trackGains[trackKey]);
+    return p;
+  };
+  const panBuses = {
+    lead: { lead: makeBusPan("lead", 0.14), center: makeBusPan("lead", 0.0) },
+    echo: { right: makeBusPan("echo", 0.48) },
+    arp: { left: makeBusPan("arp", -0.48) },
+    bass: { center: makeBusPan("bass", 0.0) },
+    drums: {
+      center: makeBusPan("drums", 0.0),
+      left: makeBusPan("drums", -0.32),
+      right: makeBusPan("drums", 0.32),
+    },
+  };
+
   return {
     gaussianLp,
+    subHp,
     compressor,
     masterGain,
     analyser,
@@ -214,6 +249,7 @@ function buildAudioGraph(ctx, echoModeId = "slapback", destination = ctx.destina
     fbL,
     fbR,
     trackGains,
+    panBuses,
   };
 }
 
@@ -271,8 +307,21 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
   const hasSnare = Boolean(dm & DRUM_S);
   const duck = isKick ? 0.56 : 1.0;
 
-  const panL = -0.52;
-  const panR = 0.52;
+  const getPanBus = (trackKey, slot) => {
+    const group = graph.panBuses[trackKey];
+    return group[slot] || group.center || graph.trackGains[trackKey];
+  };
+
+  const chokeVoice = (voiceRef, atTime) => {
+    if (!voiceRef) return;
+    try {
+      voiceRef.gain.gain.cancelScheduledValues(atTime);
+      voiceRef.gain.gain.setTargetAtTime(0.0001, atTime, 0.0012);
+      voiceRef.src.stop(atTime + 0.006);
+    } catch (_) {
+      // Ignore if already stopped
+    }
+  };
 
   const playPitchedVoice = (
     trackKey,
@@ -281,13 +330,13 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     startTime,
     durSec,
     amp,
-    pan,
+    panSlot,
     echoSendAmt,
     optsV = {}
   ) => {
     const inst = soundfont.instruments[srcn];
     const buf = buffers[srcn];
-    if (!inst || !buf || midi < 24 || midi > 112) return;
+    if (!inst || !buf || midi < 24 || midi > 112) return null;
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -300,7 +349,11 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     const freq = midiToHz(midi);
     const rate = freq / inst.nativeHz;
 
-    if (optsV.slideFromMidi && optsV.slideFromMidi !== midi) {
+    if (optsV.rateSteps && optsV.rateSteps.length > 0) {
+      for (const st of optsV.rateSteps) {
+        src.playbackRate.setValueAtTime(st.rate, st.time);
+      }
+    } else if (optsV.slideFromMidi && optsV.slideFromMidi !== midi) {
       const fromRate = midiToHz(optsV.slideFromMidi) / inst.nativeHz;
       src.playbackRate.setValueAtTime(fromRate, startTime);
       src.playbackRate.exponentialRampToValueAtTime(rate, startTime + Math.min(0.08, durSec * 0.7));
@@ -326,7 +379,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
       lfo.connect(lfoGain);
       lfoGain.connect(src.playbackRate);
       lfo.start(startTime);
-      lfo.stop(startTime + durSec + 0.06);
+      lfo.stop(startTime + durSec + 0.012);
     }
 
     const gain = ctx.createGain();
@@ -345,27 +398,28 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     }
 
     const relEnd = startTime + durSec;
+    const relStart = Math.max(startTime + atk + 0.002, relEnd - 0.006);
     const decayTarget = optsV.pluck ? Math.max(0.001, peak * 0.35) : peak * 0.85;
-    gain.gain.setValueAtTime(decayTarget, Math.max(startTime + atk + 0.005, relEnd - 0.025));
-    gain.gain.exponentialRampToValueAtTime(0.0001, relEnd + 0.025);
+    gain.gain.setValueAtTime(decayTarget, relStart);
+    gain.gain.exponentialRampToValueAtTime(0.0001, relEnd);
 
-    const panner = createStereoPanner(ctx, pan);
+    const panBus = getPanBus(trackKey, panSlot);
     src.connect(gain);
-    gain.connect(panner);
-    panner.connect(graph.trackGains[trackKey]);
+    gain.connect(panBus);
 
     if (echoSendAmt > 0.01) {
       const send = ctx.createGain();
       send.gain.value = echoSendAmt;
-      panner.connect(send);
+      gain.connect(send);
       send.connect(graph.echoSend);
     }
 
     src.start(startTime);
-    src.stop(relEnd + 0.035);
+    src.stop(relEnd + 0.008);
+    return { src, gain };
   };
 
-  const playOneShot = (srcn, startTime, amp, pan, rateMul = 1.0, echoSendAmt = 0.0) => {
+  const playOneShot = (srcn, startTime, amp, panSlot, rateMul = 1.0, echoSendAmt = 0.0) => {
     const inst = soundfont.instruments[srcn];
     const buf = buffers[srcn];
     if (!inst || !buf) return;
@@ -376,21 +430,20 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(amp, startTime);
 
-    const panner = createStereoPanner(ctx, pan);
+    const panBus = getPanBus("drums", panSlot);
     src.connect(gain);
-    gain.connect(panner);
-    panner.connect(graph.trackGains.drums);
+    gain.connect(panBus);
 
     if (echoSendAmt > 0.01) {
       const send = ctx.createGain();
       send.gain.value = echoSendAmt;
-      panner.connect(send);
+      gain.connect(send);
       send.connect(graph.echoSend);
     }
     src.start(startTime);
   };
 
-  const playNoiseHit = (startTime, durSec, amp, pan, hpHz = 4500, echoSendAmt = 0.0) => {
+  const playNoiseHit = (startTime, durSec, amp, panSlot, hpHz = 4500, echoSendAmt = 0.0) => {
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf;
     const flt = ctx.createBiquadFilter();
@@ -401,16 +454,15 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     gain.gain.setValueAtTime(Math.max(0.001, amp), startTime);
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + durSec);
 
-    const panner = createStereoPanner(ctx, pan);
+    const panBus = getPanBus("drums", panSlot);
     src.connect(flt);
     flt.connect(gain);
-    gain.connect(panner);
-    panner.connect(graph.trackGains.drums);
+    gain.connect(panBus);
 
     if (echoSendAmt > 0.01) {
       const send = ctx.createGain();
       send.gain.value = echoSendAmt;
-      panner.connect(send);
+      gain.connect(send);
       send.connect(graph.echoSend);
     }
     src.start(startTime, (rowIdx * 0.07) % 0.5, durSec + 0.01);
@@ -454,7 +506,8 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
       }
 
       const leadAmp = bank === "saw2029" ? 0.19 : bank === "velvet" ? 0.24 : 0.21;
-      playPitchedVoice("lead", leadSrcn, midi, time, durSec, leadAmp, 0.16, bar.halfTime ? 0.55 : 0.30, optsV);
+      chokeVoice(state.activeLead, time);
+      state.activeLead = playPitchedVoice("lead", leadSrcn, midi, time, durSec, leadAmp, "lead", bar.halfTime ? 0.55 : 0.30, optsV);
       state.lastLeadMidi = midi;
       hits.v0 = 1.0;
       hits.leadMidi = midi;
@@ -471,7 +524,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
 
       if (bar.octDbl && !bar.counterRows) {
         const octMidi = Math.min(104, midi + 12);
-        playPitchedVoice("echo", leadSrcn === 8 ? 8 : 3, octMidi, time, durSec, leadAmp * 0.42, panR, 0.24, optsV);
+        playPitchedVoice("echo", leadSrcn === 8 ? 8 : 3, octMidi, time, durSec, leadAmp * 0.42, "right", 0.24, optsV);
         hits.v1 = 0.85;
       }
     }
@@ -482,7 +535,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     echoQueue[i].delayRows -= 1;
     if (echoQueue[i].delayRows <= 0) {
       const ev = echoQueue.splice(i, 1)[0];
-      playPitchedVoice("echo", ev.srcn, ev.midi, time, ev.durSec, ev.amp, panR, 0.35, { attackSec: 0.006 });
+      playPitchedVoice("echo", ev.srcn, ev.midi, time, ev.durSec, ev.amp, "right", 0.35, { attackSec: 0.006 });
       hits.v1 = Math.max(hits.v1, 0.65);
     }
   }
@@ -493,7 +546,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     if (cn >= 0x20) {
       const cd = measureNoteDurRows(bar.counterRows, rowIdx);
       const cmidi = cn + totalTrans;
-      playPitchedVoice("echo", 5, cmidi, time, cd * rowDurSec, 0.14, panR, 0.38, {
+      playPitchedVoice("echo", 5, cmidi, time, cd * rowDurSec, 0.14, "right", 0.38, {
         attackSec: 0.008,
         vibDepthSemi: cd >= 4 ? 0.18 : 0,
         vibDelaySec: 0.1,
@@ -503,7 +556,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
   }
 
   // ---------------------------------------------------------------------------
-  // V2: 60 Hz 0xy Keygen Chord Arpeggiator (pan L, ducked on kick)
+  // V2: 60 Hz 0xy Keygen Chord Arpeggiator (monophonic pitch-stepped BufferSource)
   // ---------------------------------------------------------------------------
   if (bar.arpEn && !bar.finalStab && !(bar.dropB4 && rowIdx >= 12) && !(bar.restR15 && rowIdx === 15)) {
     const skipRow =
@@ -517,14 +570,22 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
       const s2 = xy & 0x0f;
       const intervals = xy === 0x0c ? [0, 12, 0] : [0, s1, s2];
       const durTicks = bar.arpStyle === 0 ? 4 : bar.arpStyle === 1 ? 6 : 6;
-      const arpAmp = (bar.halfTime ? 0.09 : 0.125) * duck;
+      const arpAmp = (bar.halfTime ? 0.08 : 0.11) * duck;
       const arpSrcn = bank === "velvet" ? 9 : 1; // PULSE_12 (or TRI_64 in velvet)
+      const arpInst = soundfont.instruments[arpSrcn];
 
-      for (let tk = 0; tk < durTicks; tk++) {
-        const semi = intervals[tk % 3];
-        const tStart = time + tk * tickSec;
-        playPitchedVoice("arp", arpSrcn, rootM + semi, tStart, tickSec * 0.92, arpAmp, panL, bar.halfTime ? 0.45 : 0.22, {
+      if (arpInst) {
+        const rateSteps = [];
+        for (let tk = 0; tk < durTicks; tk++) {
+          const semi = intervals[tk % 3];
+          rateSteps.push({
+            rate: midiToHz(rootM + semi) / arpInst.nativeHz,
+            time: time + tk * tickSec,
+          });
+        }
+        playPitchedVoice("arp", arpSrcn, rootM, time, durTicks * tickSec, arpAmp, "left", bar.halfTime ? 0.45 : 0.22, {
           attackSec: 0.002,
+          rateSteps,
         });
       }
       hits.v2 = 0.85 * duck;
@@ -532,13 +593,14 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
   }
 
   // ---------------------------------------------------------------------------
-  // V3: Bassline (SLAP_BASS / SAW_64 / SINE_64, ducked on kick)
+  // V3: Bassline (SLAP_BASS / SAW_64 / SINE_64, ducked on kick, monophonic choke)
   // ---------------------------------------------------------------------------
   if (bar.bassEn && !bar.finalStab) {
     if (bar.subSine) {
       if (rowIdx === 0) {
         const subMidi = bar.chord.arpRoot - 12 + totalTrans;
-        playPitchedVoice("bass", 10, subMidi, time, bar.nRows * rowDurSec, 0.30, 0.0, 0.12, {
+        chokeVoice(state.activeBass, time);
+        state.activeBass = playPitchedVoice("bass", 10, subMidi, time, bar.nRows * rowDurSec, 0.24, "center", 0.10, {
           attackSec: 0.015,
         });
         hits.v3 = 0.85;
@@ -553,8 +615,9 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
           dRows++;
         }
         const bSrcn = bank === "saw2029" ? 8 : bank === "velvet" ? 10 : 11; // SLAP_BASS
-        const bAmp = (acc ? 0.27 : 0.21) * duck;
-        playPitchedVoice("bass", bSrcn, bNote + totalTrans, time, dRows * rowDurSec, bAmp, 0.0, 0.08, {
+        const bAmp = (acc ? 0.21 : 0.17) * duck;
+        chokeVoice(state.activeBass, time);
+        state.activeBass = playPitchedVoice("bass", bSrcn, bNote + totalTrans, time, dRows * rowDurSec, bAmp, "center", 0.06, {
           attackSec: 0.003,
           pluck: bSrcn === 11,
         });
@@ -567,53 +630,53 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
   // V4–V7: Drums & FX (KICK_909, SNARE_SNAP, HATS, CRASH, TOMS, KEY_STAB, RISER)
   // ---------------------------------------------------------------------------
   if (isKick) {
-    playOneShot(12, time, 0.44, 0.0, 1.0, 0.0);
+    playOneShot(12, time, 0.36, "center", 1.0, 0.0);
     hits.v4 = 1.0;
   }
 
   if (hasSnare) {
-    playOneShot(13, time, 0.34, 0.0, 1.0, 0.20);
-    playNoiseHit(time, 0.075, 0.11, 0.0, 2200, 0.14);
+    playOneShot(13, time, 0.30, "center", 1.0, 0.20);
+    playNoiseHit(time, 0.075, 0.10, "center", 2200, 0.14);
     hits.v5 = 1.0;
     if (bar.stutterFill && rowIdx >= 12) {
-      playOneShot(13, time + rowDurSec * 0.5, 0.26, 0.0, 1.05, 0.16);
+      playOneShot(13, time + rowDurSec * 0.5, 0.23, "center", 1.05, 0.16);
     }
   } else if (dm & DRUM_OH) {
-    playOneShot(17, time, 0.18, 0.28, 1.0, 0.08);
+    playOneShot(17, time, 0.16, "right", 1.0, 0.08);
     hits.v6 = 0.85;
   } else if (dm & DRUM_CH) {
-    playNoiseHit(time, 0.036, 0.09, -0.22, 6500, 0.04);
+    playNoiseHit(time, 0.036, 0.08, "left", 6500, 0.04);
     hits.v6 = 0.6;
   }
 
   if ((dm & DRUM_CR) || (bar.crashR0 && rowIdx === 0)) {
-    playOneShot(14, time, 0.26, 0.22, 1.0, 0.28);
+    playOneShot(14, time, 0.24, "right", 1.0, 0.26);
     hits.v7 = 0.95;
   }
   if (dm & DRUM_TH) {
-    playOneShot(15, time, 0.26, -0.35, 1.19, 0.20);
+    playOneShot(15, time, 0.23, "left", 1.19, 0.18);
     hits.v7 = Math.max(hits.v7, 0.85);
   }
   if (dm & DRUM_TM) {
-    playOneShot(15, time, 0.26, 0.0, 0.875, 0.20);
+    playOneShot(15, time, 0.23, "center", 0.875, 0.18);
     hits.v7 = Math.max(hits.v7, 0.85);
   }
   if (dm & DRUM_TL) {
-    playOneShot(15, time, 0.28, 0.35, 0.625, 0.22);
+    playOneShot(15, time, 0.24, "right", 0.625, 0.20);
     hits.v7 = Math.max(hits.v7, 0.9);
   }
 
   // Big Bang / Drop chord stab
   if (bar.stabR0 && rowIdx === 0) {
     const stabRate = Math.pow(2, totalTrans / 12.0);
-    playOneShot(16, time, 0.34, 0.0, stabRate, 0.42);
+    playOneShot(16, time, 0.30, "center", stabRate, 0.40);
     hits.v7 = 1.0;
   }
 
   // Build-up fission snare roll (Bar 2 of WRONG DECADE song)
   if (bar.fissionRoll && rowIdx < 15) {
-    const g = 0.08 + 0.24 * (rowIdx / 14);
-    playOneShot(13, time, g, 0.0, 0.98 + 0.015 * rowIdx, 0.16);
+    const g = 0.07 + 0.21 * (rowIdx / 14);
+    playOneShot(13, time, g, "center", 0.98 + 0.015 * rowIdx, 0.16);
     hits.v5 = Math.max(hits.v5, 0.35 + 0.65 * (rowIdx / 14));
   }
 
@@ -629,7 +692,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     bp.Q.value = 1.6;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.01, time);
-    gain.gain.exponentialRampToValueAtTime(0.22, time + rLen * 0.95);
+    gain.gain.exponentialRampToValueAtTime(0.20, time + rLen * 0.95);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + rLen);
     src.connect(bp);
     bp.connect(gain);
@@ -641,8 +704,8 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
 
   // Final stab tail hit
   if (bar.finalStab && rowIdx === 0) {
-    playOneShot(12, time, 0.45, 0.0, 1.0, 0.1);
-    playOneShot(16, time, 0.34, 0.0, Math.pow(2, totalTrans / 12.0), 0.55);
+    playOneShot(12, time, 0.38, "center", 1.0, 0.1);
+    playOneShot(16, time, 0.30, "center", Math.pow(2, totalTrans / 12.0), 0.50);
     hits.v4 = 1.0;
     hits.v7 = 1.0;
   }
@@ -671,6 +734,8 @@ export class ChipSynth {
     this.echoQueue = [];
     this.lastLeadMidi = 69;
     this.stepCounter = 0;
+    this.activeLead = null;
+    this.activeBass = null;
   }
 
   ensureContext() {
@@ -739,6 +804,8 @@ export class ChipSynth {
     this.echoQueue = [];
     this.lastLeadMidi = 69;
     this.stepCounter = 0;
+    this.activeLead = null;
+    this.activeBass = null;
   }
 
   scheduleRow(phrase, barIdx, rowIdx, time, rowDurSec) {
@@ -754,6 +821,8 @@ export class ChipSynth {
       echoQueue: this.echoQueue,
       lastLeadMidi: this.lastLeadMidi,
       stepCounter: this.stepCounter,
+      activeLead: this.activeLead,
+      activeBass: this.activeBass,
     };
 
     const hits = scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, {
@@ -763,6 +832,8 @@ export class ChipSynth {
 
     this.lastLeadMidi = state.lastLeadMidi;
     this.stepCounter = state.stepCounter;
+    this.activeLead = state.activeLead;
+    this.activeBass = state.activeBass;
     return hits;
   }
 
@@ -837,6 +908,8 @@ export class ChipSynth {
       echoQueue: [],
       lastLeadMidi: 69,
       stepCounter: 0,
+      activeLead: null,
+      activeBass: null,
     };
 
     let t = 0.02;
