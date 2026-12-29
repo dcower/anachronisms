@@ -212,8 +212,18 @@ function buildAudioGraph(ctx, echoModeId = "slapback", destination = ctx.destina
   for (const k of TRACK_KEYS) {
     const g = ctx.createGain();
     g.gain.value = 1.0;
-    g.connect(gaussianLp);
     trackGains[k] = g;
+    if (k === "arp") {
+      // Dedicated 220 Hz high-pass keeps rapid 60 Hz arps mud-free above bass without stripping C4–F4 roots
+      const arpHp = ctx.createBiquadFilter();
+      arpHp.type = "highpass";
+      arpHp.frequency.value = 220;
+      arpHp.Q.value = 0.7;
+      g.connect(arpHp);
+      arpHp.connect(gaussianLp);
+    } else {
+      g.connect(gaussianLp);
+    }
   }
 
   // Reusable stereo bus panners (avoids allocating a StereoPannerNode per note)
@@ -225,7 +235,7 @@ function buildAudioGraph(ctx, echoModeId = "slapback", destination = ctx.destina
   const panBuses = {
     lead: { lead: makeBusPan("lead", 0.14), center: makeBusPan("lead", 0.0) },
     echo: { right: makeBusPan("echo", 0.48) },
-    arp: { left: makeBusPan("arp", -0.48) },
+    arp: { left: makeBusPan("arp", -0.38) },
     bass: { center: makeBusPan("bass", 0.0) },
     drums: {
       center: makeBusPan("drums", 0.0),
@@ -305,7 +315,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     : 0;
   const isKick = Boolean(dm & DRUM_K);
   const hasSnare = Boolean(dm & DRUM_S);
-  const duck = isKick ? 0.56 : 1.0;
+  const duck = isKick ? 0.66 : 1.0;
 
   const getPanBus = (trackKey, slot) => {
     const group = graph.panBuses[trackKey];
@@ -313,11 +323,15 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
   };
 
   const chokeVoice = (voiceRef, atTime) => {
-    if (!voiceRef) return;
+    if (!voiceRef || voiceRef.endTime <= atTime + 0.002) return;
     try {
-      voiceRef.gain.gain.cancelScheduledValues(atTime);
-      voiceRef.gain.gain.setTargetAtTime(0.0001, atTime, 0.0012);
-      voiceRef.src.stop(atTime + 0.006);
+      if (typeof voiceRef.gain.gain.cancelAndHoldAtTime === "function") {
+        voiceRef.gain.gain.cancelAndHoldAtTime(atTime);
+      } else {
+        voiceRef.gain.gain.cancelScheduledValues(atTime);
+      }
+      voiceRef.gain.gain.linearRampToValueAtTime(0.0001, atTime + 0.008);
+      voiceRef.src.stop(atTime + 0.010);
     } catch (_) {
       // Ignore if already stopped
     }
@@ -401,7 +415,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     const relEnd = startTime + safeDur;
     const relStart = Math.min(relEnd - 0.002, Math.max(startTime + atk + 0.001, relEnd - 0.006));
     const decayTarget = optsV.pluck ? Math.max(0.001, peak * 0.35) : peak * 0.85;
-    gain.gain.setValueAtTime(decayTarget, relStart);
+    gain.gain.linearRampToValueAtTime(decayTarget, relStart);
     gain.gain.exponentialRampToValueAtTime(0.0001, relEnd);
 
     const panBus = getPanBus(trackKey, panSlot);
@@ -417,7 +431,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
 
     src.start(startTime);
     src.stop(relEnd + 0.008);
-    return { src, gain };
+    return { src, gain, endTime: relEnd };
   };
 
   const playOneShot = (srcn, startTime, amp, panSlot, rateMul = 1.0, echoSendAmt = 0.0) => {
@@ -452,8 +466,10 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
     flt.frequency.value = hpHz;
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(Math.max(0.001, amp), startTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + durSec);
+    const peak = Math.max(0.001, amp);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peak, startTime + 0.0015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.008, durSec));
 
     const panBus = getPanBus("drums", panSlot);
     src.connect(flt);
@@ -506,7 +522,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
         optsV.vibDelaySec = Math.min(0.14, durSec * 0.3);
       }
 
-      const leadAmp = bank === "saw2029" ? 0.19 : bank === "velvet" ? 0.24 : 0.21;
+      const leadAmp = bank === "saw2029" ? 0.16 : bank === "velvet" ? 0.19 : 0.175;
       chokeVoice(state.activeLead, time);
       state.activeLead = playPitchedVoice("lead", leadSrcn, midi, time, durSec, leadAmp, "lead", bar.halfTime ? 0.55 : 0.30, optsV);
       state.lastLeadMidi = midi;
@@ -565,14 +581,16 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
       (bar.arpStyle === 1 && rowIdx % 2 === 1);
 
     if (!skipRow) {
-      const rootM = bar.chord.arpRoot + totalTrans + (bar.arpOct || 0);
+      let rootM = bar.chord.arpRoot + totalTrans + (bar.arpOct || 0);
+      if (rootM < 60) rootM += 12; // Lift low chords into clean chime register so 60 Hz stepping never gargles
       const xy = bar.chord.arpXy;
       const s1 = (xy >> 4) & 0x0f;
       const s2 = xy & 0x0f;
       const intervals = xy === 0x0c ? [0, 12, 0] : [0, s1, s2];
-      const durTicks = bar.arpStyle === 0 ? 4 : bar.arpStyle === 1 ? 6 : 6;
-      const arpAmp = (bar.halfTime ? 0.08 : 0.11) * duck;
-      const arpSrcn = bank === "velvet" ? 9 : 1; // PULSE_12 (or TRI_64 in velvet)
+      const durTicks = bar.arpStyle === 0 ? 5 : 6;
+      const arpDuck = isKick ? 0.82 : 1.0;
+      const arpAmp = (bar.halfTime ? 0.21 : 0.27) * arpDuck;
+      const arpSrcn = bank === "velvet" ? 9 : 1; // Bright nasal PULSE_12 (authentic C64/SNES arp)
       const arpInst = soundfont.instruments[arpSrcn];
 
       if (arpInst) {
@@ -584,12 +602,13 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
             time: time + tk * tickSec,
           });
         }
-        playPitchedVoice("arp", arpSrcn, rootM, time, durTicks * tickSec, arpAmp, "left", bar.halfTime ? 0.45 : 0.22, {
+        playPitchedVoice("arp", arpSrcn, rootM, time, durTicks * tickSec, arpAmp, "left", bar.halfTime ? 0.22 : 0.08, {
           attackSec: 0.002,
+          pluck: false,
           rateSteps,
         });
       }
-      hits.v2 = 0.85 * duck;
+      hits.v2 = 0.85 * arpDuck;
     }
   }
 
@@ -601,7 +620,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
       if (rowIdx === 0) {
         const subMidi = bar.chord.arpRoot - 12 + totalTrans;
         chokeVoice(state.activeBass, time);
-        state.activeBass = playPitchedVoice("bass", 10, subMidi, time, bar.nRows * rowDurSec, 0.24, "center", 0.10, {
+        state.activeBass = playPitchedVoice("bass", 10, subMidi, time, bar.nRows * rowDurSec, 0.25, "center", 0.10, {
           attackSec: 0.015,
         });
         hits.v3 = 0.85;
@@ -616,7 +635,7 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
           dRows++;
         }
         const bSrcn = bank === "saw2029" ? 8 : bank === "velvet" ? 10 : 11; // SLAP_BASS
-        const bAmp = (acc ? 0.21 : 0.17) * duck;
+        const bAmp = (acc ? 0.23 : 0.19) * duck;
         chokeVoice(state.activeBass, time);
         state.activeBass = playPitchedVoice("bass", bSrcn, bNote + totalTrans, time, dRows * rowDurSec, bAmp, "center", 0.06, {
           attackSec: 0.003,
@@ -631,22 +650,22 @@ function scheduleRowOnGraph(state, phrase, barIdx, rowIdx, time, rowDurSec, opts
   // V4–V7: Drums & FX (KICK_909, SNARE_SNAP, HATS, CRASH, TOMS, KEY_STAB, RISER)
   // ---------------------------------------------------------------------------
   if (isKick) {
-    playOneShot(12, time, 0.36, "center", 1.0, 0.0);
+    playOneShot(12, time, 0.38, "center", 1.0, 0.0);
     hits.v4 = 1.0;
   }
 
   if (hasSnare) {
-    playOneShot(13, time, 0.30, "center", 1.0, 0.20);
+    playOneShot(13, time, 0.32, "center", 1.0, 0.20);
     playNoiseHit(time, 0.075, 0.10, "center", 2200, 0.14);
     hits.v5 = 1.0;
     if (bar.stutterFill && rowIdx >= 12) {
       playOneShot(13, time + rowDurSec * 0.5, 0.23, "center", 1.05, 0.16);
     }
   } else if (dm & DRUM_OH) {
-    playOneShot(17, time, 0.16, "right", 1.0, 0.08);
+    playOneShot(17, time, 0.17, "right", 1.0, 0.08);
     hits.v6 = 0.85;
   } else if (dm & DRUM_CH) {
-    playNoiseHit(time, 0.036, 0.08, "left", 6500, 0.04);
+    playNoiseHit(time, 0.036, 0.11, "left", 6500, 0.04);
     hits.v6 = 0.6;
   }
 

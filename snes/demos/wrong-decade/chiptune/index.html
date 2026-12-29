@@ -121,7 +121,18 @@
           <section class="panel" aria-label="Generator and synthesizer controls">
             <div class="panel-head">
               <h2 class="panel-title">Generator &amp; Synth</h2>
-              <span class="panel-note">CHIP v1</span>
+              <span class="panel-note" id="model-badge">CHIP v1 · 38K</span>
+            </div>
+
+            <div class="ctrl-block">
+              <div class="ctrl-top">
+                <span>Model</span>
+                <span class="ctrl-val" id="model-val">SNES · 17 KB</span>
+              </div>
+              <div class="seg-group" id="model-group" role="group" aria-label="Model selection">
+                <button type="button" class="seg-btn is-active" data-model="snes">SNES · 38K (17 KB)</button>
+                <button type="button" class="seg-btn" data-model="hq">HQ · 1.3M (1.3 MB)</button>
+              </div>
             </div>
 
             <div class="ctrl-block">
@@ -276,34 +287,34 @@
       <section class="specs-section" id="under-the-hood">
         <h2>Under the hood</h2>
         <p class="specs-lead">
-          Zero cloud APIs and zero floating-point weights: your browser fetches the exact same
-          <code>chiptune_weights.bin</code>, <code>vocab_tables.bin</code>, and Sony BRR samples embedded inside the
-          512 KB <code>wrong_decade.sfc</code> SNES cartridge.
+          Zero cloud APIs. Switch live between the exact <strong>17.2 KB</strong> 1.58-bit MinGRU embedded inside the
+          512 KB <code>wrong_decade.sfc</code> SNES cartridge and the lazy-loaded <strong>1.3 MB</strong> web-only
+          <code>CHQ1</code> causal Transformer trained with Pretrain → Elite SFT → GRPO RL.
         </p>
 
         <div class="specs-grid">
           <div class="spec-card">
-            <div class="spec-kicker">Neural Model</div>
-            <div class="spec-val">17,202 bytes</div>
-            <div class="spec-desc">2-layer <code>D=64, D_ff=32</code> 1.58-bit ternary MinGRU + ReLU FFN with direct residual connections and slot-sliced <code>LM_HEAD</code>.</div>
+            <div class="spec-kicker">SNES Model (CHIP v1)</div>
+            <div class="spec-val">38.4K · 17.2 KB</div>
+            <div class="spec-desc">2-layer <code>D=64, D_ff=32</code> ternary MinGRU (128 B state). 32-seed eval: <code>hook 0.828</code>, <code>r13 0.496</code>, <code>drum 0.896</code>, bit-exact with GSU-2.</div>
           </div>
 
           <div class="spec-card">
-            <div class="spec-kicker">Recurrent Memory</div>
-            <div class="spec-val">128 bytes</div>
-            <div class="spec-desc">Persistent <code>h[2][64]</code> signed <code>int8</code> state never resets between phrases—and LERPs with Hook A during <code>LSD MORPH</code>.</div>
+            <div class="spec-kicker">HQ Web Model (CHQ1 v3)</div>
+            <div class="spec-val">1.31M · 1.28 MB</div>
+            <div class="spec-desc">6-layer <code>D=128, H=4, D_ff=384</code> RoPE + SwiGLU Transformer (INT8). 32-seed eval: <code>hook 0.932</code>, <code>r13 0.978</code>, <code>chord 0.933</code>, <code>drum 0.997</code>, <code>bass 1.000</code>, 100% unique.</div>
+          </div>
+
+          <div class="spec-card">
+            <div class="spec-kicker">Training Pipeline</div>
+            <div class="spec-val">Pre → SFT → RL</div>
+            <div class="spec-desc">Early-stopped pretrain (1,018 songs, <code>1.21M</code> tokens + online 2-cycle batches), elite SFT (<code>638K</code> tokens), then 150-step KL-anchored GRPO RL (<code>G=24</code>) for full-band hooks.</div>
           </div>
 
           <div class="spec-card">
             <div class="spec-kicker">Soundfont</div>
             <div class="spec-val">10,692 bytes</div>
             <div class="spec-desc">18 pre-emphasized Sony S-DSP BRR chip instruments: 8 PWM pulses, saw, triangle, sine, slap bass, 909 kick, snare, crash, toms, stab, and open hat.</div>
-          </div>
-
-          <div class="spec-card">
-            <div class="spec-kicker">Hardware Parity</div>
-            <div class="spec-val">Bit-exact int16</div>
-            <div class="spec-desc">Matches <code>ref_chiptune.py</code> and the SuperFX GSU-2 assembly bit-for-bit across every activation, lookup table, LFSR roll, and decoded note.</div>
           </div>
         </div>
       </section>

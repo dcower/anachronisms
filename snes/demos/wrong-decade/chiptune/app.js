@@ -31,6 +31,12 @@ import {
   ECHO_PRESETS,
 } from "./chip_synth.js";
 
+import {
+  loadHqModel,
+  HqInfiniteChipSession,
+  composeFullSongHq,
+} from "./hq_engine.js";
+
 // =============================================================================
 // App State
 // =============================================================================
@@ -44,6 +50,9 @@ const SCHED_INTERVAL_MS = 50;
 const state = {
   ready: false,
   model: null,
+  hqModel: null,
+  hqLoading: false,
+  modelId: "snes", // "snes" | "hq"
   vocab: null,
   seeds: [],
   soundfont: null,
@@ -103,6 +112,9 @@ const els = {
   seedSelect: $("seed-select"),
   arcStrip: $("arc-strip"),
   modeGroup: $("mode-group"),
+  modelGroup: $("model-group"),
+  modelBadge: $("model-badge"),
+  modelVal: $("model-val"),
   tempGroup: $("temp-group"),
   tempVal: $("temp-val"),
   bankGroup: $("bank-group"),
@@ -213,12 +225,18 @@ function initSequence(seedU16, resetPlayhead = true) {
   state.visualQueue = [];
 
   if (state.mode === "infinite") {
-    state.session = new InfiniteChipSession(state.model, state.vocab, state.seedU16, state.tempIdx);
+    if (state.modelId === "hq" && state.hqModel) {
+      state.session = new HqInfiniteChipSession(state.hqModel, state.vocab, state.seedU16, state.tempIdx);
+    } else {
+      state.session = new InfiniteChipSession(state.model, state.vocab, state.seedU16, state.tempIdx);
+    }
     const first = state.session.generateNextPhrase();
     const second = state.session.generateNextPhrase();
     state.phrases = [first, second];
   } else {
-    const song = composeFullSong(state.model, state.vocab, state.seedU16, state.tempIdx, false);
+    const song = (state.modelId === "hq" && state.hqModel)
+      ? composeFullSongHq(state.hqModel, state.vocab, state.seedU16, state.tempIdx)
+      : composeFullSong(state.model, state.vocab, state.seedU16, state.tempIdx, false);
     state.phrases = fullSongToPhrases(song, state.vocab);
     state.session = null;
   }
@@ -288,7 +306,7 @@ function setIosPlaybackSession() {
   }
 }
 
-function createSilentWavDataUri(durationSec = 0.5) {
+function createSilentWavDataUri(durationSec = 2.0) {
   const sr = 44100;
   const numSamples = Math.floor(sr * durationSec);
   const dataBytes = numSamples * 2;
@@ -310,11 +328,9 @@ function createSilentWavDataUri(durationSec = 0.5) {
   view.setUint16(34, 16, true);
   writeStr(36, "data");
   view.setUint32(40, dataBytes, true);
-  // Subtle +/-1 LSB pulse every 512 samples (-90 dB, inaudible) so CoreAudio
-  // treats the stream as real media instead of dropping pure digital zero.
-  for (let i = 0; i < numSamples; i += 512) {
-    view.setInt16(44 + i * 2, (i & 512) ? -1 : 1, true);
-  }
+  // Single +/-1 LSB pair at sample 0..1 (zero periodic click, still non-zero PCM for CoreAudio)
+  view.setInt16(44, 1, true);
+  view.setInt16(46, -1, true);
   const bytes = new Uint8Array(ab);
   let binary = "";
   const chunk = 0x8000;
@@ -327,7 +343,7 @@ function createSilentWavDataUri(durationSec = 0.5) {
 function ensureKeepaliveAudio() {
   if (state.keepaliveAudio) return state.keepaliveAudio;
   try {
-    state.keepaliveUrl = createSilentWavDataUri(0.5);
+    state.keepaliveUrl = createSilentWavDataUri(2.0);
     const audio = document.createElement("audio");
     audio.src = state.keepaliveUrl;
     audio.loop = true;
@@ -355,10 +371,11 @@ function updateMediaSession() {
 
   try {
     if (typeof window.MediaMetadata === "function") {
+      const modelLabel = state.modelId === "hq" ? "HQ 2.7M Transformer" : "SNES 38K MinGRU";
       navigator.mediaSession.metadata = new window.MediaMetadata({
         title: `Infinite Chiptune · ${sectionName}`,
-        artist: `WRONG DECADE MinGRU · Seed 0x${hex}`,
-        album: "SNES SuperFX (17.2 KB)",
+        artist: `${modelLabel} · Seed 0x${hex}`,
+        album: "WRONG DECADE Chiptune",
       });
     }
     navigator.mediaSession.playbackState = state.playing ? "playing" : "paused";
@@ -861,7 +878,7 @@ function drawTrackerFrame() {
   ctx.strokeRect(hmX + 0.5, botY + 0.5, hmW - 1, botH - 1);
 
   ctx.fillStyle = "#6e7a90";
-  ctx.fillText("MINGRU h[2][64] STATE", hmX + 8, botY + 12);
+  ctx.fillText(state.modelId === "hq" ? "TRANSFORMER L6 STATE" : "MINGRU h[2][64] STATE", hmX + 8, botY + 12);
 
   const cellW = (hmW - 16) / 64;
   const h0 = phrase.h0Snapshot;
@@ -876,8 +893,8 @@ function drawTrackerFrame() {
   }
   ctx.fillStyle = "#4b5568";
   ctx.font = "500 8px 'IBM Plex Mono', monospace";
-  ctx.fillText("L0", hmX + 10, botY + 47);
-  ctx.fillText("L1", hmX + 10, botY + 79);
+  ctx.fillText(state.modelId === "hq" ? "L3" : "L0", hmX + 10, botY + 47);
+  ctx.fillText(state.modelId === "hq" ? "L6" : "L1", hmX + 10, botY + 79);
 
   // Right: 8-Voice S-DSP VU Meters
   const vuX = 502;
@@ -1013,6 +1030,47 @@ function wireControls() {
       state.nextRowTime = state.synth.ctx.currentTime + 0.04;
     }
   });
+
+  // Model toggle (SNES 38K MinGRU <-> HQ 1.3M Transformer)
+  if (els.modelGroup) {
+    els.modelGroup.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn || !state.ready || state.hqLoading) return;
+      const targetModel = btn.dataset.model;
+      if (targetModel === state.modelId) return;
+
+      if (targetModel === "hq" && !state.hqModel) {
+        state.hqLoading = true;
+        els.modelVal.textContent = "Loading 1.3 MB…";
+        try {
+          state.hqModel = await loadHqModel("./chiptune_hq.bin");
+        } catch (err) {
+          console.error("Failed to load HQ model:", err);
+          els.modelVal.textContent = "Load failed";
+          state.hqLoading = false;
+          return;
+        }
+        state.hqLoading = false;
+      }
+
+      state.modelId = targetModel;
+      setActiveSeg(els.modelGroup, "data-model", targetModel);
+      if (targetModel === "hq") {
+        const mb = (state.hqModel.bytes / (1024 * 1024)).toFixed(2);
+        const mParams = (state.hqModel.nParams / 1e6).toFixed(2);
+        els.modelBadge.textContent = `CHQ1 · ${mParams}M`;
+        els.modelVal.textContent = `HQ · ${mb} MB`;
+      } else {
+        els.modelBadge.textContent = "CHIP v1 · 38K";
+        els.modelVal.textContent = "SNES · 17 KB";
+      }
+
+      initSequence(state.seedU16, true);
+      if (state.playing && state.synth && state.synth.ctx) {
+        state.nextRowTime = state.synth.ctx.currentTime + 0.04;
+      }
+    });
+  }
 
   // Mode toggle
   els.modeGroup.addEventListener("click", (e) => {
