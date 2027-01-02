@@ -39,14 +39,12 @@ static uint32_t SYNTH_SRAM_FUNC(midi_to_rate_q12)(const ChipSynth *syn, int midi
 static uint8_t SYNTH_SRAM_FUNC(lead_srcn_for_bank)(uint8_t bank, uint32_t step) {
     static const uint8_t SYNTH_SRAM_DATA pwm_seq[8] = { 2, 3, 4, 5, 6, 5, 4, 3 };
     static const uint8_t SYNTH_SRAM_DATA lsd_seq[8] = { 0, 2, 5, 7, 4, 1, 6, 3 };
-    switch (bank) {
-        case CHIP_BANK_PWM1975:    return pwm_seq[step & 7u];
-        case CHIP_BANK_ARCADE1994: return (step & 1u) ? 5u : 3u;
-        case CHIP_BANK_SAW2029:    return 8u;
-        case CHIP_BANK_LSD:        return lsd_seq[step & 7u];
-        case CHIP_BANK_VELVET:     return 9u;
-        default:                   return 3u;
-    }
+    if (bank == CHIP_BANK_PWM1975)    return pwm_seq[step & 7u];
+    if (bank == CHIP_BANK_ARCADE1994) return (step & 1u) ? 5u : 3u;
+    if (bank == CHIP_BANK_SAW2029)    return 8u;
+    if (bank == CHIP_BANK_LSD)        return lsd_seq[step & 7u];
+    if (bank == CHIP_BANK_VELVET)     return 9u;
+    return 3u;
 }
 
 static uint8_t SYNTH_SRAM_FUNC(measure_dur_rows)(const uint8_t *rows2, uint8_t start_row) {
@@ -514,7 +512,7 @@ int chip_synth_push_bar(ChipSynth *syn, const Chq2Bar *bar) {
     return 1;
 }
 
-void SYNTH_SRAM_FUNC(chip_synth_render_stereo)(ChipSynth *syn, int16_t *out_lr, size_t n_frames) {
+void __attribute__((optimize("no-jump-tables"))) SYNTH_SRAM_FUNC(chip_synth_render_stereo)(ChipSynth *syn, int16_t *out_lr, size_t n_frames) {
     uint32_t bpm = syn->bpm;
     if (bpm < 90u) bpm = 90u;
     if (bpm > 170u) bpm = 170u;

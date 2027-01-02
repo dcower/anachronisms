@@ -86,7 +86,7 @@ static void start_new_song(int style_opt, int mode_opt, bool flush_audio) {
 static void print_help(void) {
     printf("\n=== PICO CHQ2-S (806K Polyphonic Chiptune Transformer @ %lu MHz) ===\n",
            (unsigned long)(clock_get_hz(clk_sys) / 1000000u));
-    printf("Model   : chiptune_chq2_s.bin (INT4 + XIP_STREAM, L=4 D=128 H=4 Dff=320, KV=%u)\n",
+    printf("Model   : chiptune_chq2_s.bin (INT4 SWAR + Raw QSPI SSI, L=4 D=128 H=4 Dff=320, KV=%u)\n",
            (unsigned)CHQ2_MAX_CTX);
     printf("Audio   : %s\n", audio_out_backend_name());
     printf("Display : %s\n", grove_display_name(g_grove.disp_type));

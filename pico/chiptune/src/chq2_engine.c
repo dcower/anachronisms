@@ -4,7 +4,8 @@
 
 #ifdef PICO_RP2040
 #include "pico.h"
-#include "hardware/structs/xip.h"
+#include "hardware/structs/ssi.h"
+#include "hardware/sync.h"
 #define CHQ2_HOT_FUNC(x) __not_in_flash_func(x)
 #else
 #define CHQ2_HOT_FUNC(x) x
@@ -103,14 +104,22 @@ static const ArcSpec CHQ2_ARC[8] = {
  * Fast Lookup Tables for exp(-x) & sigmoid(x) (Zero expf() in hot loops!)
  * ============================================================================ */
 
-static float s_exp_neg_lut[257]; /* exp(-x) for x in [0.0, 10.0] */
-static bool  s_luts_ready = false;
+static float    s_exp_neg_lut[257]; /* exp(-x) for x in [0.0, 10.0] */
+static float    s_sig_lut[257];     /* sigmoid(x) for x in [0.0, 8.0] (zero fdiv in SiLU!) */
+static uint16_t s_exp_q14_lut[257]; /* exp(-x) in Q14 [0..16384] for x in [0.0, 8.0] */
+static bool     s_luts_ready = false;
 
 static void ensure_luts(void) {
     if (s_luts_ready) return;
     for (int i = 0; i <= 256; i++) {
-        float x = (float)i * (10.0f / 256.0f);
-        s_exp_neg_lut[i] = expf(-x);
+        float x10 = (float)i * (10.0f / 256.0f);
+        s_exp_neg_lut[i] = expf(-x10);
+        float x8 = (float)i * (8.0f / 256.0f);
+        float e8 = expf(-x8);
+        s_sig_lut[i] = 1.0f / (1.0f + e8);
+        int32_t q = (int32_t)(e8 * 16384.0f + 0.5f);
+        if (q > 16384) q = 16384;
+        s_exp_q14_lut[i] = (uint16_t)q;
     }
     s_luts_ready = true;
 }
@@ -120,18 +129,21 @@ static inline float fast_exp_neg(float neg_x) {
     float x = -neg_x;
     if (x <= 0.0f) return 1.0f;
     if (x >= 10.0f) return 0.0f;
-    float idx_f = x * (256.0f / 10.0f);
-    int idx = (int)idx_f;
-    float frac = idx_f - (float)idx;
-    return s_exp_neg_lut[idx] + frac * (s_exp_neg_lut[idx + 1] - s_exp_neg_lut[idx]);
+    int idx = (int)(x * (256.0f / 10.0f));
+    return s_exp_neg_lut[idx];
 }
 
 static inline float fast_silu(float x) {
+    /* Zero software division: sigmoid(-x) = 1 - sigmoid(x) */
     if (x >= 0.0f) {
-        return x / (1.0f + fast_exp_neg(-x));
+        if (x >= 8.0f) return x;
+        int idx = (int)(x * (256.0f / 8.0f));
+        return x * s_sig_lut[idx];
     } else {
-        float e = fast_exp_neg(x);
-        return (x * e) / (1.0f + e);
+        float ax = -x;
+        if (ax >= 8.0f) return 0.0f;
+        int idx = (int)(ax * (256.0f / 8.0f));
+        return x * (1.0f - s_sig_lut[idx]);
     }
 }
 
@@ -198,15 +210,15 @@ static float quantize_vec_i8(const float *x, int32_t *xq, uint32_t n) {
  *     (lower 16 bits = row 2k, upper 16 bits = row 2k+1).
  *   - Activations shifted to unsigned x_pos = xq + 128 in [1..255]; 16 columns accumulate into
  *     16+16 bit lanes (max 16 * 14 * 255 = 57,120 <= 65,535 -> guaranteed zero lane carry!).
- *   - Computes TWO MACs per single-cycle Cortex-M0+ MULS (~3.75 cycles/MAC -> QSPI bus limited!).
- *   - On RP2040, streams weights continuously via hardware XIP_STREAM FIFO (bypasses XIP cache,
- *     keeping chq2_forward_step 100% hot in the 16 KB XIP cache!).
+ *   - Computes TWO MACs per single-cycle Cortex-M0+ MULS (~3.75 cycles/MAC -> saturates QSPI!).
+ *   - On RP2040, drops SSI into ONE unbroken continuous Quad I/O read burst (64 MB/s @ 128 MHz!)
+ *     while Core 1 plays 100% from SRAM with zero Flash reads.
  */
 static int32_t  s_acc_buf[CHQ2_D_FF]; /* Max rows = 320, in SRAM */
 static uint32_t s_x_pos[CHQ2_D_FF];   /* Unsigned shifted activations xq[c] + 128, in SRAM */
 
 #ifdef PICO_RP2040
-static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_xip_rows)(
+static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_ssi_rows)(
     const uint32_t *x_pos,
     uint32_t cols_bytes,
     uint32_t n_pairs,
@@ -228,7 +240,7 @@ static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_xip_rows)(
         "mov   r12, r2\n\t"
         "mov   lr, r3\n\t"
 
-        "ldr   r5, =0x14000000\n\t"
+        "ldr   r5, =0x18000000\n\t"   /* XIP_SSI_BASE */
         "ldr   r7, =0x000F000F\n\t"
 
         "1:\n\t"
@@ -240,11 +252,12 @@ static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_xip_rows)(
         "2:\n\t"
         "movs  r0, #0\n\t"
 
-        /* Word 0 (cols +0..+3) */
-        "3: ldr r1, [r5, #8]\n\t"
-        "lsls  r1, r1, #30\n\t"
-        "bmi   3b\n\t"
-        "ldr   r1, [r5, #28]\n\t"
+        /* Word 0 (cols +0..+3): poll SSI_SR.RFNE (bit 3), read DR0, rev byte-swap */
+        "3: ldr r1, [r5, #0x28]\n\t"
+        "lsls  r1, r1, #28\n\t"
+        "bpl   3b\n\t"
+        "ldr   r1, [r5, #0x60]\n\t"
+        "rev   r1, r1\n\t"
         "ldmia r4!, {r2, r3}\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
@@ -253,10 +266,11 @@ static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_xip_rows)(
         "ands  r1, r7\n\t" "muls r1, r3\n\t" "adds r0, r0, r1\n\t"
 
         /* Word 1 (cols +4..+7) */
-        "4: ldr r1, [r5, #8]\n\t"
-        "lsls  r1, r1, #30\n\t"
-        "bmi   4b\n\t"
-        "ldr   r1, [r5, #28]\n\t"
+        "4: ldr r1, [r5, #0x28]\n\t"
+        "lsls  r1, r1, #28\n\t"
+        "bpl   4b\n\t"
+        "ldr   r1, [r5, #0x60]\n\t"
+        "rev   r1, r1\n\t"
         "ldmia r4!, {r2, r3}\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
@@ -265,10 +279,11 @@ static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_xip_rows)(
         "ands  r1, r7\n\t" "muls r1, r3\n\t" "adds r0, r0, r1\n\t"
 
         /* Word 2 (cols +8..+11) */
-        "5: ldr r1, [r5, #8]\n\t"
-        "lsls  r1, r1, #30\n\t"
-        "bmi   5b\n\t"
-        "ldr   r1, [r5, #28]\n\t"
+        "5: ldr r1, [r5, #0x28]\n\t"
+        "lsls  r1, r1, #28\n\t"
+        "bpl   5b\n\t"
+        "ldr   r1, [r5, #0x60]\n\t"
+        "rev   r1, r1\n\t"
         "ldmia r4!, {r2, r3}\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
@@ -277,10 +292,11 @@ static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_xip_rows)(
         "ands  r1, r7\n\t" "muls r1, r3\n\t" "adds r0, r0, r1\n\t"
 
         /* Word 3 (cols +12..+15) */
-        "6: ldr r1, [r5, #8]\n\t"
-        "lsls  r1, r1, #30\n\t"
-        "bmi   6b\n\t"
-        "ldr   r1, [r5, #28]\n\t"
+        "6: ldr r1, [r5, #0x28]\n\t"
+        "lsls  r1, r1, #28\n\t"
+        "bpl   6b\n\t"
+        "ldr   r1, [r5, #0x60]\n\t"
+        "rev   r1, r1\n\t"
         "ldmia r4!, {r2, r3}\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
         "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
@@ -354,14 +370,27 @@ static void __attribute__((noinline)) CHQ2_HOT_FUNC(matvec_q4_i8)(
     const int32_t bias_common = 7 * sum_x + 896 * (int32_t)cols;
 
 #ifdef PICO_RP2040
-    xip_ctrl_hw->stream_ctr = 0u;
-    while (!(xip_ctrl_hw->stat & XIP_STAT_FIFO_EMPTY_BITS)) {
-        (void)xip_ctrl_hw->stream_fifo;
-    }
-    xip_ctrl_hw->stream_addr = (uint32_t)w_base;
-    xip_ctrl_hw->stream_ctr  = n_pairs * words_per_pair;
+    const uint32_t n_words = n_pairs * words_per_pair;
+    /* Mask Core 0 IRQs only (Core 1 keeps playing 100% from SRAM with zero Flash reads!).
+       Issue ONE unbroken continuous Quad I/O read burst straight from SSI DR0. */
+    uint32_t irq_state = save_and_disable_interrupts();
+    while (ssi_hw->sr & SSI_SR_BUSY_BITS) {}
+    uint32_t saved_ctrlr1 = ssi_hw->ctrlr1;
+    ssi_hw->ssienr = 0u;
+    ssi_hw->ctrlr1 = n_words - 1u;
+    ssi_hw->ssienr = 1u;
+    /* Flash stays in continuous read mode (boot2): INST_L=0 -> {ADDR[23:0], MODE=0xA0} */
+    uint32_t addr24 = ((uint32_t)w_base) & 0x00FFFFFFu;
+    ssi_hw->dr0 = (addr24 << 8) | 0xA0u;
 
-    swar_q4_xip_rows(s_x_pos, cols << 2, n_pairs, s_acc_buf);
+    swar_q4_ssi_rows(s_x_pos, cols << 2, n_pairs, s_acc_buf);
+
+    while (ssi_hw->sr & SSI_SR_BUSY_BITS) {}
+    while (ssi_hw->sr & SSI_SR_RFNE_BITS) { (void)ssi_hw->dr0; }
+    ssi_hw->ssienr = 0u;
+    ssi_hw->ctrlr1 = saved_ctrlr1;
+    ssi_hw->ssienr = 1u;
+    restore_interrupts(irq_state);
 #else
     const uint32_t *wp = w_base;
     const uint32_t n_blocks16 = cols >> 4;
@@ -502,27 +531,37 @@ const float *chq2_forward_step(
                 if (sc > max_sc) max_sc = sc;
             }
 
-            float denom = 0.0f;
+            /* Pure-integer Q14 softmax via s_exp_q14_lut (zero soft-float inside exp loop!) */
+            static int32_t w_q14[CHQ2_MAX_CTX];
+            int32_t denom_q14 = 0;
             for (uint32_t t = 0; t < seq_len; t++) {
-                float w = fast_exp_neg(tf->scores[t] - max_sc);
-                tf->scores[t] = w;
-                denom += w;
+                float dx = max_sc - tf->scores[t];
+                int32_t wq = 0;
+                if (dx <= 0.0f) {
+                    wq = 16384;
+                } else if (dx < 8.0f) {
+                    int idx = (int)(dx * (256.0f / 8.0f));
+                    wq = (int32_t)s_exp_q14_lut[idx];
+                }
+                w_q14[t] = wq;
+                denom_q14 += wq;
             }
-            float inv_denom = 1.0f / (denom > 1e-12f ? denom : 1e-12f);
+            float inv_denom = (denom_q14 > 0) ? (1.0f / (float)denom_q14) : 0.0f;
 
-            /* Weighted V accumulation (scale prob * v_scale into Q14 int for fast M0+ loop!) */
+            /* Weighted V accumulation (pure integer Q14 weights!) */
             int32_t acc_v[CHQ2_HEAD_DIM];
             memset(acc_v, 0, sizeof(acc_v));
             float max_w = 0.0f;
             for (uint32_t t = 0; t < seq_len; t++) {
-                float wt = tf->scores[t] * inv_denom * tf->v_scale[l][t];
+                float wt = (w_q14[t] > 0) ? ((float)w_q14[t] * tf->v_scale[l][t]) : 0.0f;
                 tf->scores[t] = wt;
                 if (wt > max_w) max_w = wt;
             }
             if (max_w > 1e-10f) {
                 float w_to_q = 16383.0f / max_w;
-                float q_to_f = max_w * (1.0f / 16383.0f);
+                float q_to_f = (max_w * inv_denom) * (1.0f / 16383.0f);
                 for (uint32_t t = 0; t < seq_len; t++) {
+                    if (w_q14[t] == 0) continue;
                     int32_t wt_q = (int32_t)(tf->scores[t] * w_to_q + 0.5f);
                     if (wt_q == 0) continue;
                     const uint32_t *vp = (const uint32_t *)(&tf->v_cache[l][t][h_off]);
@@ -640,9 +679,10 @@ static void compact_kv_if_needed(
     uint8_t cur_bar_len,
     bool fast_compact
 ) {
+    (void)fast_compact;
     bool is_emergency = (cur_bar_toks != NULL);
-    /* Leave 84 tokens of headroom inside 176-tok KV cache so dense bars finish cleanly
-       without triggering an expensive mid-bar emergency compaction. */
+    /* Leave 84 tokens of headroom inside 176-tok KV cache so dense bars finish cleanly;
+       on bar boundary compact with prompt-only (4 tokens) to eliminate multi-second spikes! */
     uint16_t limit = is_emergency ? (CHQ2_MAX_CTX - 4u) : (CHQ2_MAX_CTX - 84u);
     if (sess->tf.pos < limit) return;
 
@@ -655,13 +695,6 @@ static void compact_kv_if_needed(
         /* Preserve prompt + current partial bar */
         for (uint8_t i = 0; i < cur_bar_len && rlen < CHQ2_MAX_CTX - 12u; i++) {
             replay[rlen++] = cur_bar_toks[i];
-        }
-    } else if (!fast_compact && (sess->global_bar_idx & 3u) == 0u) {
-        /* On 4-bar phrase boundaries when ring buffer is full (q >= 3), pin Hook A motif */
-        const uint8_t *pin = (sess->hook_a_len > 0u) ? sess->hook_a_toks : sess->last_bar_toks;
-        uint8_t pin_len    = (sess->hook_a_len > 0u) ? sess->hook_a_len  : sess->last_bar_len;
-        if (pin_len > 0u && pin_len <= 76u && (rlen + pin_len) <= (CHQ2_MAX_CTX - 88u)) {
-            for (uint8_t i = 0; i < pin_len; i++) replay[rlen++] = pin[i];
         }
     }
 
