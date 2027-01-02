@@ -17,7 +17,8 @@ typedef enum {
 } ChipEchoMode;
 
 typedef struct {
-    const int16_t *pcm;
+    const int16_t *pcm16;
+    const int8_t  *pcm8;
     uint32_t total_samples;
     uint32_t loop_start;
     uint32_t loop_len;
@@ -27,6 +28,7 @@ typedef struct {
     uint8_t  loop;
     uint8_t  active;
     uint8_t  is_noise;    /* 1 = 15-bit LFSR chip noise voice */
+    uint8_t  is_i8;       /* 1 = read pcm8 << 7 (SRAM drum), 0 = read pcm16 */
     uint8_t  vol_l;       /* 0..127 */
     uint8_t  vol_r;       /* 0..127 */
     uint8_t  echo_send;   /* 0..127 */
@@ -60,6 +62,12 @@ typedef struct {
 } FakeEchoSlot;
 
 typedef struct {
+    /* 100% SRAM-resident Chip Soundfont (19.6 KB -> ZERO Core 1 Flash reads!) */
+    int16_t      sf_wave[CHIP_SF_WAVE_SAMP];
+    int8_t       sf_drum[CHIP_SF_DRUM_SAMP];
+    ChipInstMeta sf_meta[CHIP_SF_NUM_INST];
+    uint16_t     midi_rate_500[CHIP_MIDI_COUNT];
+
     /* 4-bar lock-free ring buffer (Core 0 writes -> Core 1 reads) */
     Chq2Bar  bar_ring[CHIP_BAR_RING_SIZE];
     volatile uint32_t ring_write;
@@ -69,7 +77,7 @@ typedef struct {
     volatile uint8_t  mute_mask;   /* bit0=Lead, bit1=Harm, bit2=Arp, bit3=Bass, bit4=Drums */
     volatile uint8_t  echo_mode;   /* ChipEchoMode */
     volatile int8_t   transpose;   /* -5..+7 semitones */
-    volatile uint8_t  bpm;         /* 100..160 (default 138) */
+    volatile uint8_t  bpm;         /* 100..160 (default 132) */
     volatile uint8_t  paused;
     volatile uint8_t  master_vol;  /* 0..128 (default 116) */
 

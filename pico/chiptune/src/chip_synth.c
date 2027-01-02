@@ -2,9 +2,23 @@
 #include "chq2_assets.h"
 #include <string.h>
 
-static const int8_t CHIP_VIB_LUT[16] = {
+#ifdef PICO_RP2040
+#include "pico.h"
+#define SYNTH_SRAM_FUNC(x) __not_in_flash_func(x)
+#define SYNTH_SRAM_DATA    __not_in_flash("synth_lut")
+#else
+#define SYNTH_SRAM_FUNC(x) x
+#define SYNTH_SRAM_DATA
+#endif
+
+/* Keep small Core 1 lookup tables in SRAM so Core 1 makes ZERO Flash reads! */
+static const int8_t SYNTH_SRAM_DATA s_vib_lut[16] = {
     0, 8, 16, 20, 22, 20, 16, 8, 0, -8, -16, -20, -22, -20, -16, -8
 };
+
+static uint8_t s_chord_arp_root[CHQ2_N_CHORDS];
+static uint8_t s_chord_n_iv[CHQ2_N_CHORDS];
+static uint8_t s_chord_iv[CHQ2_N_CHORDS][4];
 
 static inline int16_t clamp_i16(int32_t x) {
     if (x > 32767) return 32767;
@@ -12,30 +26,30 @@ static inline int16_t clamp_i16(int32_t x) {
     return (int16_t)x;
 }
 
-static uint32_t midi_to_rate_q12(int midi, uint16_t native_hz) {
+static uint32_t SYNTH_SRAM_FUNC(midi_to_rate_q12)(const ChipSynth *syn, int midi, uint16_t native_hz) {
     if (midi < (int)CHIP_MIDI_MIN) midi = (int)CHIP_MIDI_MIN;
     if (midi >= (int)(CHIP_MIDI_MIN + CHIP_MIDI_COUNT)) {
         midi = (int)(CHIP_MIDI_MIN + CHIP_MIDI_COUNT - 1u);
     }
-    uint32_t r500 = chip_midi_rate_500_q12[midi - (int)CHIP_MIDI_MIN];
+    uint32_t r500 = syn->midi_rate_500[midi - (int)CHIP_MIDI_MIN];
     if (native_hz == 1000u) return r500 >> 1;
     return r500;
 }
 
-static uint8_t lead_srcn_for_bank(uint8_t bank, uint32_t step) {
-    static const uint8_t PWM_SEQ[8] = { 2, 3, 4, 5, 6, 5, 4, 3 };
-    static const uint8_t LSD_SEQ[8] = { 0, 2, 5, 7, 4, 1, 6, 3 };
+static uint8_t SYNTH_SRAM_FUNC(lead_srcn_for_bank)(uint8_t bank, uint32_t step) {
+    static const uint8_t SYNTH_SRAM_DATA pwm_seq[8] = { 2, 3, 4, 5, 6, 5, 4, 3 };
+    static const uint8_t SYNTH_SRAM_DATA lsd_seq[8] = { 0, 2, 5, 7, 4, 1, 6, 3 };
     switch (bank) {
-        case CHIP_BANK_PWM1975:    return PWM_SEQ[step & 7u];
+        case CHIP_BANK_PWM1975:    return pwm_seq[step & 7u];
         case CHIP_BANK_ARCADE1994: return (step & 1u) ? 5u : 3u;
-        case CHIP_BANK_SAW2029:    return 8u; /* SAW_64 */
-        case CHIP_BANK_LSD:        return LSD_SEQ[step & 7u];
-        case CHIP_BANK_VELVET:     return 9u; /* TRI_64 */
+        case CHIP_BANK_SAW2029:    return 8u;
+        case CHIP_BANK_LSD:        return lsd_seq[step & 7u];
+        case CHIP_BANK_VELVET:     return 9u;
         default:                   return 3u;
     }
 }
 
-static uint8_t measure_dur_rows(const uint8_t *rows2, uint8_t start_row) {
+static uint8_t SYNTH_SRAM_FUNC(measure_dur_rows)(const uint8_t *rows2, uint8_t start_row) {
     uint8_t d = 1u;
     while ((start_row + d) < 16u && rows2[(start_row + d) * 2u] == 0x00u) {
         d++;
@@ -43,7 +57,7 @@ static uint8_t measure_dur_rows(const uint8_t *rows2, uint8_t start_row) {
     return d;
 }
 
-static void trigger_pitched(
+static void SYNTH_SRAM_FUNC(trigger_pitched)(
     ChipSynth *syn,
     uint8_t v_idx,
     uint8_t srcn,
@@ -55,16 +69,18 @@ static void trigger_pitched(
     uint8_t pluck
 ) {
     if (srcn >= CHIP_SF_NUM_INST) srcn = 3u;
-    const ChipInstMeta *m = &chip_sf_meta[srcn];
+    const ChipInstMeta *m = &syn->sf_meta[srcn];
     ChipVoice *v = &syn->voices[v_idx];
     memset(v, 0, sizeof(*v));
 
-    v->pcm           = chip_sf_pcm + m->pcm_offset;
+    v->pcm16         = syn->sf_wave + m->pcm_offset;
+    v->pcm8          = NULL;
+    v->is_i8         = 0u;
     v->total_samples = m->total_samples;
     v->loop_start    = m->loop_sample;
     v->loop_len      = (uint32_t)(m->total_samples - m->loop_sample);
     v->loop          = m->loop;
-    v->rate_fp       = midi_to_rate_q12(midi, m->native_hz);
+    v->rate_fp       = midi_to_rate_q12(syn, midi, m->native_hz);
     v->target_rate   = v->rate_fp;
     v->vol_l         = vol_l;
     v->vol_r         = vol_r;
@@ -75,7 +91,7 @@ static void trigger_pitched(
     v->active        = 1u;
 }
 
-static void trigger_oneshot(
+static void SYNTH_SRAM_FUNC(trigger_oneshot)(
     ChipSynth *syn,
     uint8_t v_idx,
     uint8_t srcn,
@@ -85,11 +101,18 @@ static void trigger_oneshot(
     uint8_t echo_send
 ) {
     if (srcn >= CHIP_SF_NUM_INST) return;
-    const ChipInstMeta *m = &chip_sf_meta[srcn];
+    const ChipInstMeta *m = &syn->sf_meta[srcn];
     ChipVoice *v = &syn->voices[v_idx];
     memset(v, 0, sizeof(*v));
 
-    v->pcm           = chip_sf_pcm + m->pcm_offset;
+    v->is_i8 = m->is_i8;
+    if (m->is_i8) {
+        v->pcm8  = syn->sf_drum + m->pcm_offset;
+        v->pcm16 = NULL;
+    } else {
+        v->pcm16 = syn->sf_wave + m->pcm_offset;
+        v->pcm8  = NULL;
+    }
     v->total_samples = m->total_samples;
     v->loop          = 0u;
     v->rate_fp       = ((uint32_t)m->base_rate_q12 * rate_mul_q12) >> 12;
@@ -103,7 +126,7 @@ static void trigger_oneshot(
     v->active        = 1u;
 }
 
-static void trigger_noise(
+static void SYNTH_SRAM_FUNC(trigger_noise)(
     ChipSynth *syn,
     uint16_t dur_ticks,
     uint8_t vol_l,
@@ -122,7 +145,8 @@ static void trigger_noise(
     v->active     = 1u;
 }
 
-static void apply_tracker_fx(
+static void SYNTH_SRAM_FUNC(apply_tracker_fx)(
+    const ChipSynth *syn,
     ChipVoice *v,
     uint8_t fx,
     uint8_t dur_rows,
@@ -133,30 +157,25 @@ static void apply_tracker_fx(
     uint8_t hi = fx & 0xF0u;
     uint8_t lo = fx & 0x0Fu;
     if (hi == 0xE0u) {
-        /* Proportional note cut */
         uint16_t cut = (uint16_t)((v->ticks_left * 52u) / 100u);
         if (cut < 2u) cut = 2u;
         v->ticks_left = cut;
     } else if (hi == 0x40u) {
-        /* Immediate vibrato */
         v->vib_depth = (uint8_t)(lo > 0u ? lo : 4u);
         v->vib_delay = 0u;
     } else if (hi == 0x30u && prev_midi >= 0x20u && prev_midi != (uint8_t)cur_midi) {
-        /* Smooth portamento slide from previous note */
-        v->rate_fp = midi_to_rate_q12(prev_midi, native_hz);
+        v->rate_fp = midi_to_rate_q12(syn, prev_midi, native_hz);
         v->slide_active = 1u;
     } else if (hi == 0x90u) {
-        /* Retrigger sparkle */
         v->retrig_period = (uint8_t)(lo >= 2u ? lo : 2u);
         v->retrig_cnt = 0u;
     } else if (dur_rows >= 4u) {
-        /* Automatic delayed concert vibrato on sustained notes */
         v->vib_depth = 3u;
         v->vib_delay = 6u;
     }
 }
 
-static void play_row(ChipSynth *syn) {
+static void SYNTH_SRAM_FUNC(play_row)(ChipSynth *syn) {
     const Chq2Bar *bar = &syn->cur_bar;
     uint8_t row = syn->row_idx & 15u;
     int trans = (int)syn->transpose;
@@ -170,10 +189,9 @@ static void play_row(ChipSynth *syn) {
 
     uint8_t dm = (bar->flags & CHQ2_BAR_HAS_DRUM) ? bar->drum_rows[row] : 0u;
     uint8_t is_kick = (dm & 0x01u) ? 1u : 0u;
-    /* Kick sidechain ducking (~68% when kick hits) */
     uint8_t duck_num = is_kick ? 90u : 128u;
 
-    /* ---- 1. Voice 0: Lead Melody ---- */
+    /* 1. Voice 0: Lead */
     if (mutes & 0x01u) {
         uint8_t n = bar->lead_rows[row * 2u];
         uint8_t fx = bar->lead_rows[row * 2u + 1u];
@@ -185,13 +203,11 @@ static void play_row(ChipSynth *syn) {
             uint8_t srcn = lead_srcn_for_bank(bank, syn->lead_step_cnt++);
             uint8_t base_v = (bank == CHIP_BANK_SAW2029) ? 74u : (bank == CHIP_BANK_VELVET ? 86u : 80u);
             uint8_t vl = (uint8_t)((base_v * 110u) >> 7);
-            uint8_t vr = base_v;
-            trigger_pitched(syn, 0u, srcn, midi, (uint16_t)(dur_rows * 6u), vl, vr, 40u, 0u);
-            apply_tracker_fx(&syn->voices[0], fx, dur_rows, midi, syn->last_lead_midi, chip_sf_meta[srcn].native_hz);
+            trigger_pitched(syn, 0u, srcn, midi, (uint16_t)(dur_rows * 6u), vl, base_v, 40u, 0u);
+            apply_tracker_fx(syn, &syn->voices[0], fx, dur_rows, midi, syn->last_lead_midi, syn->sf_meta[srcn].native_hz);
             syn->last_lead_midi = (uint8_t)(midi & 0x7Fu);
             trig |= 0x01u;
 
-            /* Queue 3-row fake echo if harmony track is absent */
             if ((bar->flags & CHQ2_BAR_ECHO_EN) && !(bar->flags & CHQ2_BAR_HAS_HARM)) {
                 for (int i = 0; i < 4; i++) {
                     if (syn->fake_echo[i].delay_rows == 0u) {
@@ -208,7 +224,6 @@ static void play_row(ChipSynth *syn) {
         }
     }
 
-    /* Drain 3-row fake echo queue onto Voice 1 */
     for (int i = 0; i < 4; i++) {
         if (syn->fake_echo[i].delay_rows > 0u) {
             syn->fake_echo[i].delay_rows--;
@@ -221,7 +236,7 @@ static void play_row(ChipSynth *syn) {
         }
     }
 
-    /* ---- 2. Voice 1: Learned Harmony / Counter-Melody ---- */
+    /* 2. Voice 1: Learned Harmony */
     if ((mutes & 0x02u) && (bar->flags & CHQ2_BAR_HAS_HARM)) {
         uint8_t cn = bar->counter_rows[row * 2u];
         uint8_t cfx = bar->counter_rows[row * 2u + 1u];
@@ -233,41 +248,41 @@ static void play_row(ChipSynth *syn) {
             uint8_t csrcn = (bank == CHIP_BANK_SAW2029) ? 8u : (bank == CHIP_BANK_VELVET ? 9u : 5u);
             uint8_t cv = (uint8_t)((62u * duck_num) >> 7);
             trigger_pitched(syn, 1u, csrcn, cmidi, (uint16_t)(cd * 6u), (uint8_t)((cv * 72u) >> 7), cv, 40u, 0u);
-            apply_tracker_fx(&syn->voices[1], cfx, cd, cmidi, syn->last_harm_midi, chip_sf_meta[csrcn].native_hz);
+            apply_tracker_fx(syn, &syn->voices[1], cfx, cd, cmidi, syn->last_harm_midi, syn->sf_meta[csrcn].native_hz);
             syn->last_harm_midi = (uint8_t)(cmidi & 0x7Fu);
             trig |= 0x02u;
         }
     }
 
-    /* ---- 3. Voices 2..4: 8-Mode Keygen Arpeggiator ---- */
+    /* 3. Voices 2..4: 8-Mode Keygen Arpeggiator */
     if ((mutes & 0x04u) && bar->arp_mode > 0u) {
-        const Chq2ChordInfo *ch = &CHQ2_CHORDS[bar->chord_idx % CHQ2_N_CHORDS];
-        int root_m = (int)ch->arp_root + trans + ((bar->flags & CHQ2_BAR_ARP_OCT12) ? 12 : 0);
+        uint8_t cidx = bar->chord_idx % CHQ2_N_CHORDS;
+        int root_m = (int)s_chord_arp_root[cidx] + trans + ((bar->flags & CHQ2_BAR_ARP_OCT12) ? 12 : 0);
         if (root_m < 60) root_m += 12;
-        uint8_t arp_srcn = (bank == CHIP_BANK_VELVET) ? 9u : 1u; /* Crisp PULSE_12 */
+        uint8_t arp_srcn = (bank == CHIP_BANK_VELVET) ? 9u : 1u;
         uint8_t arp_duck = is_kick ? 104u : 128u;
         uint8_t mode = bar->arp_mode;
+        uint8_t n_ivs_raw = s_chord_n_iv[cidx];
+        const uint8_t *ivs = s_chord_iv[cidx];
 
         if (mode == 1u || mode == 2u) {
-            /* 60 Hz 0xy chord trill (16th or 8th) */
             if (!(mode == 2u && (row & 1u))) {
                 uint8_t v = (uint8_t)((72u * arp_duck) >> 7);
                 uint16_t dt = (mode == 1u) ? 5u : 6u;
                 trigger_pitched(syn, 2u, arp_srcn, root_m, dt, v, (uint8_t)((v * 76u) >> 7), 16u, 0u);
-                uint8_t n_ivs = ch->n_intervals >= 3u ? 3u : ch->n_intervals;
+                uint8_t n_ivs = n_ivs_raw >= 3u ? 3u : n_ivs_raw;
                 syn->voices[2].arp_trill_len = n_ivs;
                 for (uint8_t k = 0; k < n_ivs; k++) {
-                    syn->voices[2].arp_rates[k] = midi_to_rate_q12(root_m + ch->intervals[k], chip_sf_meta[arp_srcn].native_hz);
+                    syn->voices[2].arp_rates[k] = midi_to_rate_q12(syn, root_m + ivs[k], syn->sf_meta[arp_srcn].native_hz);
                 }
                 syn->voices[2].arp_tick = 0u;
                 trig |= 0x04u;
             }
         } else if (mode == 3u || mode == 4u || mode == 5u || mode == 7u) {
-            /* Musical 16th-note individual chord-tone arps */
             uint8_t pat[8];
             uint8_t plen = 4u;
-            uint8_t iv1 = ch->n_intervals > 1u ? ch->intervals[1] : 4u;
-            uint8_t iv2 = ch->n_intervals > 2u ? ch->intervals[2] : 7u;
+            uint8_t iv1 = n_ivs_raw > 1u ? ivs[1] : 4u;
+            uint8_t iv2 = n_ivs_raw > 2u ? ivs[2] : 7u;
             if (mode == 3u) {
                 pat[0] = 0; pat[1] = iv1; pat[2] = iv2; pat[3] = 12; plen = 4u;
             } else if (mode == 4u) {
@@ -283,11 +298,10 @@ static void play_row(ChipSynth *syn) {
             trigger_pitched(syn, 2u, arp_srcn, nm, 5u, v, (uint8_t)((v * 76u) >> 7), mode == 7u ? 32u : 18u, 1u);
             trig |= 0x04u;
         } else if (mode == 6u && ((row & 1u) == 0u)) {
-            /* CHORD_8: pulsing 8th-note triad stab across Voices 2, 3, 4 */
             uint8_t v = (uint8_t)((36u * arp_duck) >> 7);
-            uint8_t n_ivs = ch->n_intervals >= 3u ? 3u : ch->n_intervals;
+            uint8_t n_ivs = n_ivs_raw >= 3u ? 3u : n_ivs_raw;
             for (uint8_t k = 0; k < n_ivs; k++) {
-                int nm = root_m + ch->intervals[k];
+                int nm = root_m + ivs[k];
                 if (nm > 96) nm = 96;
                 trigger_pitched(syn, (uint8_t)(2u + k), arp_srcn, nm, 8u, v, (uint8_t)((v * 80u) >> 7), 20u, 1u);
             }
@@ -295,7 +309,7 @@ static void play_row(ChipSynth *syn) {
         }
     }
 
-    /* ---- 4. Voice 5: Punchy Bass ---- */
+    /* 4. Voice 5: Bass */
     if ((mutes & 0x08u) && (bar->flags & CHQ2_BAR_HAS_BASS)) {
         uint8_t b = bar->bass_rows[row];
         uint8_t bn = b & 0x7Fu;
@@ -312,40 +326,40 @@ static void play_row(ChipSynth *syn) {
         }
     }
 
-    /* ---- 5. Voices 6..9: 8-Piece Chip Drums & Key Stab ---- */
+    /* 5. Voices 6..9: 8-Piece Chip Drums & Key Stab (all from SRAM!) */
     if (mutes & 0x10u) {
         if (is_kick) {
-            trigger_oneshot(syn, 6u, 12u, 4096u, 118u, 118u, 0u); /* KICK_909 */
+            trigger_oneshot(syn, 6u, 12u, 4096u, 118u, 118u, 0u);
             trig |= 0x10u;
         }
         if (dm & 0x02u) {
-            trigger_oneshot(syn, 7u, 13u, 4096u, 102u, 102u, 28u); /* SNARE_SNAP */
+            trigger_oneshot(syn, 7u, 13u, 4096u, 102u, 102u, 28u);
             trigger_noise(syn, 4u, 46u, 46u, 18u);
             trig |= 0x10u;
         } else if (dm & 0x08u) {
-            trigger_oneshot(syn, 8u, 17u, 4096u, 46u, 64u, 14u);   /* OPEN_HAT */
+            trigger_oneshot(syn, 8u, 17u, 4096u, 46u, 64u, 14u);
             trig |= 0x10u;
         } else if (dm & 0x04u) {
-            trigger_noise(syn, 2u, 46u, 34u, 8u);                  /* Crisp LFSR Closed Hat */
+            trigger_noise(syn, 2u, 46u, 34u, 8u);
             trig |= 0x10u;
         }
 
         if ((dm & 0x10u) || ((bar->flags & CHQ2_BAR_CRASH_R0) && row == 0u)) {
-            trigger_oneshot(syn, 8u, 14u, 4096u, 66u, 86u, 36u);   /* CRASH_CYM */
+            trigger_oneshot(syn, 8u, 14u, 4096u, 66u, 86u, 36u);
             trig |= 0x10u;
         } else if (dm & 0x20u) {
-            trigger_oneshot(syn, 8u, 15u, 4874u, 88u, 62u, 24u);   /* TOM HIGH (1.19x) */
+            trigger_oneshot(syn, 8u, 15u, 4874u, 88u, 62u, 24u);
             trig |= 0x10u;
         } else if (dm & 0x40u) {
-            trigger_oneshot(syn, 8u, 15u, 3584u, 80u, 80u, 24u);   /* TOM MID (0.875x) */
+            trigger_oneshot(syn, 8u, 15u, 3584u, 80u, 80u, 24u);
             trig |= 0x10u;
         } else if (dm & 0x80u) {
-            trigger_oneshot(syn, 8u, 15u, 2560u, 64u, 88u, 26u);   /* TOM LOW (0.625x) */
+            trigger_oneshot(syn, 8u, 15u, 2560u, 64u, 88u, 26u);
             trig |= 0x10u;
         }
 
         if ((bar->flags & CHQ2_BAR_STAB_R0) && row == 0u) {
-            trigger_oneshot(syn, 8u, 16u, 4096u, 92u, 92u, 52u);   /* KEY_STAB */
+            trigger_oneshot(syn, 8u, 16u, 4096u, 92u, 92u, 52u);
             trig |= 0x10u;
         }
     }
@@ -353,7 +367,7 @@ static void play_row(ChipSynth *syn) {
     syn->voice_trig_mask = trig;
 }
 
-static void step_tracker_tick(ChipSynth *syn) {
+static void SYNTH_SRAM_FUNC(step_tracker_tick)(ChipSynth *syn) {
     if (syn->paused) return;
 
     if (!syn->has_bar) {
@@ -401,7 +415,6 @@ static void step_tracker_tick(ChipSynth *syn) {
         play_row(syn);
         syn->row_idx++;
     } else {
-        /* Update per-tick tracker FX: 60 Hz arp trill, portamento, vibrato, retrig, gate */
         for (uint32_t i = 0; i < CHIP_NUM_VOICES; i++) {
             ChipVoice *v = &syn->voices[i];
             if (!v->active) continue;
@@ -424,7 +437,7 @@ static void step_tracker_tick(ChipSynth *syn) {
                     v->vib_delay--;
                 } else {
                     v->vib_phase = (uint8_t)((v->vib_phase + 2u) & 15u);
-                    int32_t vib = CHIP_VIB_LUT[v->vib_phase];
+                    int32_t vib = s_vib_lut[v->vib_phase];
                     int32_t delta = ((int32_t)v->target_rate * vib * (int32_t)v->vib_depth) >> 13;
                     int32_t nr = (int32_t)v->target_rate + delta;
                     if (nr < 16) nr = 16;
@@ -455,9 +468,22 @@ static void step_tracker_tick(ChipSynth *syn) {
 
 void chip_synth_init(ChipSynth *syn) {
     memset(syn, 0, sizeof(*syn));
+
+    /* Copy entire 19.6 KB Chip Soundfont + chord/pitch tables to SRAM once at boot! */
+    memcpy(syn->sf_wave, chip_sf_wave_flash, sizeof(syn->sf_wave));
+    memcpy(syn->sf_drum, chip_sf_drum_flash, sizeof(syn->sf_drum));
+    memcpy(syn->sf_meta, chip_sf_meta, sizeof(syn->sf_meta));
+    memcpy(syn->midi_rate_500, chip_midi_rate_500_q12, sizeof(syn->midi_rate_500));
+
+    for (uint32_t i = 0; i < CHQ2_N_CHORDS; i++) {
+        s_chord_arp_root[i] = CHQ2_CHORDS[i].arp_root;
+        s_chord_n_iv[i]     = CHQ2_CHORDS[i].n_intervals;
+        for (uint32_t k = 0; k < 4u; k++) s_chord_iv[i][k] = CHQ2_CHORDS[i].intervals[k];
+    }
+
     syn->mute_mask  = 0x1Fu;
     syn->echo_mode  = CHIP_ECHO_SLAPBACK;
-    syn->bpm        = 138u;
+    syn->bpm        = 132u;
     syn->master_vol = 116u;
     syn->noise_lfsr = 0x7FFFu;
 }
@@ -488,7 +514,7 @@ int chip_synth_push_bar(ChipSynth *syn, const Chq2Bar *bar) {
     return 1;
 }
 
-void chip_synth_render_stereo(ChipSynth *syn, int16_t *out_lr, size_t n_frames) {
+void SYNTH_SRAM_FUNC(chip_synth_render_stereo)(ChipSynth *syn, int16_t *out_lr, size_t n_frames) {
     uint32_t bpm = syn->bpm;
     if (bpm < 90u) bpm = 90u;
     if (bpm > 170u) bpm = 170u;
@@ -526,7 +552,6 @@ void chip_synth_render_stereo(ChipSynth *syn, int16_t *out_lr, size_t n_frames) 
                 lfsr = (uint16_t)((lfsr >> 1) | (bit << 14));
                 syn->noise_lfsr = lfsr;
                 int32_t raw = bit ? 14000 : -14000;
-                /* 1-pole high-pass for crisp metallic chip hat/snare sizzle */
                 int32_t hp = raw - syn->noise_hp_prev;
                 syn->noise_hp_prev = (syn->noise_hp_prev * 3 + raw) >> 2;
                 samp = hp;
@@ -537,8 +562,14 @@ void chip_synth_render_stereo(ChipSynth *syn, int16_t *out_lr, size_t n_frames) 
                 if (idx1 >= v->total_samples) {
                     idx1 = v->loop ? v->loop_start : (v->total_samples - 1u);
                 }
-                int32_t s0 = v->pcm[idx0];
-                int32_t s1 = v->pcm[idx1];
+                int32_t s0, s1;
+                if (v->is_i8) {
+                    s0 = (int32_t)v->pcm8[idx0] << 7;
+                    s1 = (int32_t)v->pcm8[idx1] << 7;
+                } else {
+                    s0 = v->pcm16[idx0];
+                    s1 = v->pcm16[idx1];
+                }
                 samp = (s0 + (((s1 - s0) * (int32_t)frac) >> 12)) << 1;
 
                 uint32_t next_fp = v->pos_fp + v->rate_fp;
@@ -556,7 +587,7 @@ void chip_synth_render_stereo(ChipSynth *syn, int16_t *out_lr, size_t n_frames) 
             }
 
             if (v->releasing) {
-                v->env -= 18; /* Smooth ~7 ms click-free release */
+                v->env -= 18;
                 if (v->env <= 0) {
                     v->env = 0;
                     v->active = 0u;
@@ -576,11 +607,9 @@ void chip_synth_render_stereo(ChipSynth *syn, int16_t *out_lr, size_t n_frames) 
             }
         }
 
-        /* Headroom scaling */
         int32_t out_l = (mix_l * 76) >> 7;
         int32_t out_r = (mix_r * 76) >> 7;
 
-        /* Cross-coupled warm stereo slapback/deep echo */
         int16_t dl = syn->echo_l[syn->echo_pos_l];
         int16_t dr = syn->echo_r[syn->echo_pos_r];
         syn->echo_lp_l += ((int32_t)dl - syn->echo_lp_l) >> 1;
@@ -601,7 +630,6 @@ void chip_synth_render_stereo(ChipSynth *syn, int16_t *out_lr, size_t n_frames) 
         out_l = (out_l * mv) >> 7;
         out_r = (out_r * mv) >> 7;
 
-        /* Master warmth / breakdown low-pass filter */
         if (syn->lowpass_active) {
             syn->lp_l += (out_l - syn->lp_l) >> 2;
             syn->lp_r += (out_r - syn->lp_r) >> 2;

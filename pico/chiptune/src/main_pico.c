@@ -45,7 +45,7 @@ static uint16_t g_song_num     = 1u;
 static bool     g_auto_radio   = true; /* Auto-transition to new song every 32 bars */
 static uint32_t g_last_gen_ms  = 0u;
 
-static void core1_render_cb(int16_t *out_lr, size_t n_frames, void *user_ctx) {
+static void __not_in_flash_func(core1_render_cb)(int16_t *out_lr, size_t n_frames, void *user_ctx) {
     ChipSynth *syn = (ChipSynth *)user_ctx;
     chip_synth_render_stereo(syn, out_lr, n_frames);
 }
@@ -86,7 +86,7 @@ static void start_new_song(int style_opt, int mode_opt, bool flush_audio) {
 static void print_help(void) {
     printf("\n=== PICO CHQ2-S (806K Polyphonic Chiptune Transformer @ %lu MHz) ===\n",
            (unsigned long)(clock_get_hz(clk_sys) / 1000000u));
-    printf("Model   : chiptune_chq2_s.bin (831 KB INT8, L=4 D=128 H=4 Dff=320, KV=%u)\n",
+    printf("Model   : chiptune_chq2_s.bin (INT4 + XIP_STREAM, L=4 D=128 H=4 Dff=320, KV=%u)\n",
            (unsigned)CHQ2_MAX_CTX);
     printf("Audio   : %s\n", audio_out_backend_name());
     printf("Display : %s\n", grove_display_name(g_grove.disp_type));
@@ -249,11 +249,11 @@ int main(void) {
     uint16_t boot_seed = (uint16_t)(boot_rnd & 0xFFFFu);
     chq2_session_init(&g_sess, boot_seed, (int)((boot_rnd >> 16) % 3u), (int)((boot_rnd >> 20) & 1u), g_temp_idx, g_song_num);
 
-    /* Pre-compose 2 bars (~2 s) before starting Core 1 audio DMA */
-    for (int i = 0; i < 2; i++) {
+    /* Pre-compose 3 bars before starting Core 1 audio DMA (~5.4 s buffered!) */
+    for (int i = 0; i < 3; i++) {
         Chq2Bar bar;
         uint32_t t0 = to_ms_since_boot(get_absolute_time());
-        chq2_generate_bar(&g_sess, &bar, false);
+        chq2_generate_bar(&g_sess, &bar, i >= 2);
         g_last_gen_ms = to_ms_since_boot(get_absolute_time()) - t0;
         chip_synth_push_bar(&g_syn, &bar);
     }
@@ -279,7 +279,7 @@ int main(void) {
             }
 
             Chq2Bar bar;
-            bool fast_compact = (q <= 1u);
+            bool fast_compact = (q <= 2u);
             uint32_t t0 = to_ms_since_boot(get_absolute_time());
             chq2_generate_bar(&g_sess, &bar, fast_compact);
             g_last_gen_ms = to_ms_since_boot(get_absolute_time()) - t0;

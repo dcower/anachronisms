@@ -2,6 +2,14 @@
 #include <math.h>
 #include <string.h>
 
+#ifdef PICO_RP2040
+#include "pico.h"
+#include "hardware/structs/xip.h"
+#define CHQ2_HOT_FUNC(x) __not_in_flash_func(x)
+#else
+#define CHQ2_HOT_FUNC(x) x
+#endif
+
 const char * const CHQ2_STYLE_NAMES[4] = { "KEYGEN", "NES", "DEMO", "CHIP" };
 const char * const CHQ2_MODE_NAMES[2]  = { "MINOR", "MAJOR" };
 const char * const CHQ2_SEC_NAMES[6]   = { "INTRO", "A", "A'", "B", "BREAK", "CLIMAX" };
@@ -185,56 +193,204 @@ static float quantize_vec_i8(const float *x, int32_t *xq, uint32_t n) {
 }
 
 /*
- * Core inner loop: 4-byte-aligned 32-bit Flash loads of 4 signed int8 weights at a time
- * multiplied against pre-quantized int32 activations using Cortex-M0+ 1-cycle muls!
- * Zero floating-point operations inside the O(rows * cols) loop.
+ * Ultra-fast SRAM-resident 2-row SWAR INT4xINT8 matrix-vector multiply:
+ *   - 2 adjacent rows x 4 columns packed as unsigned u = q + 7 in [0..14] per 32-bit Flash word
+ *     (lower 16 bits = row 2k, upper 16 bits = row 2k+1).
+ *   - Activations shifted to unsigned x_pos = xq + 128 in [1..255]; 16 columns accumulate into
+ *     16+16 bit lanes (max 16 * 14 * 255 = 57,120 <= 65,535 -> guaranteed zero lane carry!).
+ *   - Computes TWO MACs per single-cycle Cortex-M0+ MULS (~3.75 cycles/MAC -> QSPI bus limited!).
+ *   - On RP2040, streams weights continuously via hardware XIP_STREAM FIFO (bypasses XIP cache,
+ *     keeping chq2_forward_step 100% hot in the 16 KB XIP cache!).
  */
-static void matvec_q8_i8(
+static int32_t  s_acc_buf[CHQ2_D_FF]; /* Max rows = 320, in SRAM */
+static uint32_t s_x_pos[CHQ2_D_FF];   /* Unsigned shifted activations xq[c] + 128, in SRAM */
+
+#ifdef PICO_RP2040
+static void __attribute__((noinline, naked)) CHQ2_HOT_FUNC(swar_q4_xip_rows)(
+    const uint32_t *x_pos,
+    uint32_t cols_bytes,
+    uint32_t n_pairs,
+    int32_t *acc_buf
+) {
+    (void)x_pos; (void)cols_bytes; (void)n_pairs; (void)acc_buf;
+    __asm__ volatile (
+        ".syntax unified\n\t"
+        "push  {r4, r5, r6, r7, lr}\n\t"
+        "mov   r4, r8\n\t"
+        "mov   r5, r9\n\t"
+        "mov   r6, r10\n\t"
+        "mov   r7, r11\n\t"
+        "push  {r4, r5, r6, r7}\n\t"
+
+        "mov   r8, r0\n\t"
+        "adds  r1, r0, r1\n\t"
+        "mov   r11, r1\n\t"
+        "mov   r12, r2\n\t"
+        "mov   lr, r3\n\t"
+
+        "ldr   r5, =0x14000000\n\t"
+        "ldr   r7, =0x000F000F\n\t"
+
+        "1:\n\t"
+        "mov   r4, r8\n\t"
+        "movs  r0, #0\n\t"
+        "mov   r9, r0\n\t"
+        "mov   r10, r0\n\t"
+
+        "2:\n\t"
+        "movs  r0, #0\n\t"
+
+        /* Word 0 (cols +0..+3) */
+        "3: ldr r1, [r5, #8]\n\t"
+        "lsls  r1, r1, #30\n\t"
+        "bmi   3b\n\t"
+        "ldr   r1, [r5, #28]\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ands  r1, r7\n\t" "muls r1, r3\n\t" "adds r0, r0, r1\n\t"
+
+        /* Word 1 (cols +4..+7) */
+        "4: ldr r1, [r5, #8]\n\t"
+        "lsls  r1, r1, #30\n\t"
+        "bmi   4b\n\t"
+        "ldr   r1, [r5, #28]\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ands  r1, r7\n\t" "muls r1, r3\n\t" "adds r0, r0, r1\n\t"
+
+        /* Word 2 (cols +8..+11) */
+        "5: ldr r1, [r5, #8]\n\t"
+        "lsls  r1, r1, #30\n\t"
+        "bmi   5b\n\t"
+        "ldr   r1, [r5, #28]\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ands  r1, r7\n\t" "muls r1, r3\n\t" "adds r0, r0, r1\n\t"
+
+        /* Word 3 (cols +12..+15) */
+        "6: ldr r1, [r5, #8]\n\t"
+        "lsls  r1, r1, #30\n\t"
+        "bmi   6b\n\t"
+        "ldr   r1, [r5, #28]\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r3\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ldmia r4!, {r2, r3}\n\t"
+        "movs  r6, r1\n\t" "ands r6, r7\n\t" "muls r6, r2\n\t" "adds r0, r0, r6\n\t" "lsrs r1, r1, #4\n\t"
+        "ands  r1, r7\n\t" "muls r1, r3\n\t" "adds r0, r0, r1\n\t"
+
+        /* Unpack 16+16 bit lanes into 32-bit r9 (even) and r10 (odd) */
+        "uxth  r6, r0\n\t"
+        "add   r9, r9, r6\n\t"
+        "lsrs  r0, r0, #16\n\t"
+        "add   r10, r10, r0\n\t"
+
+        "cmp   r4, r11\n\t"
+        "beq   7f\n\t"
+        "b     2b\n\t"
+
+        "7:\n\t"
+        "mov   r4, lr\n\t"
+        "mov   r2, r9\n\t"
+        "mov   r3, r10\n\t"
+        "stmia r4!, {r2, r3}\n\t"
+        "mov   lr, r4\n\t"
+
+        "mov   r2, r12\n\t"
+        "subs  r2, r2, #1\n\t"
+        "mov   r12, r2\n\t"
+        "beq   8f\n\t"
+        "b     1b\n\t"
+
+        "8:\n\t"
+        "pop   {r4, r5, r6, r7}\n\t"
+        "mov   r8, r4\n\t"
+        "mov   r9, r5\n\t"
+        "mov   r10, r6\n\t"
+        "mov   r11, r7\n\t"
+        "pop   {r4, r5, r6, r7, pc}\n\t"
+        ".ltorg\n\t"
+    );
+}
+#endif
+
+static void __attribute__((noinline)) CHQ2_HOT_FUNC(matvec_q4_i8)(
     float *out,
     const int32_t *xq,
     float x_scale,
-    const Chq2MatQ8 *mat,
+    const Chq2MatQ4 *mat,
     uint32_t row_start,
     uint32_t row_end
 ) {
+    /* Align to 2-row SWAR pair boundaries */
+    row_start &= ~1u;
+    row_end    = (row_end + 1u) & ~1u;
+    if (row_end > mat->rows) row_end = mat->rows;
+    if (row_end <= row_start) return;
+
     const uint32_t cols = mat->cols;
-    const uint32_t words_per_row = cols >> 2;
+    const uint32_t n_rows = row_end - row_start;
+    const uint32_t n_pairs = n_rows >> 1;
+    const uint32_t words_per_pair = cols >> 2; /* 4 cols x 2 rows per uint32 */
+    const uint32_t *w_base = mat->words + (row_start >> 1) * words_per_pair;
     const float *scales = mat->scales;
-    const uint32_t *w_base32 = (const uint32_t *)mat->data;
+    const int16_t *row_sum_q = mat->row_sum_q;
 
-    for (uint32_t r = row_start; r < row_end; r++) {
-        const uint32_t *wp = w_base32 + r * words_per_row;
-        const int32_t *xp = xq;
-        int32_t acc = 0;
+    int32_t sum_x = 0;
+    for (uint32_t c = 0; c < cols; c++) {
+        int32_t v = xq[c];
+        sum_x += v;
+        s_x_pos[c] = (uint32_t)(v + 128);
+    }
+    const int32_t bias_common = 7 * sum_x + 896 * (int32_t)cols;
 
-        /* Unrolled 8 MACs (2 x 32-bit Flash words) per iteration */
-        for (uint32_t w = 0; w < words_per_row; w += 2u) {
-            uint32_t p0 = wp[0];
-            uint32_t p1 = wp[1];
-            wp += 2;
+#ifdef PICO_RP2040
+    xip_ctrl_hw->stream_ctr = 0u;
+    while (!(xip_ctrl_hw->stat & XIP_STAT_FIFO_EMPTY_BITS)) {
+        (void)xip_ctrl_hw->stream_fifo;
+    }
+    xip_ctrl_hw->stream_addr = (uint32_t)w_base;
+    xip_ctrl_hw->stream_ctr  = n_pairs * words_per_pair;
 
-            int32_t a0 = (int32_t)(int8_t)(p0);
-            int32_t a1 = (int32_t)(int8_t)(p0 >> 8);
-            int32_t a2 = (int32_t)(int8_t)(p0 >> 16);
-            int32_t a3 = ((int32_t)p0) >> 24;
-
-            acc += a0 * xp[0];
-            acc += a1 * xp[1];
-            acc += a2 * xp[2];
-            acc += a3 * xp[3];
-
-            int32_t b0 = (int32_t)(int8_t)(p1);
-            int32_t b1 = (int32_t)(int8_t)(p1 >> 8);
-            int32_t b2 = (int32_t)(int8_t)(p1 >> 16);
-            int32_t b3 = ((int32_t)p1) >> 24;
-
-            acc += b0 * xp[4];
-            acc += b1 * xp[5];
-            acc += b2 * xp[6];
-            acc += b3 * xp[7];
-            xp += 8;
+    swar_q4_xip_rows(s_x_pos, cols << 2, n_pairs, s_acc_buf);
+#else
+    const uint32_t *wp = w_base;
+    const uint32_t n_blocks16 = cols >> 4;
+    for (uint32_t pi = 0; pi < n_pairs; pi++) {
+        const uint32_t *xp = s_x_pos;
+        uint32_t acc_e = 0u;
+        uint32_t acc_o = 0u;
+        for (uint32_t bi = 0; bi < n_blocks16; bi++) {
+            uint32_t pair = 0u;
+            for (uint32_t k = 0; k < 4u; k++) {
+                uint32_t w = *wp++;
+                pair += (w & 0x000F000Fu) * xp[0]; w >>= 4;
+                pair += (w & 0x000F000Fu) * xp[1]; w >>= 4;
+                pair += (w & 0x000F000Fu) * xp[2]; w >>= 4;
+                pair += (w & 0x000F000Fu) * xp[3];
+                xp += 4;
+            }
+            acc_e += (pair & 0xFFFFu);
+            acc_o += (pair >> 16);
         }
-        out[r] = (float)acc * (scales[r] * x_scale);
+        s_acc_buf[pi * 2u]      = (int32_t)acc_e;
+        s_acc_buf[pi * 2u + 1u] = (int32_t)acc_o;
+    }
+#endif
+
+    for (uint32_t ri = 0; ri < n_rows; ri++) {
+        uint32_t r = row_start + ri;
+        int32_t dot = s_acc_buf[ri] - ((int32_t)row_sum_q[r] << 7) - bias_common;
+        out[r] = (float)dot * (scales[r] * x_scale);
     }
 }
 
@@ -311,9 +467,9 @@ const float *chq2_forward_step(
         rms_norm(tf->h, tf->x, blk->rms_att, CHQ2_D_MODEL);
         float h_sc = quantize_vec_i8(tf->h, tf->xq_buf, CHQ2_D_MODEL);
 
-        matvec_q8_i8(tf->q, tf->xq_buf, h_sc, &blk->wq, 0, CHQ2_D_MODEL);
-        matvec_q8_i8(tf->k, tf->xq_buf, h_sc, &blk->wk, 0, CHQ2_D_MODEL);
-        matvec_q8_i8(tf->v, tf->xq_buf, h_sc, &blk->wv, 0, CHQ2_D_MODEL);
+        matvec_q4_i8(tf->q, tf->xq_buf, h_sc, &blk->wq, 0, CHQ2_D_MODEL);
+        matvec_q4_i8(tf->k, tf->xq_buf, h_sc, &blk->wk, 0, CHQ2_D_MODEL);
+        matvec_q4_i8(tf->v, tf->xq_buf, h_sc, &blk->wv, 0, CHQ2_D_MODEL);
 
         apply_rope_q14(tf->q, pos);
         apply_rope_q14(tf->k, pos);
@@ -389,21 +545,21 @@ const float *chq2_forward_step(
 
         /* Output projection + residual */
         float ao_sc = quantize_vec_i8(tf->att_out, tf->xq_buf, CHQ2_D_MODEL);
-        matvec_q8_i8(tf->proj, tf->xq_buf, ao_sc, &blk->wo, 0, CHQ2_D_MODEL);
+        matvec_q4_i8(tf->proj, tf->xq_buf, ao_sc, &blk->wo, 0, CHQ2_D_MODEL);
         for (uint32_t i = 0; i < CHQ2_D_MODEL; i++) tf->x[i] += tf->proj[i];
 
         /* Pre-FFN RMSNorm -> quantize ONCE for w_gate and w_up */
         rms_norm(tf->h, tf->x, blk->rms_ffn, CHQ2_D_MODEL);
         float f_sc = quantize_vec_i8(tf->h, tf->xq_buf, CHQ2_D_MODEL);
-        matvec_q8_i8(tf->gate, tf->xq_buf, f_sc, &blk->w_gate, 0, CHQ2_D_FF);
-        matvec_q8_i8(tf->up,   tf->xq_buf, f_sc, &blk->w_up,   0, CHQ2_D_FF);
+        matvec_q4_i8(tf->gate, tf->xq_buf, f_sc, &blk->w_gate, 0, CHQ2_D_FF);
+        matvec_q4_i8(tf->up,   tf->xq_buf, f_sc, &blk->w_up,   0, CHQ2_D_FF);
 
         for (uint32_t i = 0; i < CHQ2_D_FF; i++) {
             tf->gate[i] = fast_silu(tf->gate[i]) * tf->up[i];
         }
 
         float g_sc = quantize_vec_i8(tf->gate, tf->xq_buf, CHQ2_D_FF);
-        matvec_q8_i8(tf->proj, tf->xq_buf, g_sc, &blk->w_down, 0, CHQ2_D_MODEL);
+        matvec_q4_i8(tf->proj, tf->xq_buf, g_sc, &blk->w_down, 0, CHQ2_D_MODEL);
         for (uint32_t i = 0; i < CHQ2_D_MODEL; i++) tf->x[i] += tf->proj[i];
     }
 
@@ -412,7 +568,7 @@ const float *chq2_forward_step(
     if (!compute_logits) return NULL;
     rms_norm(tf->h, tf->x, chq2_weights.rms_final, CHQ2_D_MODEL);
     float lm_sc = quantize_vec_i8(tf->h, tf->xq_buf, CHQ2_D_MODEL);
-    matvec_q8_i8(tf->logits, tf->xq_buf, lm_sc, &chq2_weights.lm_head, logit_lo, logit_hi);
+    matvec_q4_i8(tf->logits, tf->xq_buf, lm_sc, &chq2_weights.lm_head, logit_lo, logit_hi);
     return tf->logits;
 }
 
@@ -485,8 +641,9 @@ static void compact_kv_if_needed(
     bool fast_compact
 ) {
     bool is_emergency = (cur_bar_toks != NULL);
-    /* Bar-boundary compaction triggers when < 76 tokens remain inside 192-tok KV cache */
-    uint16_t limit = is_emergency ? (CHQ2_MAX_CTX - 4u) : (CHQ2_MAX_CTX - 76u);
+    /* Leave 84 tokens of headroom inside 176-tok KV cache so dense bars finish cleanly
+       without triggering an expensive mid-bar emergency compaction. */
+    uint16_t limit = is_emergency ? (CHQ2_MAX_CTX - 4u) : (CHQ2_MAX_CTX - 84u);
     if (sess->tf.pos < limit) return;
 
     uint8_t replay[CHQ2_MAX_CTX];
@@ -499,11 +656,11 @@ static void compact_kv_if_needed(
         for (uint8_t i = 0; i < cur_bar_len && rlen < CHQ2_MAX_CTX - 12u; i++) {
             replay[rlen++] = cur_bar_toks[i];
         }
-    } else if (!fast_compact) {
-        /* Preserve prompt + Hook A bar (anchors song motif!) when audio ring has headroom */
+    } else if (!fast_compact && (sess->global_bar_idx & 3u) == 0u) {
+        /* On 4-bar phrase boundaries when ring buffer is full (q >= 3), pin Hook A motif */
         const uint8_t *pin = (sess->hook_a_len > 0u) ? sess->hook_a_toks : sess->last_bar_toks;
         uint8_t pin_len    = (sess->hook_a_len > 0u) ? sess->hook_a_len  : sess->last_bar_len;
-        if (pin_len > 0u && (rlen + pin_len) <= (CHQ2_MAX_CTX - 96u)) {
+        if (pin_len > 0u && pin_len <= 76u && (rlen + pin_len) <= (CHQ2_MAX_CTX - 88u)) {
             for (uint8_t i = 0; i < pin_len; i++) replay[rlen++] = pin[i];
         }
     }

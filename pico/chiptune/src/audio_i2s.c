@@ -15,7 +15,7 @@ static PIO  s_pio = pio0;
 static uint s_sm  = 0u;
 static int  s_dma_ch[2] = { -1, -1 };
 
-static void __isr i2s_dma_irq_handler(void) {
+static void __isr __not_in_flash_func(i2s_dma_irq_handler)(void) {
     uint32_t ints = dma_hw->ints0;
     if (ints & (1u << s_dma_ch[0])) {
         dma_hw->ints0 = (1u << s_dma_ch[0]);
@@ -30,7 +30,7 @@ static void __isr i2s_dma_irq_handler(void) {
     __sev();
 }
 
-static void pack_pcm_to_i2s(const int16_t *pcm_lr, uint32_t *dst_words, size_t n_frames) {
+static void __not_in_flash_func(pack_pcm_to_i2s)(const int16_t *pcm_lr, uint32_t *dst_words, size_t n_frames) {
     for (size_t i = 0; i < n_frames; i++) {
         uint16_t l = (uint16_t)pcm_lr[2u * i];
         uint16_t r = (uint16_t)pcm_lr[2u * i + 1u];
@@ -78,7 +78,7 @@ void audio_out_init(void) {
     irq_set_enabled(DMA_IRQ_0, true);
 }
 
-void audio_out_run_loop(AudioRenderFn render_fn, void *user_ctx) {
+void __not_in_flash_func(audio_out_run_loop)(AudioRenderFn render_fn, void *user_ctx) {
     for (int b = 0; b < 2; b++) {
         render_fn(s_pcm_tmp, CHQ2_AUDIO_BUF_FRAMES, user_ctx);
         pack_pcm_to_i2s(s_pcm_tmp, s_dma_buf[b], CHQ2_AUDIO_BUF_FRAMES);

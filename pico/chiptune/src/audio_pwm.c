@@ -24,9 +24,11 @@ static uint     s_pacer_slice = 0u;
 static uint32_t s_pwm_wrap    = 3999u;
 
 static int32_t s_err_l = 0;
+#if CHQ2_AUDIO_BACKEND != CHQ2_AUDIO_PWM_MONO
 static int32_t s_err_r = 0;
+#endif
 
-static void __isr dma_irq_handler(void) {
+static void __isr __not_in_flash_func(dma_irq_handler)(void) {
     uint32_t ints = dma_hw->ints0;
     if (ints & (1u << s_dma_ch[0])) {
         dma_hw->ints0 = (1u << s_dma_ch[0]);
@@ -51,7 +53,7 @@ static inline uint16_t quantize_pwm_shaped(int16_t sample, int32_t *err_state) {
     return (uint16_t)q;
 }
 
-static void convert_pcm_to_pwm(const int16_t *pcm_lr, uint32_t *dst_cc, size_t n_frames) {
+static void __not_in_flash_func(convert_pcm_to_pwm)(const int16_t *pcm_lr, uint32_t *dst_cc, size_t n_frames) {
     for (size_t i = 0; i < n_frames; i++) {
         int16_t l = pcm_lr[2u * i];
         int16_t r = pcm_lr[2u * i + 1u];
@@ -135,7 +137,7 @@ void audio_out_init(void) {
     irq_set_enabled(DMA_IRQ_0, true);
 }
 
-void audio_out_run_loop(AudioRenderFn render_fn, void *user_ctx) {
+void __not_in_flash_func(audio_out_run_loop)(AudioRenderFn render_fn, void *user_ctx) {
     for (int b = 0; b < 2; b++) {
         render_fn(s_pcm_tmp, CHQ2_AUDIO_BUF_FRAMES, user_ctx);
         convert_pcm_to_pwm(s_pcm_tmp, s_dma_buf[b], CHQ2_AUDIO_BUF_FRAMES);
