@@ -1,0 +1,44 @@
+; Exact Philips 16-bit Stereo I2S transmitter for RP2040 / RP2350 PIO
+; Side-set pins: bit 0 = BCK (clock_pin_base), bit 1 = LRCK/WS (clock_pin_base + 1)
+; Out pin:       DIN (data_pin)
+; Shift left (MSB first), autopull threshold = 32:
+;   bits 31..16 -> Right channel (LRCK=1)
+;   bits 15..0  -> Left  channel (LRCK=0)
+
+.program audio_i2s
+.side_set 2
+
+bitloop1:
+    out pins, 1       side 0b10
+    jmp x-- bitloop1  side 0b11
+    out pins, 1       side 0b00
+    set x, 14         side 0b01
+
+bitloop0:
+    out pins, 1       side 0b00
+    jmp x-- bitloop0  side 0b01
+    out pins, 1       side 0b10
+public entry_point:
+    set x, 14         side 0b11
+
+% c-sdk {
+#include "hardware/pio.h"
+
+static inline void audio_i2s_program_init(PIO pio, uint sm, uint offset, uint data_pin, uint clock_pin_base) {
+    pio_sm_config sm_config = audio_i2s_program_get_default_config(offset);
+
+    sm_config_set_out_pins(&sm_config, data_pin, 1);
+    sm_config_set_sideset_pins(&sm_config, clock_pin_base);
+    sm_config_set_out_shift(&sm_config, false, true, 32);
+    sm_config_set_fifo_join(&sm_config, PIO_FIFO_JOIN_TX);
+
+    pio_gpio_init(pio, data_pin);
+    pio_gpio_init(pio, clock_pin_base);
+    pio_gpio_init(pio, clock_pin_base + 1);
+
+    pio_sm_set_consecutive_pindirs(pio, sm, data_pin, 1, true);
+    pio_sm_set_consecutive_pindirs(pio, sm, clock_pin_base, 2, true);
+
+    pio_sm_init(pio, sm, offset + audio_i2s_offset_entry_point, &sm_config);
+}
+%}
