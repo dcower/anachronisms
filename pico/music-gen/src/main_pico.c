@@ -21,6 +21,7 @@
 
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
+#include "pico/rand.h"
 #include "hardware/clocks.h"
 
 #include "pico_config.h"
@@ -30,14 +31,16 @@
 #include "audio_out.h"
 #include "grove_io.h"
 
-/* Static allocation in SRAM (~162 KB total out of 264 KB RP2040 SRAM) */
+/* Static allocation in SRAM (~157 KB total out of 264 KB RP2040 SRAM) */
 static SdspEmu     g_emu;
 static SmusSession g_sess;
 static GroveStatus g_grove;
 
-static uint8_t  g_target_style = 0u; /* OVERWORLD */
+static uint8_t  g_target_style = 0u; /* Randomized on boot from hardware RNG */
 static uint8_t  g_temp_idx     = 1u; /* BALANCED (0.70) */
 static uint16_t g_seed         = 100u;
+static uint32_t g_song_num     = 1u;
+static bool     g_auto_radio   = true; /* Auto-transition to new style & seed every 16-bar song */
 static uint32_t g_last_gen_ms  = 0u;
 
 static void core1_render_cb(int16_t *out_lr, size_t n_frames, void *user_ctx) {
@@ -57,9 +60,12 @@ static void print_help(void) {
     printf("Audio   : %s\n", audio_out_backend_name());
     printf("Display : %s\n", grove_display_name(g_grove.disp_type));
     printf("Rotary  : %s\n", g_grove.rotary_present ? "Detected on A0 (GP26)" : "Not detected");
-    printf("Keys    : [0-7] Style | [n/p] Next/Prev Style | [t] Temp | [e] Echo\n");
-    printf("          [k] Transpose | [l/b/c/d/v] Mute Tracks | [r] Reseed | [space] Pause\n");
-    printf("          [+/-] Volume | [a] Rotary Mode | [h] Help\n\n");
+    printf("Radio   : %s (Song #%lu, Style=%s, Seed=%u)\n",
+           g_auto_radio ? "AUTO (new song every 16 bars)" : "LOCKED",
+           (unsigned long)g_song_num, SMUS_STYLE_NAMES[g_target_style & 7u], (unsigned)g_seed);
+    printf("Keys    : [0-7] Style | [n/p] Next/Prev Style | [j] Toggle Auto-Radio\n");
+    printf("          [t] Temp | [e] Echo | [k] Transpose | [l/b/c/d/v] Mute Tracks\n");
+    printf("          [r] New Song/Seed | [space] Pause | [+/-] Volume | [a] Rotary | [h] Help\n\n");
 }
 
 static void print_bar_log(const SmusBarPacket *pkt, uint32_t gen_ms) {
@@ -69,8 +75,9 @@ static void print_bar_log(const SmusBarPacket *pkt, uint32_t gen_ms) {
     uint8_t c2 = pkt->tokens[1] & 0x0Fu;
     static const char * const ECHO_SHORT[3] = { "STY", "CTH", "DRY" };
     printf(
-        "Bar %3lu | %-9s | %s | %-5s->%-5s | VOX:%-5s | %3uBPM | %s | %s | %2lums\n",
-        (unsigned long)(pkt->bar_index + 1u),
+        "S%02lu B%02lu | %-9s | %s | %-5s->%-5s | VOX:%-5s | %3uBPM | %s | %s | %2lums\n",
+        (unsigned long)g_song_num,
+        (unsigned long)((pkt->bar_index & 15u) + 1u),
         SMUS_STYLE_NAMES[pkt->style_id & 7u],
         SMUS_SECTION_SHORT[pkt->section_id & 3u],
         SMUS_CHORD_NAMES[c1],
@@ -83,10 +90,19 @@ static void print_bar_log(const SmusBarPacket *pkt, uint32_t gen_ms) {
     );
 }
 
+static uint8_t pick_next_random_style(uint8_t current_style) {
+    uint32_t r = get_rand_32();
+    uint8_t next = (uint8_t)(r % (SMUS_N_STYLES - 1u));
+    if (next >= (current_style & 7u)) next++;
+    return next & 7u;
+}
+
 static void trigger_reseed(void) {
-    g_seed = (uint16_t)(g_seed + 1u);
+    g_seed = (uint16_t)(get_rand_32() & 0xFFFFu);
+    g_song_num++;
     smus_init_session(&g_sess, g_seed);
-    printf(">> Reseeded motif (seed=%u)\n", (unsigned)g_seed);
+    printf(">> Fresh song #%lu (style=%s, seed=%u)\n",
+           (unsigned long)g_song_num, SMUS_STYLE_NAMES[g_target_style & 7u], (unsigned)g_seed);
 }
 
 static void poll_usb_serial(void) {
@@ -105,6 +121,9 @@ static void poll_usb_serial(void) {
     } else if (ch == 'p' || ch == 'P') {
         g_target_style = (uint8_t)((g_target_style + 7u) & 7u);
         printf(">> Next bar morph -> %s\n", SMUS_STYLE_NAMES[g_target_style]);
+    } else if (ch == 'j' || ch == 'J') {
+        g_auto_radio = !g_auto_radio;
+        printf(">> Auto-Radio Jukebox -> %s\n", g_auto_radio ? "ON" : "OFF");
     } else if (ch == 't' || ch == 'T') {
         g_temp_idx = (uint8_t)((g_temp_idx + 1u) & 3u);
         printf(">> Temperature -> %s\n", SMUS_TEMP_NAMES[g_temp_idx]);
@@ -205,6 +224,11 @@ int main(void) {
 
     grove_init(&g_grove);
 
+    /* True hardware RNG boot seed (RP2040 ROSC + unique ID) so every power-on is unique */
+    uint32_t boot_rnd = get_rand_32();
+    g_seed = (uint16_t)(boot_rnd & 0xFFFFu);
+    g_target_style = (uint8_t)((boot_rnd >> 16) & 7u);
+
     /* Decode 30-instrument multi-cycle BRR soundfont into SRAM */
     sdsp_init(&g_emu, smus_llm_bin);
     smus_init_session(&g_sess, g_seed);
@@ -235,6 +259,20 @@ int main(void) {
         /* 1. Keep inactive bar buffer always filled ahead of playback */
         int free_slot = sdsp_next_free_slot(&g_emu);
         if (free_slot >= 0) {
+            /* Auto-Radio: at the end of every 16-bar song arc, launch a fresh song in a new style */
+            if (g_auto_radio && g_sess.bar_index > 0u && (g_sess.bar_index & 15u) == 0u) {
+                g_target_style = pick_next_random_style(g_target_style);
+                g_seed = (uint16_t)(get_rand_32() & 0xFFFFu);
+                g_song_num++;
+                smus_init_session(&g_sess, g_seed);
+                if (stdio_usb_connected()) {
+                    printf("\n>> [Auto-Radio] Song #%lu -> %s (seed=%u)\n",
+                           (unsigned long)g_song_num,
+                           SMUS_STYLE_NAMES[g_target_style],
+                           (unsigned)g_seed);
+                }
+            }
+
             SmusBarPacket pkt;
             uint32_t t0 = to_ms_since_boot(get_absolute_time());
             smus_compose_next_bar(smus_llm_bin, &g_sess, g_target_style, g_temp_idx, &pkt);

@@ -85,6 +85,7 @@ Plug the Pico into your computer over USB and open a serial terminal (`screen /d
 |---|---|
 | `0`–`7` | Morph smoothly to style (`0=OVERWORLD, 1=BOSS, 2=WATER, 3=STARLIGHT, 4=DUNGEON, 5=FOREST, 6=CYBER, 7=VICTORY`) |
 | `n` / `p` | Next / previous musical style (zero hidden-state reset) |
+| `j` | Toggle **Auto-Radio Jukebox** (ON by default: boots with a hardware-random seed & style, and launches a fresh song in a new style every 16-bar arc) |
 | `t` | Cycle sampling temperature (`PUR` 0.45 / `BAL` 0.70 / `CRE` 0.95 / `WLD` 1.25) |
 | `e` | Cycle S-DSP stereo echo (`STYLE` / `CATHEDRAL` / `OFF`) |
 | `k` | Cycle key transpose (`0, +2, +5, +7, -3, -2`) |

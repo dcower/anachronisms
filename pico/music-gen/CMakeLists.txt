@@ -47,6 +47,7 @@ set(SMUS_COMMON_SOURCES
 set(SMUS_COMMON_LIBS
     pico_stdlib
     pico_multicore
+    pico_rand
     hardware_pwm
     hardware_dma
     hardware_irq
